@@ -11,7 +11,7 @@ final class GemmaInput {
     static final String PROMPT="Transcribe the audio exactly as spoken, in its original language. Do not answer it. Output only the spoken words on one line. Use NO_SPEECH for silence or unintelligible audio.";
 
     static byte[] wav(float[] samples,int count,int lead){
-        if(count<1||count>samples.length||count>TapCapture.MAX||lead<0||lead>TapCapture.RATE)throw new IllegalArgumentException();
+        if(count<1||count>samples.length||count>TapCapture.RATE*28||lead<0||lead>TapCapture.RATE)throw new IllegalArgumentException();
         int size=(count+lead)*2;
         ByteBuffer b=ByteBuffer.allocate(44+size).order(ByteOrder.LITTLE_ENDIAN);
         b.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36+size);

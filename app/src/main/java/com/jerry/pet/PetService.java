@@ -24,7 +24,10 @@ public final class PetService extends Service {
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
     private final Random random=new Random();
     static PetService active;
-    private boolean startingMic;
+    private static final String IDLE_HINT="Hold to talk · Double-tap to lock";
+    private boolean startingMic,micWanted,micLocked,capturingScreen;
+    private int screenRequest;
+    private final Runnable screenTimeout=()->finishScreen(screenRequest,null);
     private int micGeneration;
     private TextToSpeech tts;
     private Voice chosenVoice;
@@ -67,14 +70,14 @@ public final class PetService extends Service {
         if(!ready){
             windows=getSystemService(WindowManager.class);
             prefs=getSharedPreferences("pet",0);
-            try{foreground("Double-tap Jerry to talk",true);}
+            try{foreground(IDLE_HINT,true);}
             catch(RuntimeException e){
                 status="Couldn’t show Jerry";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
             }
             active=this;ready=true;loadVoice();ui.post(heartbeat);refreshTimers();
         }
         entrance();
-        if(visible){touch();if(!listening&&!startingMic&&!thinking&&!speaking)state("Double-tap Jerry to talk");}
+        if(visible){touch();if(!listening&&!startingMic&&!thinking&&!speaking)state(IDLE_HINT);}
         sendWakeResult(response,visible,visible?null:"Couldn’t appear over this app. Check floating display permission.");
         if(!visible)stopSelf();
         return START_NOT_STICKY;
@@ -85,57 +88,107 @@ public final class PetService extends Service {
         if(message!=null)data.putString("message",message);
         response.send(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,data);
     }
-    private void requestMic(){
-        if(!visible||walking||startingMic||listening||thinking||targetPicker!=null)return;
+    private boolean requestMic(boolean locked){
+        if(!visible||walking||startingMic||listening||thinking||capturingScreen||targetPicker!=null)return false;
+        if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        startingMic=true;micWanted=true;micLocked=locked;
+        final int token=++micGeneration;
         touch();react(Pose.CURIOUS,450);
-        try{startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LISTEN,true));}
-        catch(RuntimeException e){hint("Open Jerry and double-tap him there to talk.");}
+        cloud("VOICE","Getting the mic ready…",0);
+        try{startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LISTEN,true)
+                .putExtra(WakeJerryActivity.EXTRA_SESSION,token));}
+        catch(RuntimeException e){cancelPendingMic(token);hint("Open Jerry and try the gesture again.");return false;}
+        ui.postDelayed(()->{if(startingMic&&token==micGeneration)cancelPendingMic(token);},7000);
+        return true;
     }
-    void beginListening(Activity activity,ResultReceiver bridge){
-        if(closed||!visible||startingMic||listening||thinking){
-            sendWakeResult(bridge,false,"Jerry isn’t ready to listen. Double-tap him again.");
+    boolean wantsMic(int token){return !closed&&visible&&micWanted&&token==micGeneration;}
+    void cancelPendingMic(int token){
+        if(token!=micGeneration||!startingMic)return;
+        stopMic();clearCloudTask.run();state(IDLE_HINT);
+    }
+    private void finishCapture(){
+        if(!micWanted)return;
+        micWanted=false;
+        if(MicSessionService.active!=null)MicSessionService.active.finishCapture();
+        else cancelPendingMic(micGeneration);
+    }
+    void beginListening(Activity activity,ResultReceiver bridge,int token){
+        if(!wantsMic(token)||!startingMic){
+            sendWakeResult(bridge,true,null);
             return;
         }
-        if(speaking){if(tts!=null)tts.stop();finishVoice();}
-        startingMic=true;touch();state("Getting ready to listen");
-        cloud("VOICE","Getting the mic ready…",0);
-        final int token=++micGeneration;
+        touch();state("Getting ready to record");
         ResultReceiver session=new ResultReceiver(ui){
             private boolean announced;
             @Override protected void onReceiveResult(int code,Bundle data){
                 if(closed||token!=micGeneration)return;
                 String text=data==null?"":data.getString("text","");
                 if(code==MicSessionService.READY){
-                    startingMic=false;listening=true;touch();state("Listening for one command");
-                    cloud("LISTENING","Say one command",0);
+                    startingMic=false;listening=true;touch();
+                    state(micLocked?"Recording locked · tap to stop":"Recording · release to stop");
+                    cloud(micLocked?"RECORDING LOCKED":"RECORDING",micLocked?"Tap Jerry to finish":"Release to finish",0);
                     announced=true;sendWakeResult(bridge,true,null);
                 }else if(code==MicSessionService.HEARING){
                     touch();
                 }else if(code==MicSessionService.DECODING){
-                    startingMic=false;listening=false;thinking=true;touch();state("Thinking · microphone off");
+                    startingMic=false;listening=false;micWanted=false;micLocked=false;unlockGesture();
+                    thinking=true;touch();state("Thinking · microphone off");
                     cloud("THINKING","Microphone off",0);
                 }else if(code==MicSessionService.DONE||code==MicSessionService.ERROR){
-                    startingMic=false;listening=false;thinking=false;
+                    startingMic=false;listening=false;micWanted=false;micLocked=false;thinking=false;unlockGesture();
                     clearCloudTask.run();
-                    if(!announced)sendWakeResult(bridge,false,text.isEmpty()?"Couldn’t start listening.":text);
+                    if(!announced)sendWakeResult(bridge,code==MicSessionService.DONE,text.isEmpty()?"Couldn’t start the microphone.":text);
                     if(!visible)return;
-                    touch();state("Double-tap Jerry to talk");
+                    touch();state(IDLE_HINT);
                     if(code==MicSessionService.ERROR)hint(text);
-                    else if(text.isEmpty())hint("I didn’t catch that. Double-tap to try again.");
+                    else if(text.isEmpty())hint("I didn’t catch that. Hold to talk or double-tap to lock.");
                     else handle(text);
                 }
             }
         };
-        try{activity.startForegroundService(new Intent(this,MicSessionService.class).putExtra(MicSessionService.EXTRA,session));}
+        try{activity.startForegroundService(new Intent(this,MicSessionService.class).putExtra(MicSessionService.EXTRA,session)
+                .putExtra(WakeJerryActivity.EXTRA_SESSION,token));}
         catch(RuntimeException e){
-            startingMic=false;state("Double-tap Jerry to talk");
-            clearCloudTask.run();
+            cancelPendingMic(token);
             sendWakeResult(bridge,false,"Android couldn’t open the microphone.");
         }
     }
+    private void unlockGesture(){if(mouse!=null)mouse.gesture.lock(false);}
     private void stopMic(){
-        micGeneration++;startingMic=false;listening=false;
+        micGeneration++;startingMic=false;listening=false;micWanted=false;micLocked=false;unlockGesture();
         stopService(new Intent(this,MicSessionService.class));
+    }
+    private void requestScreen(){
+        if(!visible||walking||startingMic||listening||thinking||capturingScreen||targetPicker!=null)return;
+        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jerry before capturing a screenshot.");return;}
+        if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        capturingScreen=true;touch();clearCloudTask.run();
+        final int request=++screenRequest;
+        if(mouse!=null)mouse.setVisibility(View.INVISIBLE);
+        try{
+            startActivity(new Intent(this,AttachmentActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(AttachmentActivity.REQUEST,request));
+            ui.postDelayed(screenTimeout,60_000);
+        }catch(RuntimeException e){finishScreen(request,null);}
+    }
+    boolean isScreenRequest(int request){return !closed&&capturingScreen&&screenRequest==request;}
+    void finishScreen(int request,Bitmap result){
+        if(!isScreenRequest(request)){if(result!=null)result.recycle();return;}
+        capturingScreen=false;
+        ui.removeCallbacks(screenTimeout);
+        if(mouse!=null)mouse.setVisibility(View.VISIBLE);
+        if(!visible||result==null){
+            if(result!=null)result.recycle();
+            if(visible)hint("No screenshot captured. Your previous image is unchanged.");
+            return;
+        }
+        ImageHold.supply(result);
+        describeScreen("Describe this screenshot and summarize important visible text. Say if it looks blank or protected.");
+    }
+    private void describeScreen(String question){
+        Bitmap image=ImageHold.snapshot();
+        if(image==null){reply("There’s no screenshot in context. Capture or choose one first.");return;}
+        askLocal(question,image);
     }
     private void hint(String message){
         if(message==null||message.isEmpty())return;
@@ -333,7 +386,7 @@ public final class PetService extends Service {
     private final Runnable heartbeat=new Runnable(){
         public void run(){
             if(closed)return;
-            if(visible&&targetPicker==null&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
+            if(visible&&targetPicker==null&&!capturingScreen&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
             if(mouse!=null){
                 mouse.setAlpha(petOpacity());
                 if(!captions())dropCloud();
@@ -372,6 +425,7 @@ public final class PetService extends Service {
         }
         if(cmd.equals("move here")||cmd.equals("move to a spot")||cmd.equals("let me pick a spot")){chooseLanding();return;}
         if(cmd.equals("go home")||cmd.equals("open home screen")){launchSystem(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),"home screen");return;}
+        if(DeviceControls.run(this,raw,this::reply))return;
         if(cmd.startsWith("open ")||cmd.startsWith("launch ")||cmd.startsWith("start the app ")){
             int cut=cmd.startsWith("open ")?5:cmd.startsWith("launch ")?7:14;
             openApp(cmd.substring(cut));return;
@@ -382,12 +436,12 @@ public final class PetService extends Service {
             if(preview!=null){react(preview,1800);return;}
         }
         if(cmd.equals("help")||cmd.equals("what can you do")){
-            reply("I can set timers, keep a checklist, save a note, tell the time or date, check your battery, or open an app. Try Start a focus timer, or Add milk to my checklist.");return;
+            reply("I can open apps and Android settings, adjust media volume, set timers, or save notes. Try Start a focus timer or Open Bluetooth settings.");return;
         }
         if(!hasModel()){
             reply("That needs an offline model. You can import one in Jerry’s settings, or ask me for a timer, a note, or the time.");return;
         }
-        askLocal(raw,null);
+        askLocal(raw,ImageHold.snapshot());
     }
     private boolean runDotHandoff(DotHandoff.Command action){
         if(action.kind==DotHandoff.Kind.NONE)return false;
@@ -420,17 +474,21 @@ public final class PetService extends Service {
         boolean gemma=GemmaModel.installed(this);
         thinking=true;cloud("THINKING",gemma?"Gemma 4 E2B · on device":"Using the local model",0);
         final String earlier=dialogue.context();
+        final long imageVersion=ImageHold.version();
         brain.execute(()->{
             try{
                 String answer=gemma?GemmaBrain.ask(this,question,earlier,image):LocalBrain.ask(this,question,earlier,image,null);
                 post(()->{
                     thinking=false;
+                    if(image!=null&&imageVersion!=ImageHold.version())return;
                     if(answer==null||answer.trim().isEmpty()){reply("I couldn’t make an offline reply.");return;}
                     if(image==null)dialogue.addTurn(question,answer.trim());
                     reply(answer.trim());
                 });
             }catch(Exception|LinkageError e){post(()->{
-                thinking=false;react(Pose.CONCERN,1200);
+                thinking=false;
+                if(image!=null&&imageVersion!=ImageHold.version())return;
+                react(Pose.CONCERN,1200);
                 reply(gemma?"Gemma couldn’t finish on this device. Try again"+(image==null?".":" after picking the image again."):
                     (image==null?"I couldn’t load that offline model.":"I couldn’t read that image. Import a compatible vision model and pick the image again."));
             });}
@@ -460,9 +518,7 @@ public final class PetService extends Service {
                 return true;
             case IMAGE:
                 if(!hasModel()){reply("Import an offline vision model before asking about an image.");return true;}
-                Bitmap image=ImageHold.consume();
-                if(image==null){reply("Choose a screenshot in Jerry’s app, then double-tap me and ask again.");return true;}
-                askLocal(r.payload,image);return true;
+                describeScreen(r.payload);return true;
             default:return false;
         }
     }
@@ -704,44 +760,86 @@ public final class PetService extends Service {
     }
     private class Mouse extends View{
         final JerryArt art=new JerryArt();
+        final PetGesture gesture=new PetGesture();
         private int dragX,dragY;
+        private float touchX,touchY;
         private long tapsCount;
-        private final GestureDetector taps=new GestureDetector(PetService.this,new GestureDetector.SimpleOnGestureListener(){
-            @Override public boolean onDown(MotionEvent e){if(visible)touch();return true;}
-            @Override public boolean onScroll(MotionEvent first,MotionEvent current,float distanceX,float distanceY){
-                if(!visible||walking||params==null||first==null||current==null)return false;
-                if(!dragging){dragging=true;dragX=params.x;dragY=params.y;}
-                Rect area=safe();
-                params.x=Math.max(area.left,Math.min(area.right-params.width,dragX+Math.round(current.getRawX()-first.getRawX())));
-                params.y=Math.max(area.top,Math.min(area.bottom-params.height,dragY+Math.round(current.getRawY()-first.getRawY())));
-                try{windows.updateViewLayout(Mouse.this,params);if(cloud!=null)placeCloud(false);}
-                catch(RuntimeException ignored){}
-                touch();return true;
+        private int pointer=-1;
+        private final Runnable due=()->{apply(gesture.advance(SystemClock.uptimeMillis()));arm();};
+        private void arm(){
+            ui.removeCallbacks(due);
+            if(gesture.due()!=Long.MAX_VALUE)ui.postAtTime(due,gesture.due());
+        }
+        private void apply(PetGesture.Action action){
+            if(action==PetGesture.Action.TALK_CANCEL){
+                if(!closed&&!micLocked&&(startingMic||listening)){stopMic();clearCloudTask.run();state(IDLE_HINT);}
+                return;
             }
-            @Override public boolean onSingleTapConfirmed(MotionEvent e){
-                if(visible&&!walking&&!speaking&&!thinking&&!listening&&!startingMic){touch();react(JerryMotion.tap(tapsCount++),840);}
-                return true;
+            if(action==PetGesture.Action.TALK_STOP||action==PetGesture.Action.LOCK_STOP){finishCapture();return;}
+            if(!visible||closed)return;
+            switch(action){
+                case REACT:if(!walking&&!speaking&&!thinking&&!listening&&!startingMic)react(JerryMotion.tap(tapsCount++),840);break;
+                case TALK_START:requestMic(false);break;
+                case LOCK_START:if(requestMic(true))gesture.lock(true);break;
+                case SCREEN:requestScreen();break;
+                case CLEAR:
+                    ImageHold.clear();
+                    if(speaking){if(tts!=null)tts.stop();finishVoice();}
+                    hint("Screenshot context cleared.");
+                    break;
+                default:break;
             }
-            @Override public boolean onDoubleTap(MotionEvent e){requestMic();return true;}
-            @Override public void onLongPress(MotionEvent e){chooseLanding();}
-        });
+        }
         Mouse(){
             super(PetService.this);
-            setContentDescription("Jerry. Double-tap to talk. Long press to pick where he goes.");
+            setContentDescription("Jerry. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
             setClickable(true);setLongClickable(true);
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
-        @Override public boolean onTouchEvent(MotionEvent event){
-            boolean used=taps.onTouchEvent(event);
-            int action=event.getActionMasked();
-            if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)&&dragging){
-                dragging=false;if(!listening&&!speaking)react(Pose.WAVE,420);
+        @Override public boolean onTouchEvent(MotionEvent e){
+            if(!visible)return false;
+            long when=e.getEventTime();
+            int action=e.getActionMasked();
+            switch(action){
+                case MotionEvent.ACTION_DOWN:
+                    pointer=e.getPointerId(0);touchX=e.getRawX();touchY=e.getRawY();
+                    dragX=params.x;dragY=params.y;touch();apply(gesture.down(when));break;
+                case MotionEvent.ACTION_MOVE:
+                    if(pointer<0||e.getPointerId(0)!=pointer)break;
+                    float dx=e.getRawX()-touchX,dy=e.getRawY()-touchY;
+                    if(Math.hypot(dx,dy)>ViewConfiguration.get(PetService.this).getScaledTouchSlop()){
+                        boolean movable=gesture.canDrag();
+                        gesture.drag();
+                        if(movable&&!walking&&!startingMic&&!listening&&!capturingScreen&&params!=null){
+                            dragging=true;Rect area=safe();
+                            params.x=Math.max(area.left,Math.min(area.right-params.width,dragX+Math.round(dx)));
+                            params.y=Math.max(area.top,Math.min(area.bottom-params.height,dragY+Math.round(dy)));
+                            try{windows.updateViewLayout(this,params);if(cloud!=null)placeCloud(false);}
+                            catch(RuntimeException ignored){}
+                            touch();
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    apply(gesture.advance(when));apply(gesture.up(when));pointer=-1;break;
+                case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:
+                    apply(gesture.cancel());pointer=-1;break;
+                case MotionEvent.ACTION_OUTSIDE:return false;
+                default:break;
             }
-            return used||action!=MotionEvent.ACTION_OUTSIDE;
+            if(pointer==-1&&dragging){dragging=false;if(!listening&&!speaking)react(Pose.WAVE,420);}
+            arm();return true;
+        }
+        @Override protected void onDetachedFromWindow(){
+            ui.removeCallbacks(due);apply(gesture.cancel());super.onDetachedFromWindow();
         }
         @Override public boolean performAccessibilityAction(int action,Bundle args){
-            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){requestMic();return true;}
-            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK){chooseLanding();return true;}
+            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){
+                if(micLocked)finishCapture();
+                else if(requestMic(true))gesture.lock(true);
+                return true;
+            }
+            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK){requestScreen();return true;}
             return super.performAccessibilityAction(action,args);
         }
         @Override protected void onDraw(android.graphics.Canvas c){
@@ -755,6 +853,7 @@ public final class PetService extends Service {
         closed=true;ready=false;
         if(active==this)active=null;
         dialogue.clear();
+        stopService(new Intent(this,ScreenCaptureService.class));
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);cancelPick();stopMovement();dropCloud();dropMouse();

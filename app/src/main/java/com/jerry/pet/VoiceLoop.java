@@ -20,6 +20,8 @@ final class VoiceLoop implements Runnable {
     private final Context context;
     private final boolean gemma;
     private final Events events;
+    static final int MAX_SECONDS=28; // Shorter than the Gemma single-clip limit with audio padding.
+    private volatile boolean ending;
     private boolean closing;
     private AudioRecord recorder;
 
@@ -32,6 +34,8 @@ final class VoiceLoop implements Runnable {
     synchronized void close() {
         closing=true; stopRecording();
     }
+
+    synchronized void finishCapture(){ending=true;stopRecording();}
 
     private synchronized void stopRecording() {
         if(recorder!=null)try{recorder.stop();}catch(RuntimeException ignored){}
@@ -48,6 +52,7 @@ final class VoiceLoop implements Runnable {
             int rate=TapCapture.RATE;
             synchronized(this){
                 if(closing)return;
+                if(ending){events.phrase("");return;}
                 int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
                 if(min<=0)throw new IllegalStateException();
                 recorder=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,rate,
@@ -58,37 +63,26 @@ final class VoiceLoop implements Runnable {
             }
 
             events.ready();
-            TapCapture gate=new TapCapture();
             QuietMic frontEnd=new QuietMic();
             short[] pcm=new short[TapCapture.CHUNK];
-            float[] chunk=new float[TapCapture.CHUNK];
-            float[] lead=new float[TapCapture.RATE/2];
-            float[] command=new float[TapCapture.MAX];
-            int cursor=0, filled=0, used=0;
-            while(!cancelled()){
-                int n=recorder.read(pcm,0,pcm.length,AudioRecord.READ_BLOCKING);
+            float[] command=new float[rate*MAX_SECONDS];
+            int used=0,audible=0;
+            boolean announced=false;
+            while(!cancelled()&&!ending&&used<command.length){
+                int n=recorder.read(pcm,0,Math.min(pcm.length,command.length-used),AudioRecord.READ_BLOCKING);
                 if(cancelled())return;
-                if(n<0)throw new IllegalStateException();
+                if(n<0){if(ending)break;throw new IllegalStateException();}
                 if(n==0)continue;
-                if(n!=chunk.length)chunk=new float[n];
-                TapCapture.Next step=gate.frame(n,frontEnd.read(pcm,chunk));
-                if(used==0){
-                    for(float v:chunk){lead[cursor]=v;cursor=(cursor+1)%lead.length;}
-                    filled=Math.min(lead.length,filled+n);
-                    if(step==TapCapture.Next.STARTED){
-                        int start=(cursor+lead.length-filled)%lead.length;
-                        for(int j=0;j<filled;j++)command[used++]=lead[(start+j)%lead.length];
-                        events.hearing();
-                    }
-                }else{
-                    int take=Math.min(n,command.length-used);
-                    System.arraycopy(chunk,0,command,used,take);used+=take;
+                float[] chunk=new float[n];
+                if(frontEnd.read(pcm,chunk)){
+                    audible+=n;
+                    if(!announced&&audible>=rate/10){announced=true;events.hearing();}
                 }
-                if(step==TapCapture.Next.EMPTY||step==TapCapture.Next.DONE||used==command.length)break;
+                System.arraycopy(chunk,0,command,used,n);used+=n;
             }
             releaseRecording();
             if(cancelled())return;
-            if(used==0){events.phrase("");return;}
+            if(!announced){events.phrase("");return;}
             events.decoding();
             if(gemma){
                 String text=GemmaBrain.transcribe(context,command,used);

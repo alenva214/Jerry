@@ -19,6 +19,7 @@ import android.widget.Toast;
 public final class WakeJerryActivity extends Activity {
     static final String ACTION_WAKE = "com.jerry.pet.WAKE_NOW";
     static final String EXTRA_LISTEN="com.jerry.pet.LISTEN_NOW";
+    static final String EXTRA_SESSION="com.jerry.pet.MIC_REQUEST";
     static final String EXTRA_REPLY = "com.jerry.pet.WAKE_REPLY";
     static Intent launch(Context context) {
         return new Intent(context, WakeJerryActivity.class)
@@ -32,6 +33,10 @@ public final class WakeJerryActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        if(wantsMic()){
+            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            setContentView(new android.view.View(this));return;
+        }
         TextView loading = new TextView(this);
         loading.setText(wantsMic()?"Preparing the microphone…":"Here comes Jerry…");
         loading.setTextColor(0xfffaf5ef);
@@ -45,6 +50,7 @@ public final class WakeJerryActivity extends Activity {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus || requested || askingPermission || isFinishing()) return;
         if(wantsMic()&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            if(PetService.active!=null)PetService.active.cancelPendingMic(getIntent().getIntExtra(EXTRA_SESSION,0));
             askingPermission=true;
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},71);
             return;
@@ -69,7 +75,7 @@ public final class WakeJerryActivity extends Activity {
             if(wantsMic()){
                 PetService overlay=PetService.active;
                 if(overlay==null){fail("Wake Jerry first, then double-tap him.");return;}
-                overlay.beginListening(this,response);
+                overlay.beginListening(this,response,getIntent().getIntExtra(EXTRA_SESSION,0));
             }else{
                 startForegroundService(new Intent(this, PetService.class)
                     .setAction(ACTION_WAKE).putExtra(EXTRA_REPLY, response));
@@ -85,10 +91,11 @@ public final class WakeJerryActivity extends Activity {
         if(code!=71)return;
         askingPermission=false;
         if(results.length==0||results[0]!=PackageManager.PERMISSION_GRANTED)fail("Microphone permission is needed only for voice commands.");
-        else ui.post(()->{if(hasWindowFocus())onWindowFocusChanged(true);});
+        else {Toast.makeText(this,"Microphone ready. Hold or double-tap Jerry again.",Toast.LENGTH_LONG).show();finish();}
     }
 
     private void fail(String message) {
+        if(wantsMic()&&PetService.active!=null)PetService.active.cancelPendingMic(getIntent().getIntExtra(EXTRA_SESSION,0));
         Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         finish();
     }

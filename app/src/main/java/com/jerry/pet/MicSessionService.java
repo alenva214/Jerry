@@ -9,11 +9,13 @@ import android.os.*;
 public final class MicSessionService extends Service {
     static final int READY=1, HEARING=2, DECODING=3, DONE=4, ERROR=5;
     static final String EXTRA="com.jerry.pet.LISTEN_REPLY";
+    static MicSessionService active;
+    void finishCapture(){if(loop!=null)loop.finishCapture();}
     private final Handler ui=new Handler(Looper.getMainLooper());
     private ResultReceiver receiver;
     private VoiceLoop loop;
     private boolean finished;
-    private final Runnable timeout=()->end(ERROR,"Listening timed out. Double-tap Jerry to try again.");
+    private final Runnable timeout=()->end(ERROR,"Jerry timed out. Try holding or double-tapping him again.");
 
     @Override public IBinder onBind(Intent i){return null;}
 
@@ -21,11 +23,16 @@ public final class MicSessionService extends Service {
         if(loop!=null)return START_NOT_STICKY;
         receiver=i==null?null:i.getParcelableExtra(EXTRA);
         if(receiver==null){stopSelf();return START_NOT_STICKY;}
+        int token=i.getIntExtra(WakeJerryActivity.EXTRA_SESSION,0);
+        if(PetService.active==null||!PetService.active.wantsMic(token)){
+            end(DONE,"");return START_NOT_STICKY;
+        }
+        active=this;
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("jerry-mic","Jerry microphone",NotificationManager.IMPORTANCE_LOW));
         Notification n=new Notification.Builder(this,"jerry-mic")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("Jerry is listening").setContentText("One offline voice command")
+                .setContentTitle("Jerry is listening").setContentText("Offline recording · 28-second limit")
                 .setOngoing(true).build();
         try {
             if(Build.VERSION.SDK_INT>=29)startForeground(42,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -51,7 +58,7 @@ public final class MicSessionService extends Service {
             public void phrase(String phrase){ui.post(()->end(DONE,phrase));}
             public void failed(String message){ui.post(()->end(ERROR,message));}
         });
-        ui.postDelayed(timeout,28_000);
+        ui.postDelayed(timeout,34_000);
         new Thread(loop,"Jerry one-shot audio").start();
         return START_NOT_STICKY;
     }
@@ -65,6 +72,7 @@ public final class MicSessionService extends Service {
 
     private void end(int event,String text){
         if(finished)return;
+        if(active==this)active=null;
         if(loop!=null)loop.close();
         stopForeground(STOP_FOREGROUND_REMOVE);
         emit(event,text); finished=true;
@@ -72,8 +80,9 @@ public final class MicSessionService extends Service {
     }
 
     @Override public void onDestroy(){
+        if(active==this)active=null;
         if(loop!=null)loop.close();
-        if(!finished)emit(ERROR,"Listening ended. Double-tap to try again.");
+        if(!finished)emit(ERROR,"Listening ended. Hold or double-tap to try again.");
         finished=true;ui.removeCallbacksAndMessages(null);
         super.onDestroy();
     }

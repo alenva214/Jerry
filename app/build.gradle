@@ -15,8 +15,8 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 15
-        versionName '5.7'
+        versionCode 16
+        versionName '5.8'
         // MediaPipe's optional assistant model is available for these 64-bit ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
@@ -34,4 +34,4 @@ dependencies {
     implementation 'com.google.mediapipe:tasks-genai:0.10.28'
     implementation 'com.google.mediapipe:tasks-core:0.10.28'
 }
-android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AttachmentActivity.java', '**/OneShotScreen.java', '**/AiClient.java'
+android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AiClient.java'

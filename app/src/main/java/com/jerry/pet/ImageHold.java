@@ -3,14 +3,12 @@ package com.jerry.pet;
 import android.content.Context;
 import android.graphics.*;
 import android.net.Uri;
-import android.os.*;
 import java.io.*;
 
-/** A manually picked image, held in memory for one local-model question. */
+/** The latest user-picked or consented screenshot, in RAM only. Main-thread owned. */
 final class ImageHold {
-    private static final Handler ui=new Handler(Looper.getMainLooper());
     private static Bitmap pending;
-    private static final Runnable expiration=ImageHold::clear;
+    private static long version;
     static Bitmap decode(Context c,Uri uri)throws IOException{
         BitmapFactory.Options bounds=new BitmapFactory.Options();bounds.inJustDecodeBounds=true;
         try(InputStream in=c.getContentResolver().openInputStream(uri)){
@@ -27,14 +25,15 @@ final class ImageHold {
             return result;
         }
     }
-    static void supply(Bitmap image){
-        clear();pending=image;ui.postDelayed(expiration,5*60_000L);
-    }
-    static Bitmap consume(){
-        Bitmap result=pending;pending=null;ui.removeCallbacks(expiration);return result;
+    static void supply(Bitmap image){clear();pending=image;}
+    static long version(){return version;}
+    static Bitmap snapshot(){
+        if(pending==null||pending.isRecycled())return null;
+        try{return pending.copy(Bitmap.Config.ARGB_8888,false);}
+        catch(RuntimeException|OutOfMemoryError e){return null;}
     }
     static void clear(){
-        ui.removeCallbacks(expiration);
+        version++;
         if(pending!=null&&!pending.isRecycled())pending.recycle();
         pending=null;
     }

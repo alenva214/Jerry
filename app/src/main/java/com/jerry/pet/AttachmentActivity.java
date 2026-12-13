@@ -5,48 +5,30 @@ import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
 import android.os.Bundle;
 
-/** A transient, non-exported bridge to Android's consent and file pickers. */
+/** Every capture starts here with fresh system consent. No token is retained. */
 public final class AttachmentActivity extends Activity {
-    private static final int SCREEN = 1, FILE = 2;
-
-    @Override public void onCreate(Bundle saved) {
-        super.onCreate(saved);
-        if (saved != null) return;
-        try {
-            String action = getIntent().getAction();
-            if ("screen".equals(action)) {
-                startActivityForResult(getSystemService(MediaProjectionManager.class)
-                        .createScreenCaptureIntent(), SCREEN);
-            } else {
-                Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE)
-                        .setType("audio/*");
-                startActivityForResult(picker, FILE);
-            }
-        } catch (RuntimeException e) {
-            notifyPet(new Intent().setAction("attachment-cancel"));
-            finish();
-        }
+    static final String REQUEST="com.jerry.pet.SCREEN_REQUEST";
+    static final String CONSENT="com.jerry.pet.SCREEN_CONSENT";
+    private static final int PICK=6;
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        if(state!=null)return;
+        try{startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),PICK);}
+        catch(RuntimeException e){fail();finish();}
     }
-
-    @Override protected void onActivityResult(int request, int result, Intent data) {
-        super.onActivityResult(request, result, data);
-        Intent next = new Intent();
-        if (result != RESULT_OK || data == null) {
-            next.setAction("attachment-cancel");
-        } else if (request == SCREEN) {
-            next.setAction("capture").putExtra("consent", data);
-        } else if (request == FILE && data.getData() != null) {
-            next.setAction("attach").setData(data.getData())
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } else {
-            next.setAction("attachment-cancel");
-        }
-        notifyPet(next);
+    @Override public void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=PICK)return;
+        int id=getIntent().getIntExtra(REQUEST,0);
+        try{
+            if(result==RESULT_OK&&data!=null&&PetService.active!=null&&PetService.active.isScreenRequest(id)){
+                startForegroundService(new Intent(this,ScreenCaptureService.class).putExtra(REQUEST,id).putExtra(CONSENT,data));
+            }else fail();
+        }catch(RuntimeException ex){fail();}
         finish();
     }
-
-    private void notifyPet(Intent intent) {
-        startService(intent.setClass(this, PetService.class));
+    private void fail(){
+        PetService pet=PetService.active;
+        if(pet!=null)pet.finishScreen(getIntent().getIntExtra(REQUEST,0),null);
     }
 }

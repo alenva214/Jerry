@@ -40,11 +40,30 @@ print("Dot handoff boundary: explicit copy, private activity, destination URL ha
 assert "android.permission.QUERY_ALL_PACKAGES" not in permissions
 assert "android.permission.BIND_ACCESSIBILITY_SERVICE" not in (root / "app/src/main/AndroidManifest.xml").read_text()
 assert "ui.postDelayed(closeTarget,7000)" in pet
-assert "void onLongPress(MotionEvent e){chooseLanding();}" in pet
+assert "if(cmd.equals(\"move here\")" in pet
 print("Movement boundary: opt-in single-tap picker, no global touch monitoring")
 
 voice = (sources / "VoiceLoop.java").read_text()
-assert voice.index("releaseRecording();", voice.index("while(!cancelled())")) < voice.index("GemmaBrain.transcribe") < voice.index("new OfflineRecognizer")
+assert voice.index("releaseRecording();", voice.index("while(!cancelled()&&!ending")) < voice.index("GemmaBrain.transcribe") < voice.index("new OfflineRecognizer")
 assert 'GemmaBrain.ask(this,question,earlier,image)' in pet
-assert 'ImageHold.consume()' in pet
+assert 'ImageHold.snapshot()' in pet
 print("Gemma boundary: mic released before native decode; no Whisper in Gemma mode")
+
+assert by_name[".AttachmentActivity"].get(android + "exported") == "false"
+assert by_name[".ScreenCaptureService"].get(android + "exported") == "false"
+assert by_name[".ScreenCaptureService"].get(android + "foregroundServiceType") == "mediaProjection"
+projection = (sources / "OneShotScreen.java").read_text()
+permission = (sources / "AttachmentActivity.java").read_text()
+assert permission.count("createScreenCaptureIntent()") == 1
+assert projection.count("createVirtualDisplay(") == 1
+assert "source.acquireLatestImage()" in projection and "projection.stop()" in projection
+assert "FileOutputStream" not in projection
+assert "finishCapture()" in voice and "while(!cancelled()&&!ending" in voice
+assert "ImageHold.clear()" in pet and "imageVersion!=ImageHold.version()" in pet
+print("Gesture/privacy boundaries: foreground hold/lock, fresh user consent, one in-memory screen context")
+
+assert by_name[".TorchPermissionActivity"].get(android + "exported") == "false"
+device = (sources / "DeviceControls.java").read_text()
+assert "openCamera(" not in device and "setWifiEnabled(" not in device
+assert pet.count("DeviceControls.run(this,raw,this::reply)") == 1
+print("Device control boundary: scoped voice commands and Android-owned privacy/radio panels")

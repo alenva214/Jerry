@@ -1,11 +1,18 @@
 # Jerry 5.6 for Android
 
+## Gestures and Android controls (v5.8)
+
+- **Hold** Jerry and speak after the recording cloud appears. **Release** to process. **Double-tap** to lock recording, then **tap once** to stop. Recordings are capped at 28 seconds, and the microphone is released before decoding.
+- **Tap once, then hold the second tap for two seconds** to request a screenshot. With Gemma imported, approve Android’s picker and Jerry describes the single captured frame. Ask follow-up questions normally. **Triple-tap** to clear the screenshot; choosing or capturing a new one replaces it. Images stay in memory and aren’t included in Dot handoff. Apps with protected content may show a blank screen.
+- **Drag** to reposition Jerry. To make him animate to a chosen pixel instead, say **“Move here”** and tap the destination.
+- **Device controls:** “Set media volume to 40 percent,” “Mute media,” or “Flashlight on.” Flashlight needs Android camera permission; Jerry never opens a camera preview. “Open Wi-Fi settings,” “Open Bluetooth settings,” “Open display settings,” and other settings commands open Android’s controls so you can make the change. No blanket Accessibility access or automatic taps in other apps.
+
 ## Gemma 4 E2B (v5.7)
 
 Use Jerry’s **Gemma 4 E2B** card to [download the official 2.59 GB model](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm?download=true) in your browser, then **Import Gemma (.litertlm)** and pick that file. Allow about 5.5 GB free before downloading to hold both the download and the verified app-private copy. After a successful import you can delete the original from Downloads. Jerry doesn’t need an API key, account, or internet connection for inference.
 
-- **Voice:** default speech input still uses bundled lightweight Whisper. To use Gemma alone, tap **Switch voice engine → Use Gemma voice**, then double-tap Jerry and say a command. Gemma transcribes locally after the mic releases. Existing rules handle timers, notes, and app launching, and Gemma answers general questions. No separate speech-recognition model runs in Gemma voice mode. This mode is experimental and can mishear commands.
-- **Screenshots:** choose a screenshot or image in Jerry, then double-tap and say “Describe this screenshot” or “Explain this screenshot: what does the error say?” Jerry consumes that selected image for one inference. It doesn’t watch or capture the screen.
+- **Voice:** default speech input still uses bundled lightweight Whisper. To use Gemma alone, tap **Switch voice engine → Use Gemma voice**, then hold Jerry and say a command. Gemma transcribes locally after the mic releases. Existing rules handle timers, notes, and app launching, and Gemma answers general questions. No separate speech-recognition model runs in Gemma voice mode. This mode is experimental and can mishear commands.
+- **Screenshots:** choose a screenshot or image in Jerry, then hold Jerry and say “Describe this screenshot” or “Explain this screenshot: what does the error say?” The selected image stays in memory until triple-tap, replacement, or process exit. Jerry never watches the screen.
 - **Speech output:** Android offline text-to-speech still reads Gemma’s text response.
 - **Compatibility:** first inference is slower and performance depends on device RAM and chipset. Use **Switch voice engine** again to return to lightweight Whisper without losing Gemma vision or replies. Without Gemma installed, the optional legacy `.task` model still works.
 

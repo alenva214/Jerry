@@ -40,7 +40,9 @@ final class OneShotScreen {
             Rect bounds = Build.VERSION.SDK_INT >= 30
                 ? windows.getMaximumWindowMetrics().getBounds()
                 : new Rect(0, 0, metrics.widthPixels, metrics.heightPixels);
-            int width = bounds.width(), height = bounds.height();
+            float scale=Math.min(1f,1280f/Math.max(bounds.width(),bounds.height()));
+            int width=Math.max(1,Math.round(bounds.width()*scale));
+            int height=Math.max(1,Math.round(bounds.height()*scale));
             projection = context.getSystemService(MediaProjectionManager.class)
                 .getMediaProjection(Activity.RESULT_OK, token);
             if (projection == null) { finish(null); return; }
@@ -61,7 +63,7 @@ final class OneShotScreen {
                     } finally {
                         if (result != padded) padded.recycle();
                     }
-                } catch (RuntimeException ignored) { }
+                } catch (RuntimeException | OutOfMemoryError ignored) { }
                 finish(result);
             }, handler);
             display = projection.createVirtualDisplay("Jerry one-shot screenshot", width, height,
@@ -77,12 +79,12 @@ final class OneShotScreen {
     void cancel() { finish(null); }
 
     private void finish(Bitmap bitmap) {
-        if (closed) return;
+        if (closed) { if(bitmap!=null)bitmap.recycle(); return; }
         closed = true;
         handler.removeCallbacks(timeout);
-        if (display != null) display.release();
-        if (reader != null) reader.close();
-        if (projection != null) projection.stop();
+        if (display != null)try{display.release();}catch(RuntimeException ignored){}
+        if (reader != null)try{reader.close();}catch(RuntimeException ignored){}
+        if (projection != null)try{projection.stop();}catch(RuntimeException ignored){}
         done.accept(bitmap);
     }
 }
