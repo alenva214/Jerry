@@ -10,6 +10,7 @@ import android.os.*;
 import android.provider.Settings;
 import android.speech.tts.*;
 import android.view.*;
+import android.widget.Toast;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.AccelerateInterpolator;
 import com.jerry.pet.JerryMotion.Pose;
@@ -23,7 +24,9 @@ public final class PetService extends Service {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
     private final Random random=new Random();
-    private VoiceLoop audio;
+    static PetService active;
+    private boolean startingMic;
+    private int micGeneration;
     private TextToSpeech tts;
     private Voice chosenVoice;
     private WindowManager windows;
@@ -32,9 +35,6 @@ public final class PetService extends Service {
     private ValueAnimator movement;
     private SharedPreferences prefs;
     private boolean chosen, ready, closed, visible, speaking, listening, thinking, walking;
-    private boolean continuous;
-    private boolean manualRequested;
-    private final List<ResultReceiver> wakeReplies=new ArrayList<>();
     private long lastActivity, reactionUntil, voiceSeq, lastMouth;
     private int direction=1;
     private float mouth=-1;
@@ -48,83 +48,98 @@ public final class PetService extends Service {
     @Override public IBinder onBind(Intent intent){return null;}
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null&&"pause".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        boolean manual=intent!=null&&WakeJerryActivity.ACTION_WAKE.equals(intent.getAction());
-        if(manual){
-            manualRequested=true;
-            ResultReceiver response=intent.getParcelableExtra(WakeJerryActivity.EXTRA_REPLY);
-            if(response!=null)wakeReplies.add(response);
+        ResultReceiver response=intent==null?null:intent.getParcelableExtra(WakeJerryActivity.EXTRA_REPLY);
+        if(!Settings.canDrawOverlays(this)){
+            status="Allow floating display in Jerry";
+            sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
         }
-        if(audio!=null){
-            if(!manual){
-                continuous=true;audio.wakeWordEnabled=true;
-                if(ready&&!visible)state("Armed · say Hey Jerry");
-            }else if(ready)showManualWake();
-            return START_NOT_STICKY;
+        if(!ready){
+            windows=getSystemService(WindowManager.class);
+            prefs=getSharedPreferences("pet",0);
+            try{foreground("Double-tap Jerry to talk",true);}
+            catch(RuntimeException e){
+                status="Couldn’t show Jerry";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
+            }
+            active=this;ready=true;loadVoice();ui.post(heartbeat);
         }
-        continuous=!manual;
-        if(!Settings.canDrawOverlays(this)||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            status="Permissions needed";completeWake(false,"Allow the microphone and floating display first.");stopSelf();return START_NOT_STICKY;
-        }
-        windows=getSystemService(WindowManager.class);
-        prefs=getSharedPreferences("pet",0);
-        status="Loading the offline voice models…";
-        try{foreground(status,true);}catch(RuntimeException e){status="Open Jerry to arm the microphone";completeWake(false,"Android couldn’t start the microphone.");stopSelf();return START_NOT_STICKY;}
-        loadVoice();
-        audio=new VoiceLoop(getAssets(),new VoiceLoop.Events(){
-            public void ready(){post(()->{
-                ready=true;
-                if(manualRequested)showManualWake();
-                else state("Armed · say Hey Jerry");
-            });}
-            public void wake(){post(()->{
-                if(!ready||speaking||thinking)return;
-                entrance();listening=true;touch();
-            });}
-            public void hearing(){post(()->{if(visible){listening=true;touch();}});}
-            public void phrase(String phrase){post(()->handle(phrase));}
-            public void interrupt(){post(()->{
-                if(speaking){if(tts!=null)tts.stop();finishVoice();react(Pose.LISTEN,500);}
-            });}
-            public void failed(String msg){post(()->{
-                completeWake(false,msg);
-                status=msg;foreground(msg,false);stopSelf();
-            });}
-        },prefs.getBoolean("short_wake",false));
-        audio.wakeWordEnabled=continuous;
-        new Thread(audio,"Jerry microphone").start();
-        ui.post(heartbeat);
+        entrance();
+        if(visible){touch();if(!listening&&!startingMic&&!thinking&&!speaking)state("Double-tap Jerry to talk");}
+        sendWakeResult(response,visible,visible?null:"Couldn’t appear over this app. Check floating display permission.");
+        if(!visible)stopSelf();
         return START_NOT_STICKY;
     }
-    private void showManualWake(){
-        manualRequested=false;
-        if(!speaking&&!thinking){
-            entrance();
-            listening=visible;
-            if(visible){audio.awake=true;touch();state("Listening · say a command");}
-        }
-        completeWake(visible,visible?null:"Jerry couldn’t appear over this app. Check floating display permission.");
-        if(!visible&&!continuous)stopSelf();
+    private void sendWakeResult(ResultReceiver response,boolean ok,String message){
+        if(response==null)return;
+        Bundle data=new Bundle();
+        if(message!=null)data.putString("message",message);
+        response.send(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,data);
     }
-    private void completeWake(boolean success,String message){
-        if(wakeReplies.isEmpty())return;
-        Bundle result=new Bundle();
-        if(message!=null)result.putString("message",message);
-        for(ResultReceiver response:wakeReplies)response.send(success?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
-        wakeReplies.clear();
+    private void requestMic(){
+        if(!visible||walking||startingMic||listening||thinking)return;
+        touch();react(Pose.CURIOUS,450);
+        try{startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LISTEN,true));}
+        catch(RuntimeException e){hint("Open Jerry and double-tap him there to talk.");}
+    }
+    void beginListening(Activity activity,ResultReceiver bridge){
+        if(closed||!visible||startingMic||listening||thinking){
+            sendWakeResult(bridge,false,"Jerry isn’t ready to listen. Double-tap him again.");
+            return;
+        }
+        if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        startingMic=true;touch();state("Getting ready to listen");
+        final int token=++micGeneration;
+        ResultReceiver session=new ResultReceiver(ui){
+            private boolean announced;
+            @Override protected void onReceiveResult(int code,Bundle data){
+                if(closed||token!=micGeneration)return;
+                String text=data==null?"":data.getString("text","");
+                if(code==MicSessionService.READY){
+                    startingMic=false;listening=true;touch();state("Listening for one command");
+                    announced=true;sendWakeResult(bridge,true,null);
+                }else if(code==MicSessionService.HEARING){
+                    touch();
+                }else if(code==MicSessionService.DECODING){
+                    startingMic=false;listening=false;thinking=true;touch();state("Thinking · microphone off");
+                }else if(code==MicSessionService.DONE||code==MicSessionService.ERROR){
+                    startingMic=false;listening=false;thinking=false;
+                    if(!announced)sendWakeResult(bridge,false,text.isEmpty()?"Couldn’t start listening.":text);
+                    if(!visible)return;
+                    touch();state("Double-tap Jerry to talk");
+                    if(code==MicSessionService.ERROR)hint(text);
+                    else if(text.isEmpty())hint("I didn’t catch that. Double-tap to try again.");
+                    else handle(text);
+                }
+            }
+        };
+        try{activity.startForegroundService(new Intent(this,MicSessionService.class).putExtra(MicSessionService.EXTRA,session));}
+        catch(RuntimeException e){
+            startingMic=false;state("Double-tap Jerry to talk");
+            sendWakeResult(bridge,false,"Android couldn’t open the microphone.");
+        }
+    }
+    private void stopMic(){
+        micGeneration++;startingMic=false;listening=false;
+        stopService(new Intent(this,MicSessionService.class));
+    }
+    private void hint(String message){
+        if(message==null||message.isEmpty())return;
+        Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
+        react(Pose.CONCERN,1000);
     }
     private void post(Runnable r){ui.post(()->{if(!closed)r.run();});}
     private void state(String text){status=text;foreground(text,false);}
     private void foreground(String text,boolean start){
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("jerry-listening","Jerry wake word",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("jerry-companion","Jerry companion",NotificationManager.IMPORTANCE_LOW));
         PendingIntent pause=PendingIntent.getService(this,3,new Intent(this,PetService.class).setAction("pause"),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent settings=PendingIntent.getActivity(this,2,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
-        Notification n=new Notification.Builder(this,"jerry-listening").setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jerry · offline microphone").setContentText(text)
+        Notification n=new Notification.Builder(this,"jerry-companion").setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("Jerry is on screen").setContentText(text)
             .setContentIntent(settings).setOngoing(true)
-            .addAction(new Notification.Action.Builder(null,"Pause listening",pause).build()).build();
+            .addAction(new Notification.Action.Builder(null,"Dismiss Jerry",pause).build()).build();
         if(start){
-            if(Build.VERSION.SDK_INT>=29)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            if(Build.VERSION.SDK_INT>=34)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            else if(Build.VERSION.SDK_INT>=29)startForeground(1,n,0);
             else startForeground(1,n);
         }else nm.notify(1,n);
     }
@@ -157,7 +172,7 @@ public final class PetService extends Service {
         int sy=edge==2?box.bottom:ty;
         mouse=new Mouse();
         params=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.LEFT;params.x=sx;params.y=sy;
         direction=edge==1?-1:1;
@@ -166,16 +181,14 @@ public final class PetService extends Service {
         animate(sx,sy,tx,ty,620,false);
     }
     private void hide(){
-        if(audio!=null)audio.awake=false;
-        listening=false;visible=false;
-        if(mouse==null){if(!continuous)stopSelf();return;}
+        stopMic();visible=false;
+        if(mouse==null){stopSelf();return;}
         stopMovement();
         Rect r=safe();int edge=random.nextInt(3),x=params.x,y=params.y;
         int ex=edge==0?r.left-params.width:edge==1?r.right:x;
         int ey=edge==2?r.bottom:y;direction=edge==0?-1:1;walking=true;
         animate(x,y,ex,ey,500,true);
-        if(continuous)state("Armed · say Hey Jerry");
-        else state("Going back to sleep…");
+        state("Going back to sleep…");
     }
     private void animate(int x,int y,int endX,int endY,long ms,boolean leave){
         ValueAnimator move=ValueAnimator.ofFloat(0,1);
@@ -188,8 +201,7 @@ public final class PetService extends Service {
             params.y=y+Math.round((endY-y)*p);
             try{windows.updateViewLayout(mouse,params);}catch(RuntimeException e){
                 stopMovement();dropMouse();visible=false;
-                if(audio!=null)audio.awake=false;
-                if(!continuous)stopSelf();
+                stopSelf();
             }
         });
         move.addListener(new android.animation.AnimatorListenerAdapter(){
@@ -198,7 +210,7 @@ public final class PetService extends Service {
                 movement=null;walking=false;
                 if(leave){
                     dropMouse();
-                    if(!continuous)stopSelf();
+                    stopSelf();
                 }else react(Pose.WAVE,600);
             }
         });
@@ -209,14 +221,13 @@ public final class PetService extends Service {
     private final Runnable heartbeat=new Runnable(){
         public void run(){
             if(closed)return;
-            if(visible&&!thinking&&!speaking&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
+            if(visible&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
             if(mouse!=null)mouse.invalidate();
             ui.postDelayed(this,mouse==null?400:25);
         }
     };
     private void handle(String raw){
         listening=false;
-        if(audio!=null)audio.thinking=false;
         if(!visible||raw.isEmpty())return;
         touch();
         String cmd=VoiceIntent.normalize(raw);
@@ -259,19 +270,19 @@ public final class PetService extends Service {
         if(!new java.io.File(getFilesDir(),"jerry.task").isFile()){
             reply("That needs an offline model. You can import one in Jerry’s settings, or ask me for a timer, a note, or the time.");return;
         }
-        thinking=true;audio.thinking=true;
+        thinking=true;
         final String earlier=context;
         brain.execute(()->{
             try{
                 String answer=LocalBrain.ask(this,raw,earlier);
                 post(()->{
-                    thinking=false;audio.thinking=false;
+                    thinking=false;
                     if(answer==null||answer.trim().isEmpty()){reply("I couldn’t make an offline reply.");return;}
                     String more=earlier+"\nYou: "+raw+"\nJerry: "+answer;
                     context=more.substring(Math.max(0,more.length()-1700));
                     reply(answer.trim());
                 });
-            }catch(Exception|LinkageError e){post(()->{thinking=false;audio.thinking=false;react(Pose.CONCERN,1200);reply("I couldn’t load that offline model.");});}
+            }catch(Exception|LinkageError e){post(()->{thinking=false;react(Pose.CONCERN,1200);reply("I couldn’t load that offline model.");});}
         });
     }
     private void openApp(String requested){
@@ -318,19 +329,35 @@ public final class PetService extends Service {
         if(!chosen){pending=message;return;}
         if(chosenVoice==null){react(Pose.CONCERN,1200);state("Install an offline Android voice for spoken replies");return;}
         line=message.substring(0,Math.min(message.length(),850));utterance="jerry-"+(++voiceSeq);
-        speaking=true;audio.speaking=true;audio.thinking=false;audio.muteUntil=SystemClock.elapsedRealtime()+260;
+        speaking=true;
         mouth=-1;
         if(tts.speak(line,TextToSpeech.QUEUE_FLUSH,null,utterance)==TextToSpeech.ERROR)finishVoice();
         else {ui.removeCallbacks(endVoice);ui.postDelayed(endVoice,46_000);}
     }
     private void finishVoice(){
         ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";mouth=-1;
-        if(audio!=null){audio.speaking=false;audio.muteUntil=SystemClock.elapsedRealtime()+480;}
         touch();react(Pose.PROUD,650);
     }
     private class Mouse extends View{
         final JerryArt art=new JerryArt();
-        Mouse(){super(PetService.this);setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        private final GestureDetector taps=new GestureDetector(PetService.this,new GestureDetector.SimpleOnGestureListener(){
+            @Override public boolean onDown(MotionEvent e){return true;}
+            @Override public boolean onSingleTapConfirmed(MotionEvent e){
+                if(visible&&!walking&&!speaking&&!thinking&&!listening&&!startingMic){touch();react(Pose.WAVE,800);}
+                return true;
+            }
+            @Override public boolean onDoubleTap(MotionEvent e){requestMic();return true;}
+        });
+        Mouse(){
+            super(PetService.this);
+            setContentDescription("Jerry. Double-tap to say one command.");
+            setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        }
+        @Override public boolean onTouchEvent(MotionEvent event){return taps.onTouchEvent(event)||event.getActionMasked()!=MotionEvent.ACTION_OUTSIDE;}
+        @Override public boolean performAccessibilityAction(int action,Bundle args){
+            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){requestMic();return true;}
+            return super.performAccessibilityAction(action,args);
+        }
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
             Pose current=walking?Pose.WALK:JerryMotion.select(false,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
@@ -340,11 +367,11 @@ public final class PetService extends Service {
     }
     @Override public void onDestroy(){
         closed=true;ready=false;
-        completeWake(false,"Jerry stopped before the microphone was ready.");
-        if(audio!=null)audio.close();
+        if(active==this)active=null;
+        stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);stopMovement();dropMouse();
-        if(status.startsWith("Armed")||status.startsWith("Loading")||status.startsWith("Wake")||status.startsWith("Listening")||status.startsWith("Going"))status="Paused";
+        status="Jerry is tucked away";
         super.onDestroy();
     }
 }

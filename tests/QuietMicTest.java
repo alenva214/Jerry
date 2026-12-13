@@ -33,23 +33,6 @@ final class QuietMicTest {
         check(Math.abs(out[FRAME-1] - normal[FRAME-1] / 32768f) < .0001f, "No steady amplification of normal speech");
         Arrays.fill(out, 1);
         check(!mic.read(silence, out), "No speech on silent frame after normal speech");
-        QuietWake gate = new QuietWake();
-        for (int i = 0; i < 14; i++) check(gate.frame(FRAME, true, false) == 0, "Wait for quiet utterance to end");
-        for (int i = 0; i < 12; i++) check(gate.frame(FRAME, false, false) == 0, "Wait through a short gap");
-        check(gate.frame(FRAME, false, false) > (14+13)*FRAME, "Check a finished whisper with a lead-in");
-        gate.frame(FRAME, true, false);
-        for (int i = 0; i < 15; i++) check(gate.frame(FRAME, false, false) == 0, "Ignore a brief click");
-        check(gate.frame(FRAME, true, true) == 0, "Ordinary-volume speech is handled by fast wake");
-        for (int i = 0; i < 14; i++) check(gate.frame(FRAME, true, false) == 0, "Do not transcribe lower tail of ordinary speech");
-        for (int i = 0; i < 16; i++) check(gate.frame(FRAME, false, false) == 0, "Reset after ordinary speech");
-        for (int i = 0; i < 110; i++) check(gate.frame(FRAME, true, false) == 0, "Ignore sustained sound");
-        for (int i = 0; i < 15; i++) check(gate.frame(FRAME, false, false) == 0, "Sustained sound cannot wake when it ends");
-        check(VoiceIntent.whisperWake("Hey, Jerry!", false), "Allow punctuation in exact phrase");
-        check(VoiceIntent.whisperWake("Hey Jerry what time is it?", false), "Allow a command after the phrase");
-        check(!VoiceIntent.whisperWake("Hey Terry", false), "Reject similar names");
-        check(!VoiceIntent.whisperWake("Hey cherry", false), "Reject cherry in quiet fallback");
-        check(!VoiceIntent.whisperWake("I said hey Jerry", false), "Require the phrase at the start");
-        check(!VoiceIntent.whisperWake("Jerry", false) && VoiceIntent.whisperWake("Jerry", true), "Honor the short wake preference");
         System.out.println("QuietMic checks passed");
     }
 }

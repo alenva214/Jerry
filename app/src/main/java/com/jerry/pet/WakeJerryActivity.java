@@ -18,6 +18,7 @@ import android.widget.Toast;
 /** A visible bridge lets Android grant the microphone to a user-initiated service. */
 public final class WakeJerryActivity extends Activity {
     static final String ACTION_WAKE = "com.jerry.pet.WAKE_NOW";
+    static final String EXTRA_LISTEN="com.jerry.pet.LISTEN_NOW";
     static final String EXTRA_REPLY = "com.jerry.pet.WAKE_REPLY";
     static Intent launch(Context context) {
         return new Intent(context, WakeJerryActivity.class)
@@ -26,12 +27,13 @@ public final class WakeJerryActivity extends Activity {
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable timeout = () -> fail("Jerry is taking too long to start. Try again from the app.");
-    private boolean requested;
+    private boolean requested, askingPermission;
+    private boolean wantsMic(){return getIntent().getBooleanExtra(EXTRA_LISTEN,false);}
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         TextView loading = new TextView(this);
-        loading.setText("Getting Jerry ready…");
+        loading.setText(wantsMic()?"Preparing the microphone…":"Here comes Jerry…");
         loading.setTextColor(0xfffaf5ef);
         loading.setTextSize(17);
         loading.setGravity(Gravity.CENTER);
@@ -41,10 +43,14 @@ public final class WakeJerryActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (!hasFocus || requested || isFinishing()) return;
+        if (!hasFocus || requested || askingPermission || isFinishing()) return;
+        if(wantsMic()&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+            askingPermission=true;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},71);
+            return;
+        }
         requested = true;
         if (!Settings.canDrawOverlays(this)
-                || checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
                 || !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
             Toast.makeText(this, "Open Wake Jerry now in the app to finish permissions.", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, MainActivity.class)
@@ -60,12 +66,26 @@ public final class WakeJerryActivity extends Activity {
             }
         };
         try {
-            startForegroundService(new Intent(this, PetService.class)
+            if(wantsMic()){
+                PetService overlay=PetService.active;
+                if(overlay==null){fail("Wake Jerry first, then double-tap him.");return;}
+                overlay.beginListening(this,response);
+            }else{
+                startForegroundService(new Intent(this, PetService.class)
                     .setAction(ACTION_WAKE).putExtra(EXTRA_REPLY, response));
+            }
             ui.postDelayed(timeout, 30_000);
         } catch (RuntimeException e) {
             fail("Android couldn’t start the microphone. Try Wake Jerry now in the app.");
         }
+    }
+
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code!=71)return;
+        askingPermission=false;
+        if(results.length==0||results[0]!=PackageManager.PERMISSION_GRANTED)fail("Microphone permission is needed only for voice commands.");
+        else ui.post(()->{if(hasWindowFocus())onWindowFocusChanged(true);});
     }
 
     private void fail(String message) {

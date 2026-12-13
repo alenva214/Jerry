@@ -1,0 +1,76 @@
+package com.jerry.pet;
+
+import android.app.*;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.os.*;
+
+/** Separate microphone foreground service exists only for a double-tapped command. */
+public final class MicSessionService extends Service {
+    static final int READY=1, HEARING=2, DECODING=3, DONE=4, ERROR=5;
+    static final String EXTRA="com.jerry.pet.LISTEN_REPLY";
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private ResultReceiver receiver;
+    private VoiceLoop loop;
+    private boolean finished;
+    private final Runnable timeout=()->end(ERROR,"Listening timed out. Double-tap Jerry to try again.");
+
+    @Override public IBinder onBind(Intent i){return null;}
+
+    @Override public int onStartCommand(Intent i,int flags,int id) {
+        if(loop!=null)return START_NOT_STICKY;
+        receiver=i==null?null:i.getParcelableExtra(EXTRA);
+        if(receiver==null){stopSelf();return START_NOT_STICKY;}
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel("jerry-mic","Jerry microphone",NotificationManager.IMPORTANCE_LOW));
+        Notification n=new Notification.Builder(this,"jerry-mic")
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                .setContentTitle("Jerry is listening").setContentText("One offline voice command")
+                .setOngoing(true).build();
+        try {
+            if(Build.VERSION.SDK_INT>=29)startForeground(42,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            else startForeground(42,n);
+        }catch(RuntimeException e){
+            end(ERROR,"Android couldn’t start the microphone. Double-tap again.");
+            return START_NOT_STICKY;
+        }
+        loop=new VoiceLoop(getAssets(),new VoiceLoop.Events(){
+            public void ready(){ui.post(()->emit(READY,null));}
+            public void hearing(){ui.post(()->emit(HEARING,null));}
+            public void decoding(){ui.post(()->{
+                emit(DECODING,null);
+                // No microphone access after capture, even while Whisper is decoding.
+                nm.notify(42,new Notification.Builder(MicSessionService.this,"jerry-mic")
+                    .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Jerry is processing")
+                    .setContentText("Microphone off").setOngoing(true).build());
+            });}
+            public void phrase(String phrase){ui.post(()->end(DONE,phrase));}
+            public void failed(String message){ui.post(()->end(ERROR,message));}
+        });
+        ui.postDelayed(timeout,28_000);
+        new Thread(loop,"Jerry one-shot audio").start();
+        return START_NOT_STICKY;
+    }
+
+    private void emit(int event,String text){
+        if(finished||receiver==null)return;
+        Bundle data=new Bundle();
+        if(text!=null)data.putString("text",text);
+        receiver.send(event,data);
+    }
+
+    private void end(int event,String text){
+        if(finished)return;
+        if(loop!=null)loop.close();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        emit(event,text); finished=true;
+        stopSelf();
+    }
+
+    @Override public void onDestroy(){
+        if(loop!=null)loop.close();
+        if(!finished)emit(ERROR,"Listening ended. Double-tap to try again.");
+        finished=true;ui.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+}

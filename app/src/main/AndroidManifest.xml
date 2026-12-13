@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <queries>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
@@ -20,7 +21,10 @@
             android:label="Wake Jerry" android:icon="@drawable/ic_wake_jerry">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
         </service>
-        <service android:name=".PetService" android:exported="false" android:foregroundServiceType="microphone"/>
+        <service android:name=".PetService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="A floating animated companion displayed only while explicitly summoned by the user."/>
+        </service>
+        <service android:name=".MicSessionService" android:exported="false" android:foregroundServiceType="microphone"/>
         <receiver android:name=".TimerBell" android:exported="false"/>
     </application>
 </manifest>

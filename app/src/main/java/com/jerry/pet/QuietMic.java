@@ -7,19 +7,14 @@ final class QuietMic {
     private double noise = MIN_NOISE;
     private double envelope;
     private double gain = 1.0;
-    private double level;
-    private boolean aboveNoise;
 
-    // One frame (normally 40 ms). Preserve the original signal for the fast wake model.
-    boolean read(short[] input, float[] output) { return read(input, output, null); }
-
-    boolean read(short[] input, float[] output, float[] raw) {
+    // One frame (normally 40 ms) from the explicitly opened command window.
+    boolean read(short[] input, float[] output) {
         double squares = 0;
         float peak = 0;
         for (int i = 0; i < output.length; i++) {
             float value = input[i] / 32768f;
             output[i] = value;
-            if (raw != null) raw[i] = value;
             squares += value * value;
             peak = Math.max(peak, Math.abs(value));
         }
@@ -42,11 +37,8 @@ final class QuietMic {
         for (int i = 0; i < output.length; i++) {
             output[i] *= (float) (previous + (gain - previous) * (i + 1) / output.length);
         }
-        level = rms;
-        aboveNoise = rms > Math.max(.00024, noise * 1.9);
+        boolean aboveNoise = rms > Math.max(.00024, noise * 1.9);
         return aboveNoise && rms * ((previous + gain) / 2) > .004;
     }
 
-    boolean aboveNoise() { return aboveNoise; }
-    boolean ordinaryVolume() { return level > .035; }
 }
