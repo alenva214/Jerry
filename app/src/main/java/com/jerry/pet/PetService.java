@@ -47,7 +47,7 @@ public final class PetService extends Service {
     private float mouth=-1;
     private String line="", utterance="", pending="", context="";
     private Pose reaction;
-    private final Runnable localTimer=()->TimerBell.fireIfDue(this);
+    private final Runnable localTimer=this::refreshTimers;
     private final Runnable endVoice=()->{
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
     };
@@ -67,7 +67,7 @@ public final class PetService extends Service {
             catch(RuntimeException e){
                 status="Couldn’t show Jerry";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
             }
-            active=this;ready=true;loadVoice();ui.post(heartbeat);
+            active=this;ready=true;loadVoice();ui.post(heartbeat);refreshTimers();
         }
         entrance();
         if(visible){touch();if(!listening&&!startingMic&&!thinking&&!speaking)state("Double-tap Jerry to talk");}
@@ -308,17 +308,14 @@ public final class PetService extends Service {
             state("Wake listening paused");
             stopSelf();return;
         }
-        if(cmd.equals("cancel timer")||cmd.equals("cancel the timer")){
-            ui.removeCallbacks(localTimer);reply(TimerBell.cancel(this)?"Timer canceled.":"There’s no timer running.");return;
-        }
         if(runJournal(raw,cmd))return;
+        if(runTimer(TimerBook.parse(raw)))return;
         if(runSkill(LocalSkills.pick(raw)))return;
-        if(cmd.contains("timer")||cmd.contains("countdown")){
+        if(cmd.startsWith("timer ")||cmd.startsWith("countdown ")){
             int secs=VoiceIntent.timerSeconds(cmd);
-            if(secs>0){
-                startTimer(secs,false);return;
-            }
-            reply("Try saying, set a timer for five minutes.");return;
+            if(secs>0)startTimer("Timer",secs,false,false);
+            else reply("Try saying Set a pasta timer for five minutes.");
+            return;
         }
         if(cmd.equals("what time is it")||cmd.equals("tell me the time")||cmd.equals("time")){
             reply("It’s "+DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date())+".");return;
@@ -377,12 +374,56 @@ public final class PetService extends Service {
         }
         return false;
     }
-    private void startTimer(int seconds,boolean focus){
-        boolean replacing=TimerBell.active(this);
-        TimerBell.set(this,seconds,focus);
-        ui.removeCallbacks(localTimer);ui.postDelayed(localTimer,seconds*1000L);
-        String length=seconds%60==0?seconds/60+(seconds==60?" minute":" minutes"):seconds+(seconds==1?" second":" seconds");
-        reply((focus?"Focus timer":"Timer")+" set for "+length+(replacing?". It replaces your previous timer.":"."));
+    private void refreshTimers(){
+        ui.removeCallbacks(localTimer);
+        TimerBell.fireIfDue(this);
+        long next=TimerBook.next(TimerBell.read(this));
+        if(next!=Long.MAX_VALUE)ui.postDelayed(localTimer,Math.max(30,next-SystemClock.elapsedRealtime()));
+    }
+    private void startTimer(String title,int seconds,boolean focus,boolean reminder){
+        refreshTimers();
+        if(TimerBook.key(title).isEmpty())title="Timer";
+        List<TimerBook.Entry> running=TimerBell.read(this);
+        if(TimerBook.lookup(running,title)!=null){
+            reply("There’s already a timer or reminder named "+title+". Cancel it first or use another name.");
+            return;
+        }
+        if(!TimerBell.set(this,title,seconds,focus,reminder)){
+            reply("I couldn’t set that timer. You can have up to "+TimerBook.MAX+" running at once.");
+            return;
+        }
+        refreshTimers();
+        String time=TimerBook.remaining(seconds*1000L);
+        reply(reminder?"I’ll remind you to "+title+" in "+time+".":(focus?"Focus session":title.equals("Timer")?"Timer":title+" timer")+" set for "+time+".");
+    }
+    private boolean runTimer(TimerBook.Action action){
+        switch(action.kind){
+            case START:case REMIND:
+                if(action.seconds<1)reply("Try Set a pasta timer for five minutes, or Remind me in ten minutes to check the oven.");
+                else startTimer(action.name,action.seconds,false,action.kind==TimerBook.Kind.REMIND);
+                return true;
+            case LIST:case STATUS:case CANCEL:
+                refreshTimers();
+                List<TimerBook.Entry> entries=TimerBell.read(this);
+                if(entries.isEmpty()){reply("There are no timers or reminders running.");return true;}
+                if(action.kind==TimerBook.Kind.LIST){
+                    ArrayList<String> lines=new ArrayList<>();
+                    for(TimerBook.Entry e:entries)lines.add(e.title+": "+TimerBook.remaining(e.due-SystemClock.elapsedRealtime()));
+                    reply(String.join(". ",lines)+".");return true;
+                }
+                TimerBook.Entry match=TimerBook.lookup(entries,action.name);
+                if(match==null){
+                    reply(action.name.isEmpty()?"Which timer? Say List my timers to hear their names.":"I couldn’t find a timer or reminder named "+action.name+".");return true;
+                }
+                if(action.kind==TimerBook.Kind.STATUS)
+                    reply(match.title+" has "+TimerBook.remaining(match.due-SystemClock.elapsedRealtime())+" left.");
+                else{
+                    boolean cancelled=TimerBell.cancel(this,match.title);
+                    refreshTimers();reply(cancelled?"Canceled "+match.title+".":"Couldn’t cancel "+match.title+".");
+                }
+                return true;
+            default:return false;
+        }
     }
     private List<String> checklist(){
         ArrayList<String> items=new ArrayList<>();
@@ -407,7 +448,7 @@ public final class PetService extends Service {
                 reply(percentage>=0&&percentage<=100?"Your battery is at "+percentage+" percent.":"I couldn’t read your battery level.");return true;
             case FOCUS:
                 if(skill.seconds<1)reply("Try saying Start a focus timer for twenty five minutes.");
-                else startTimer(skill.seconds,true);
+                else startTimer("Focus",skill.seconds,true,false);
                 return true;
             case ADD_ITEM:{
                 List<String> items=checklist();

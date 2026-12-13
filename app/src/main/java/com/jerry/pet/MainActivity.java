@@ -2,7 +2,7 @@ package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
- final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status, checklistReadout;
+ final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status, checklistReadout,timerReadout;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
@@ -41,6 +41,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));
  checklistReadout=label("",14,white,false);skills.addView(checklistReadout);
+ LinearLayout timers=card();timers.addView(label("Timers and reminders",22,white,true));
+ timers.addView(label("“Set a pasta timer for five minutes.”\n“Remind me in ten minutes to check the oven.”",13,muted,false));space(timers,9);
+ timerReadout=label("",14,white,false);timers.addView(timerReadout);
  addJournalCard();
  addExpressionGallery();
  root.addView(label("In idle mode Jerry doesn’t listen. Double-tap to ask him something.",12,muted,false));}
@@ -56,6 +59,16 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     }catch(org.json.JSONException ignored){}
     String text=items.length()==0?"Nothing on your list yet.":items.toString();
     if(!text.contentEquals(checklistReadout.getText()))checklistReadout.setText(text);
+   }
+   if(timerReadout!=null){
+    StringBuilder timers=new StringBuilder();long now=SystemClock.elapsedRealtime();
+    for(TimerBook.Entry e:TimerBell.read(MainActivity.this)){
+     if(e.due<=now)continue;
+     if(timers.length()>0)timers.append('\n');
+     timers.append(e.title).append("  ·  ").append(TimerBook.remaining(e.due-now));
+    }
+    String line=timers.length()==0?"No active timers.":timers.toString();
+    if(!line.contentEquals(timerReadout.getText()))timerReadout.setText(line);
    }
    settingsUi.postDelayed(this,850);
   }

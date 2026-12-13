@@ -1,4 +1,4 @@
-# Jerry 5.2 for Android
+# Jerry 5.3 for Android
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
 
@@ -10,16 +10,18 @@ Jerry is a floating, offline mouse companion. The Quick Settings tile summons hi
 4. Double-tap Jerry to talk. Grant microphone permission the first time. Wait for his listening pose, then say **“Set a timer for five minutes”**, **“What time is it?”**, **“Take a note buy milk”**, **“Read my note”**, or **“Open Chrome”**. Double-tap again for a follow-up.
 5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jerry** in his notification closes him directly. The mic shuts off at the end of speech, after seven seconds without speech, or on dismissal. Commands are captured in memory, not saved or uploaded.
 
-Use an installed offline English Android voice for spoken replies. Import an optional trusted MediaPipe `.task` model in settings for open-ended replies. Android may delay a timer in deep idle or clear it on reboot. No automatic ChatGPT or Dot handoff is included.
+Use an installed offline English Android voice for spoken replies. Import an optional trusted MediaPipe `.task` model in settings for open-ended replies. Android may delay timers when the phone is deeply asleep. Timers and reminders are not restored after reboot. No automatic ChatGPT or Dot handoff is included.
 
 ### Appearance and offline skills
 
 - **Appearance** shows a live preview. Adjust Jerry’s opacity or size, switch cloud captions off, or reduce motion. The speech cloud has its own opacity, independent of the character.
-- **“Start a focus timer”** starts 25 minutes; **“Start a focus timer for ten minutes”** sets a custom length. There is still one timer slot, shared by the normal and focus timer.
+- **“Start a focus timer”** starts 25 minutes; **“Start a focus timer for ten minutes”** sets a custom length. Focus has its own name alongside other timers.
 - **“Please add milk to my checklist”**, **“What is on my checklist?”**, and **“Please check off milk”** manage a private local checklist. The settings screen lists all pending items.
 - **“What day is it?”** and **“How much battery do I have?”** read the phone’s date and battery state, with no model or internet needed.
 
 Use **“Take a note: check the report”**, **“Find my notes about report”**, or **“Read my latest note”**. Open **Voice journal** in settings to read or delete saved entries. Only explicitly saved notes persist; the previous one-note entry is preserved.
+
+Set multiple timers with **“Set a pasta timer for five minutes”**, check **“How much time is left on my pasta timer?”**, or say **“List my timers”**. Say **“Remind me in ten minutes to check the oven”** for a local notification. Up to 12 live entries are supported. Existing entries are never overwritten by a duplicate name.
 
 ## Build locally
 
