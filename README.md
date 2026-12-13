@@ -1,23 +1,19 @@
-# Jerry for Android
+# Jerry 4.0 for Android
 
-A floating, animated mouse companion with a chat bubble, speech, and help with screenshots. The Android app is independent of ChatGPT and cannot read your ChatGPT history. If you haven't configured an AI, text questions can be handed off to ChatGPT.
+Jerry is a voice-only, offline mouse companion. His animation stays hidden until the wake phrase, enters from a random edge, and runs off after a minute of idle time. There is no chat keyboard and no paid API. The APK includes English wake and speech recognition; extra local AI is optional.
 
-## Install and try it
+## First run
 
-Download the `Jerry-APK` artifact from the latest successful [Build Jerry APK workflow](https://github.com/alenva214/Jerry/actions), unzip it, and install the debug APK on a device you control. Android 8.0 or newer is required for the overlay; usable on-device AI depends on the device and model.
+1. Install the debug APK from the latest successful [GitHub Actions build](https://github.com/alenva214/Jerry/actions). This build targets 64-bit Android devices.
+2. Open Jerry, grant overlay, microphone and notification permissions, then tap **Arm Hey Jerry** while setup is visible. Configure an installed **offline** English Android text-to-speech voice if replies are silent.
+3. Say **“Hey Jerry, set a timer for five minutes”** without a pause. Other examples: **“What time is it?”**, **“Take a note buy milk”**, **“Read my note”**, **“Open Chrome”**, **“Stop talking”**, **“Go away”**. The last note and one timer are stored locally. Android can delay a timer in deep idle and a reboot may clear the alarm.
+4. While Jerry is visible, follow-ups do not need the wake phrase. By default, use the full phrase to reduce accidental wakes. The optional **Also wake on ‘Jerry’** switch takes effect after pausing and re-arming.
+5. **Go away** hides Jerry but leaves the wake detector armed. **Pause listening** in the notification or settings turns the microphone off. A restart or Android stopping the service may require re-arming. Wake audio uses a short, rolling memory buffer and is not stored or transmitted. The app does not request internet access.
 
-1. In Jerry's setup screen, allow floating display and choose **Wake Jerry**. Tap the mouse once to chat, or drag it to move.
-2. For offline text, import a trusted compatible MediaPipe `.task` model in setup. A text-only model cannot process images or audio. For those inputs, use a compatible multimodal Gemma 3n `.task` bundle and supported hardware.
-3. In the bubble, use **Voice** to dictate (offline mode requires Android on-device recognition), **Screen** to capture one screenshot after Android asks for permission, or **Audio** to attach a mono 16 kHz, 16-bit PCM WAV under 8 MB for offline analysis. Add a question or just ask for an explanation. Review the attachment, then tap **Send**.
-4. Screen capture stops after one frame. Jerry does not take screenshots in the background or save its preview to disk. In offline mode, your request stays on the device and only an installed offline voice may read it aloud. When a cloud provider is configured, tapping Send sends the selected screenshot to that provider; audio files are local-only.
-5. Keys for the existing OpenAI and Google AI Studio routes remain in app memory. Do not embed a shared key in a distributed APK. For distribution, use an authenticated server rather than a mobile client key.
-
-If import or inference fails, check that the model is in the MediaPipe `.task` format and supports the input you selected. Models and voices are not bundled with the APK. Native inference requires enough RAM and supported CPU/GPU drivers.
-
-## Animated character
-
-Wake Jerry, then tap, drag, speak, or ask a question to see interaction-driven reactions. Speech mouth shapes follow the Android voice engine when it supplies timing and use an animated fallback otherwise. **Expression studio** in setup previews all 18 poses without a model, microphone, or overlay permission. The studio is optional; conversation still happens in the floating speech bubble.
+Install a trusted MediaPipe `.task` model from settings for open-ended offline replies. The voice recognizer and simple commands do not require it. There is no automatic ChatGPT or Dot handoff. Previous keyboard, WAV attachment, cloud and screenshot panel controls are not part of this voice-only build.
 
 ## Build locally
 
-Use JDK 21, Gradle 8.9 and Android SDK 35. Run `gradle assembleDebug`. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+Use JDK 21, Gradle 8.9, Python 3.11+, curl, and Android SDK 35. Run `gradle assembleDebug`. Gradle downloads and checksums upstream [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) Android binaries and its keyword model and Whisper tiny.en ASR model, then bundles only the required files. No downloads are needed at runtime for recognition.
+
+Run `sh tests/run-voice-tests.sh` for voice-command parser coverage, and `sh tests/run-animation-tests.sh` for character pose selection.

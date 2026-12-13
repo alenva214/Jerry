@@ -1,10 +1,36 @@
 plugins { id 'com.android.application' }
-android { namespace 'com.jerry.pet'; compileSdk 35
- defaultConfig { applicationId 'com.jerry.pet'; minSdk 26; targetSdk 34; versionCode 4; versionName '3.1' }
+
+def voiceDir = layout.buildDirectory.dir('generated/jerry-voice')
+def makeVoice = tasks.register('prepareVoiceAssets', Exec) {
+    inputs.file(rootProject.file('tools/prepare_voice_assets.py'))
+    outputs.file(voiceDir.map { it.file('sherpa.aar') })
+    outputs.dir(voiceDir.map { it.dir('assets') })
+    commandLine 'python3', rootProject.file('tools/prepare_voice_assets.py'), voiceDir.get().asFile
 }
 
-dependencies { implementation 'com.google.android.material:material:1.12.0'; implementation 'androidx.appcompat:appcompat:1.7.0' }
+android {
+    namespace 'com.jerry.pet'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.jerry.pet'
+        minSdk 26
+        targetSdk 34
+        versionCode 5
+        versionName '4.0'
+        // MediaPipe's optional assistant model is available for these 64-bit ABIs.
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    sourceSets.main.assets.srcDir(voiceDir.map { it.dir('assets') })
+}
 
-dependencies { implementation 'com.google.mediapipe:tasks-genai:0.10.28' }
-
-dependencies { implementation 'com.google.mediapipe:tasks-core:0.10.28' }
+tasks.named('preBuild').configure { dependsOn(makeVoice) }
+def voiceAar = files(voiceDir.map { it.file('sherpa.aar') }).builtBy(makeVoice)
+dependencies {
+    implementation voiceAar
+    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.mediapipe:tasks-genai:0.10.28'
+    implementation 'com.google.mediapipe:tasks-core:0.10.28'
+}
+android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AttachmentActivity.java', '**/OneShotScreen.java', '**/AiClient.java'

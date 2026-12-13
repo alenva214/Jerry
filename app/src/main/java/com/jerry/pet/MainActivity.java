@@ -10,17 +10,75 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
- root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A little company, wherever you go.",15,muted,false));space(root,24);
- LinearLayout hero=card();hero.addView(label("●  YOUR COMPANION",12,gold,true));space(hero,12);hero.addView(new Portrait(),new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);action(hero,"Wake Jerry",true,()->{if(!Settings.canDrawOverlays(this)){overlay();return;}startForegroundService(new Intent(this,PetService.class));status.setText("Jerry is ready to explore.");});action(hero,"Let Jerry rest",false,()->{stopService(new Intent(this,PetService.class));status.setText("Jerry is resting.");});
- LinearLayout setup=card();setup.addView(label("Make it yours",22,white,true));space(setup,8);setup.addView(label("Permissions and intelligence",13,muted,false));space(setup,12);action(setup,"Floating display permission",false,()->overlay());action(setup,"Enable voice input",false,()->requestPermissions(new String[]{"android.permission.RECORD_AUDIO"},23));action(setup,"Connect AI",false,()->configure());action(setup,"Import offline model (.task)",false,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,91);});action(setup,"Use offline brain",false,()->{PetService.setBrain(this,"local");Toast.makeText(this,"Offline mode selected",0).show();});action(setup,"Screenshot assistant",false,()->startActivity(new Intent(this,AssistActivity.class)));
- addExpressionGallery();
+ root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A voice-only companion. Hidden until you call.",15,muted,false));space(root,24);
+ LinearLayout hero=card();hero.addView(label("●  OFFLINE WAKE WORD",12,gold,true));space(hero,12);hero.addView(new Portrait(),new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);
+ action(hero,"Arm Hey Jerry",true,this::arm);
+ action(hero,"Pause listening",false,()->{stopService(new Intent(this,PetService.class));status.setText("Paused");});
+ LinearLayout setup=card();
+ setup.addView(label("Voice settings",22,white,true));space(setup,8);
+ setup.addView(label("The microphone listens on-device while armed. No voice is uploaded.",13,muted,false));space(setup,12);
+ action(setup,"Floating display permission",false,this::overlay);
+ com.google.android.material.materialswitch.MaterialSwitch shortWake=new com.google.android.material.materialswitch.MaterialSwitch(this);
+ shortWake.setText("Also wake on ‘Jerry’");shortWake.setTextColor(white);
+ shortWake.setChecked(getSharedPreferences("pet",0).getBoolean("short_wake",false));
+ setup.addView(shortWake);
+ shortWake.setOnCheckedChangeListener((button,checked)->{
+  getSharedPreferences("pet",0).edit().putBoolean("short_wake",checked).apply();
+  Toast.makeText(this,"Pause and re-arm to apply.",Toast.LENGTH_SHORT).show();
+ });
+ action(setup,"Import optional offline model (.task)",false,()->{
+  Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+  startActivityForResult(i,91);
+ });
+ action(setup,"Android voice settings",false,()->{
+  try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
+   Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
+ });
+  addExpressionGallery();
  LinearLayout size=card();size.addView(label("Companion size",20,white,true));space(size,10);com.google.android.material.slider.Slider s=new com.google.android.material.slider.Slider(this);s.setValueFrom(0);s.setValueTo(100);s.setValue(getSharedPreferences("pet",0).getInt("size",45));s.setThumbTintList(android.content.res.ColorStateList.valueOf(gold));s.setTrackActiveTintList(android.content.res.ColorStateList.valueOf(gold));size.addView(s);s.addOnChangeListener((slider,value,user)->getSharedPreferences("pet",0).edit().putInt("size",(int)value).apply());
- root.addView(label("Tap Jerry to chat  ·  Drag to move",12,muted,false));if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},22);}
- protected void onResume(){super.onResume();if(status!=null)status.setText(Settings.canDrawOverlays(this)?"Floating display enabled":"Enable floating display to wake Jerry");}
- protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=91||result!=RESULT_OK||data==null)return;android.net.Uri uri=data.getData();Toast.makeText(this,"Importing model…",0).show();new Thread(()->{java.io.File tmp=new java.io.File(getFilesDir(),"jerry.tmp");try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.OutputStream out=new java.io.FileOutputStream(tmp)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}catch(Exception e){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Import failed",1).show());return;}if(!tmp.renameTo(new java.io.File(getFilesDir(),"jerry.task"))){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Could not save model",1).show());return;}runOnUiThread(()->{PetService.setBrain(this,"local");Toast.makeText(this,"Offline model imported",1).show();});}).start();}
+ root.addView(label("Try: ‘Hey Jerry, set a timer for five minutes’",12,muted,false));}
+ final Handler settingsUi=new Handler(Looper.getMainLooper());
+ final Runnable updateStatus=new Runnable(){
+  public void run(){if(status!=null)status.setText(PetService.status);settingsUi.postDelayed(this,700);}
+ };
+ @Override protected void onResume(){super.onResume();settingsUi.removeCallbacks(updateStatus);settingsUi.post(updateStatus);}
+ @Override protected void onPause(){settingsUi.removeCallbacks(updateStatus);super.onPause();}
+ void arm(){
+  if(!Settings.canDrawOverlays(this)){overlay();return;}
+  if(checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+   requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO},23);return;
+  }
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED){
+   requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},22);return;
+  }
+  if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
+   Toast.makeText(this,"Turn on Jerry notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
+  }
+  try{startForegroundService(new Intent(this,PetService.class));}catch(RuntimeException e){Toast.makeText(this,"Couldn’t arm listening.",Toast.LENGTH_LONG).show();}
+ }
+ @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
+  super.onRequestPermissionsResult(request,permissions,results);
+  if((request==22||request==23)&&results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED){
+   getWindow().getDecorView().postDelayed(this::arm,200);
+  }
+ }
+ @Override protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  if(request!=91||result!=RESULT_OK||data==null||data.getData()==null)return;
+  android.net.Uri uri=data.getData();
+  Toast.makeText(this,"Importing model…",Toast.LENGTH_SHORT).show();
+  new Thread(()->{
+   java.io.File tmp=new java.io.File(getFilesDir(),"jerry.tmp");
+   try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.OutputStream out=new java.io.FileOutputStream(tmp)){
+    if(in==null)throw new java.io.IOException();
+    byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
+    if(tmp.length()==0||!tmp.renameTo(new java.io.File(getFilesDir(),"jerry.task")))throw new java.io.IOException();
+    runOnUiThread(()->Toast.makeText(this,"Offline model imported.",Toast.LENGTH_SHORT).show());
+   }catch(Exception e){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Couldn’t import model.",Toast.LENGTH_LONG).show());}
+  },"Jerry model import").start();
+ }
  void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
- void configure(){EditText key=new EditText(this);key.setInputType(129);key.setHint("OpenAI key or gemini:YOUR_KEY");new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Connect intelligence").setMessage("Use an OpenAI key or prefix a Google AI Studio key with gemini: for Gemma 3 4B. Cloud usage limits apply. Key held in memory only.").setView(key).setPositiveButton("Connect",(d,w)->PetService.setBrain(this,key.getText().toString().trim())).setNeutralButton("Disconnect",(d,w)->PetService.setBrain(this,"")).setNegativeButton("Cancel",null).show();}
- void addExpressionGallery(){
+  void addExpressionGallery(){
   LinearLayout gallery=card();
   gallery.addView(label("Expression studio",21,white,true));
   gallery.addView(label("Try a pose. No model or microphone needed.",13,muted,false));

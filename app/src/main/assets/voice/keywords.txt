@@ -1,0 +1,6 @@
+HH EY1 JH EH1 R IY0 @wake
+S T AA1 P T AO1 K IH0 NG @stop
+JH EH1 R IY0 S T AA1 P @stop
+S T AA1 P @stop
+HH EY1 CH EH1 R IY0 @wake
+HH EY1 JH EH1 R IY1 @wake
