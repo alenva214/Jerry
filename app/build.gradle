@@ -1,0 +1,4 @@
+plugins { id 'com.android.application' }
+android { namespace 'com.jerry.pet'; compileSdk 35
+ defaultConfig { applicationId 'com.jerry.pet'; minSdk 26; targetSdk 34; versionCode 1; versionName '1.0' }
+}
