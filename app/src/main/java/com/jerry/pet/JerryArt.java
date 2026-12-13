@@ -15,8 +15,8 @@ final class JerryArt {
     // Flat vintage-cel shapes: oversized ears, swept hair, tiny feet, and a lean tail.
     private static final Path BODY=path("M90,116 C75,123 72,138 73,151 C73,168 86,178 103,177 C122,178 135,165 133,150 C134,133 125,121 113,116 Z");
     private static final Path BIB=path("M98,131 C85,129 80,141 81,153 C83,167 94,176 106,172 C122,169 129,156 123,143 C121,135 110,130 98,131 Z");
-    private static final Path HEAD=path("M52,83 C53,65 66,53 82,48 C85,41 80,35 75,31 C84,32 92,37 96,44 C98,39 103,35 110,34 C107,39 108,43 111,47 C128,48 144,58 149,75 C153,84 150,92 150,96 C164,96 177,102 174,111 C172,120 157,124 144,121 C137,134 124,142 103,140 C83,139 66,132 60,119 L50,121 L54,114 L46,111 L53,105 C49,99 49,90 52,83 Z");
-    private static final Path MUZZLE=path("M93,110 C102,103 116,103 127,106 C138,98 157,98 168,102 C178,108 169,118 156,120 C151,121 146,121 142,119 C136,132 123,141 105,138 C90,137 81,130 81,123 C80,117 86,112 93,110 Z");
+    private static final Path HEAD=path("M52,83 C53,65 66,53 82,48 C85,41 80,35 75,31 C84,32 92,37 96,44 C98,39 103,35 110,34 C107,39 108,43 111,47 C128,48 144,58 149,75 C153,83 150,91 151,95 C160,97 164,102 163,109 C162,119 149,124 141,124 C132,136 119,141 103,140 C83,139 66,132 60,119 L52,119 L56,113 L51,110 L55,105 C50,99 49,90 52,83 Z");
+    private static final Path MUZZLE=path("M93,109 C105,103 114,104 124,106 C134,98 146,96 155,100 C164,103 163,112 155,118 C150,122 145,123 140,122 C133,135 120,140 105,138 C90,137 81,130 81,122 C81,116 87,111 93,109 Z");
     private static final Path EAR=path("M64,83 C44,86 20,73 17,50 C13,26 27,11 47,10 C69,9 85,26 87,46 C89,65 80,79 64,83 Z");
     private static final Path INNER_EAR=path("M61,72 C44,76 26,64 25,47 C23,28 32,19 48,19 C66,19 77,33 78,49 C78,60 72,69 61,72 Z");
     private static final Path STAR = path("M0,-8 Q2,-2 8,0 Q2,2 0,8 Q-2,2 -8,0 Q-2,-2 0,-8 Z");
@@ -111,7 +111,10 @@ final class JerryArt {
         if(skidding){lf=90;rf=-96;}
         smoothLeft=blend(smoothLeft,lf,dt,walking?25:12);
         smoothRight=blend(smoothRight,rf,dt,walking?25:12);
-        arm(c,77,130,smoothLeft,false);arm(c,126,132,smoothRight,true);
+        boolean armsFront=pose==Pose.CHEER||pose==Pose.STRETCH||pose==Pose.SHRUG;
+        boolean handFront=wave||pose==Pose.POINT;
+        if(!armsFront)arm(c,77,130,smoothLeft,false);
+        if(!armsFront&&!handFront)arm(c,126,132,smoothRight,true);
         c.save();
         c.rotate(smoothTilt,103,116);
         c.translate(0,breath+(dragging?3:0));
@@ -123,6 +126,8 @@ final class JerryArt {
         if(pose==Pose.SHY||pose==Pose.LOVE){oval(c,66,104,87,114,0x89ed9798);oval(c,151,106,166,114,0x75ed9798);}
         face(c,age,t);
         c.restore();
+        if(armsFront)arm(c,77,133,smoothLeft,false);
+        if(armsFront||handFront)arm(c,136,134,handFront?Math.max(-130,smoothRight):smoothRight,true);
         c.restore();
 
         // Small readable status cues do not replace the expression.
@@ -162,9 +167,9 @@ final class JerryArt {
         eye(c,124,83,13,wide?22:19,gx+2,gy,blink,smile,sad);
         brow(c,78,62,annoyed?-5:sad?-5:pose==Pose.CURIOUS?-7:wide?-4:2,pose==Pose.THINK);
         brow(c,115,60,annoyed?6:sad?4:wide?-5:1,pose==Pose.CURIOUS);
-        work.rewind();work.moveTo(144,96);work.cubicTo(151,93,163,95,163,101);
-        work.cubicTo(161,109,152,112,148,108);work.cubicTo(141,104,140,99,144,96);work.close();fill(c,work,INK);
-        oval(c,149,96,157,100,0xffd4a88b);
+        work.rewind();work.moveTo(138,96);work.cubicTo(145,93,155,95,156,101);
+        work.cubicTo(155,108,148,111,143,108);work.cubicTo(137,105,135,99,138,96);work.close();fill(c,work,INK);
+        oval(c,143,96,150,99,0xffd4a88b);
         if(smoothMouth>.115f){
             float open=3+smoothMouth*18,w=(mouthShape==LipTrack.Shape.ROUND?13:17)*smoothSpread;
             if(mouthShape==LipTrack.Shape.TEETH)open=Math.min(open,11);
@@ -193,8 +198,8 @@ final class JerryArt {
             dot(c,140+i*3,113+(i%2)*3,1.0f,0xff98614c);
             dot(c,91+i*3,116+(i%2)*3,.9f,0xff98614c);
         }
-        work.rewind();work.moveTo(148,111);work.quadTo(161,106,170,108);
-        work.moveTo(147,116);work.quadTo(158,114,167,118);stroke(c,work,0xff784f4a,1.25f);
+        work.rewind();work.moveTo(148,113);work.quadTo(155,110,162,111);
+        work.moveTo(147,117);work.quadTo(154,117,160,120);stroke(c,work,0xff784f4a,1.15f);
     }
 
     private void ear(Canvas c){fill(c,EAR,FUR);stroke(c,EAR,INK,2.25f);fill(c,INNER_EAR,ROSE);stroke(c,INNER_EAR,0xffba5f68,1.0f);}
