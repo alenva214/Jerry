@@ -57,7 +57,7 @@ final class JerryArt {
         smoothStride=blend(smoothStride,walking?1:0,dt,11);
         float stride=sin(t*(fast?28:sneak?8:15))*smoothStride*flow;
         float bounce=Math.abs(stride)*(fast?9:sneak?2:5.7f);
-        if(pose==Pose.HOP||pose==Pose.CHEER)bounce+=Math.abs(sin(age*6.4f))*(pose==Pose.HOP?27:16);
+        if(pose==Pose.HOP||pose==Pose.CHEER)bounce+=Math.abs(sin(age*6.4f))*(pose==Pose.HOP?23:16);
         if(pose==Pose.PEEK)bounce-=7+sin(age*5)*4;
         if(skidding)bounce-=8*Math.max(0,1-age/.55f);
         if(pose==Pose.HAPPY||pose==Pose.SURPRISE||pose==Pose.WAVE||pose==Pose.LOVE)
@@ -80,6 +80,8 @@ final class JerryArt {
         float scale=Math.min(width,height)/196f;
         c.translate((width-196*scale)/2,(height-196*scale)/2);
         c.scale(scale,scale);
+        // Reserve room for high ears and jump arcs without moving the feet's screen anchor.
+        c.scale(.90f,.90f,104,177);
         oval(c,48,175,154,187,0x25402531);
         oval(c,65,178,142,185,0x24402531);
         if(dir<0){c.translate(196,0);c.scale(-1,1);}
@@ -134,6 +136,8 @@ final class JerryArt {
         c.save();
         c.translate((width-196*scale)/2,(height-196*scale)/2);
         c.scale(scale,scale);
+        // Reserve room for high ears and jump arcs without moving the feet's screen anchor.
+        c.scale(.90f,.90f,104,177);
         if(pose==Pose.THINK) for(int i=0;i<3;i++) dot(c,115+i*12,16,2.7f+1.5f*Math.max(0,sin(age*6-i)),0xffffdb9d);
         if(asleep){float lift=(age%1.9f)*6;text(c,"z",132,34-lift,14,0xffb4c9ea);text(c,"Z",149,22-lift,18,0xffdeebff);}
         if(pose==Pose.LOVE||pose==Pose.HAPPY||pose==Pose.PROUD||pose==Pose.WINK){
