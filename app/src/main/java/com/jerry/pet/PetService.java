@@ -32,6 +32,9 @@ public final class PetService extends Service {
     private ValueAnimator movement;
     private SharedPreferences prefs;
     private boolean chosen, ready, closed, visible, speaking, listening, thinking, walking;
+    private boolean continuous;
+    private boolean manualRequested;
+    private final List<ResultReceiver> wakeReplies=new ArrayList<>();
     private long lastActivity, reactionUntil, voiceSeq, lastMouth;
     private int direction=1;
     private float mouth=-1;
@@ -45,17 +48,34 @@ public final class PetService extends Service {
     @Override public IBinder onBind(Intent intent){return null;}
     @Override public int onStartCommand(Intent intent,int flags,int id){
         if(intent!=null&&"pause".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
-        if(audio!=null)return START_NOT_STICKY;
+        boolean manual=intent!=null&&WakeJerryActivity.ACTION_WAKE.equals(intent.getAction());
+        if(manual){
+            manualRequested=true;
+            ResultReceiver response=intent.getParcelableExtra(WakeJerryActivity.EXTRA_REPLY);
+            if(response!=null)wakeReplies.add(response);
+        }
+        if(audio!=null){
+            if(!manual){
+                continuous=true;audio.wakeWordEnabled=true;
+                if(ready&&!visible)state("Armed · say Hey Jerry");
+            }else if(ready)showManualWake();
+            return START_NOT_STICKY;
+        }
+        continuous=!manual;
         if(!Settings.canDrawOverlays(this)||checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
-            status="Permissions needed";stopSelf();return START_NOT_STICKY;
+            status="Permissions needed";completeWake(false,"Allow the microphone and floating display first.");stopSelf();return START_NOT_STICKY;
         }
         windows=getSystemService(WindowManager.class);
         prefs=getSharedPreferences("pet",0);
         status="Loading the offline voice models…";
-        try{foreground(status,true);}catch(RuntimeException e){status="Open Jerry to arm the microphone";stopSelf();return START_NOT_STICKY;}
+        try{foreground(status,true);}catch(RuntimeException e){status="Open Jerry to arm the microphone";completeWake(false,"Android couldn’t start the microphone.");stopSelf();return START_NOT_STICKY;}
         loadVoice();
         audio=new VoiceLoop(getAssets(),new VoiceLoop.Events(){
-            public void ready(){post(()->{ready=true;state("Armed · say Hey Jerry");});}
+            public void ready(){post(()->{
+                ready=true;
+                if(manualRequested)showManualWake();
+                else state("Armed · say Hey Jerry");
+            });}
             public void wake(){post(()->{
                 if(!ready||speaking||thinking)return;
                 entrance();listening=true;touch();
@@ -66,12 +86,31 @@ public final class PetService extends Service {
                 if(speaking){if(tts!=null)tts.stop();finishVoice();react(Pose.LISTEN,500);}
             });}
             public void failed(String msg){post(()->{
+                completeWake(false,msg);
                 status=msg;foreground(msg,false);stopSelf();
             });}
         },prefs.getBoolean("short_wake",false));
+        audio.wakeWordEnabled=continuous;
         new Thread(audio,"Jerry microphone").start();
         ui.post(heartbeat);
         return START_NOT_STICKY;
+    }
+    private void showManualWake(){
+        manualRequested=false;
+        if(!speaking&&!thinking){
+            entrance();
+            listening=visible;
+            if(visible){audio.awake=true;touch();state("Listening · say a command");}
+        }
+        completeWake(visible,visible?null:"Jerry couldn’t appear over this app. Check floating display permission.");
+        if(!visible&&!continuous)stopSelf();
+    }
+    private void completeWake(boolean success,String message){
+        if(wakeReplies.isEmpty())return;
+        Bundle result=new Bundle();
+        if(message!=null)result.putString("message",message);
+        for(ResultReceiver response:wakeReplies)response.send(success?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
+        wakeReplies.clear();
     }
     private void post(Runnable r){ui.post(()->{if(!closed)r.run();});}
     private void state(String text){status=text;foreground(text,false);}
@@ -129,13 +168,14 @@ public final class PetService extends Service {
     private void hide(){
         if(audio!=null)audio.awake=false;
         listening=false;visible=false;
-        if(mouse==null)return;
+        if(mouse==null){if(!continuous)stopSelf();return;}
         stopMovement();
         Rect r=safe();int edge=random.nextInt(3),x=params.x,y=params.y;
         int ex=edge==0?r.left-params.width:edge==1?r.right:x;
         int ey=edge==2?r.bottom:y;direction=edge==0?-1:1;walking=true;
         animate(x,y,ex,ey,500,true);
-        state("Armed · say Hey Jerry");
+        if(continuous)state("Armed · say Hey Jerry");
+        else state("Going back to sleep…");
     }
     private void animate(int x,int y,int endX,int endY,long ms,boolean leave){
         ValueAnimator move=ValueAnimator.ofFloat(0,1);
@@ -146,13 +186,20 @@ public final class PetService extends Service {
             float p=(float)a.getAnimatedValue();
             params.x=x+Math.round((endX-x)*p);
             params.y=y+Math.round((endY-y)*p);
-            try{windows.updateViewLayout(mouse,params);}catch(RuntimeException e){stopMovement();dropMouse();visible=false;}
+            try{windows.updateViewLayout(mouse,params);}catch(RuntimeException e){
+                stopMovement();dropMouse();visible=false;
+                if(audio!=null)audio.awake=false;
+                if(!continuous)stopSelf();
+            }
         });
         move.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator v){
                 if(movement!=move)return;
                 movement=null;walking=false;
-                if(leave)dropMouse();else react(Pose.WAVE,600);
+                if(leave){
+                    dropMouse();
+                    if(!continuous)stopSelf();
+                }else react(Pose.WAVE,600);
             }
         });
         move.start();
@@ -293,10 +340,11 @@ public final class PetService extends Service {
     }
     @Override public void onDestroy(){
         closed=true;ready=false;
+        completeWake(false,"Jerry stopped before the microphone was ready.");
         if(audio!=null)audio.close();
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);stopMovement();dropMouse();
-        if(status.startsWith("Armed")||status.startsWith("Loading")||status.startsWith("Wake"))status="Paused";
+        if(status.startsWith("Armed")||status.startsWith("Loading")||status.startsWith("Wake")||status.startsWith("Listening")||status.startsWith("Going"))status="Paused";
         super.onDestroy();
     }
 }

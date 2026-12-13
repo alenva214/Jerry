@@ -23,7 +23,7 @@ final class VoiceLoop implements Runnable {
     final AssetManager assets;
     final Events events;
     final boolean shortWake;
-    volatile boolean closing, awake, speaking, thinking;
+    volatile boolean closing, awake, speaking, thinking, wakeWordEnabled;
     volatile long muteUntil;
     private AudioRecord recorder;
     VoiceLoop(AssetManager assets,Events events,boolean shortWake){
@@ -94,22 +94,25 @@ final class VoiceLoop implements Runnable {
                 boolean playing=speaking;
                 if(playing!=priorSpeaking){ring.clear();kws.reset(keywords);loudFrames=0;priorSpeaking=playing;}
                 ring.push(chunk);
-                keywords.acceptWaveform(raw,RATE);
-                while(kws.isReady(keywords))kws.decode(keywords);
-                String hit=kws.getResult(keywords).getKeyword();
+                String hit="";
+                if(wakeWordEnabled||playing){
+                    keywords.acceptWaveform(raw,RATE);
+                    while(kws.isReady(keywords))kws.decode(keywords);
+                    hit=kws.getResult(keywords).getKeyword();
+                }
                 boolean began=false;
                 if(!hit.isEmpty()){
                     kws.reset(keywords);
                     if(playing&&"stop".equalsIgnoreCase(hit)&&now>muteUntil){
                         events.interrupt();ring.clear();
-                    }else if(!playing && !thinking && "wake".equalsIgnoreCase(hit)&&now-lastWake>1800 && now>=muteUntil){
+                    }else if(wakeWordEnabled && !playing && !thinking && "wake".equalsIgnoreCase(hit)&&now-lastWake>1800 && now>=muteUntil){
                         awake=true;lastWake=now;
                         float[] lead=ring.tail(RATE*2);
                         System.arraycopy(lead,0,utterance,0,lead.length);used=lead.length;
                         started=now;lastLoud=now;wokeCommand=true;began=true;events.wake();
                     }
                 }
-                if(!awake&&!playing&&!thinking&&now>=muteUntil){
+                if(wakeWordEnabled&&!awake&&!playing&&!thinking&&now>=muteUntil){
                     quietRing.push(chunk);
                     int quietWindow=quietWake.frame(n,mic.aboveNoise(),mic.ordinaryVolume());
                     if(quietWindow>0 && now-lastWake>1800){

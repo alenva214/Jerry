@@ -15,8 +15,8 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '4.1'
+        versionCode 7
+        versionName '4.2'
         // MediaPipe's optional assistant model is available for these 64-bit ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }

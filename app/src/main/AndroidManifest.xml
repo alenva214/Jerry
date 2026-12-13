@@ -12,6 +12,14 @@
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
+        <activity android:name=".WakeJerryActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.wake"
+            android:theme="@style/JerryWakeTheme"/>
+        <service android:name=".WakeJerryTile" android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:label="Wake Jerry" android:icon="@drawable/ic_wake_jerry">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
         <service android:name=".PetService" android:exported="false" android:foregroundServiceType="microphone"/>
         <receiver android:name=".TimerBell" android:exported="false"/>
     </application>
