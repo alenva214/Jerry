@@ -20,7 +20,7 @@ import java.util.concurrent.Executors;
 
 public class PetService extends Service {
  static volatile String apiKey = "";
- String history = "", historyRoute = "", draft = "", lastReply = "";
+ String history = "", historyRoute = "", bubbleRoute = "", draft = "", lastReply = "";
  SpeechRecognizer recognizer;
  LinearLayout panel;
  TextView reply;
@@ -156,7 +156,7 @@ public class PetService extends Service {
   head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
   TextView close=action("×","Close Jerry’s bubble",this::closeBubble,false);
   head.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));panel.addView(head);
-  String route=key(this);
+  String route=key(this);bubbleRoute=route;
   reply=label(status!=null?status:busy?"Thinking…":lastReply.isEmpty()?"What’s on your mind?":lastReply,15,0xfffff4e9);
   reply.setLineSpacing(dp(2),1f);reply.setPadding(0,0,0,dp(6));reply.setMaxHeight(dp(118));
   reply.setMovementMethod(new android.text.method.ScrollingMovementMethod());
@@ -227,7 +227,8 @@ public class PetService extends Service {
     if(bitmap!=null){screenshot=bitmap;audio=null;}showBubble(bitmap==null?"No screenshot was captured.":"Review the screenshot before sending.");
   });
   capture=shot;
-  h.postDelayed(()->{if(capture==shot)shot.start(this,wm,token);},250);
+  // Let Android close its consent UI before taking the first available frame.
+  h.postDelayed(()->{if(capture==shot)shot.start(this,wm,token);},650);
  }
  void send(){
   if(busy||question==null)return;
@@ -236,6 +237,7 @@ public class PetService extends Service {
   if(prompt.isEmpty())prompt=screenshot!=null?"Explain what is visible and suggest the next step.":"Summarize what you hear.";
   final String q=prompt, route=key(this), context=route.equals(historyRoute)?history:"";
   final Bitmap image=screenshot;final byte[] wav=audio;
+  if(image!=null&&!route.equals(bubbleRoute)){showBubble("AI choice changed. Review where this screenshot will go before sending.");return;}
   if(route.isEmpty()){
    if(image!=null||wav!=null){note("Connect an AI before sending an attachment.");return;}
    Intent handoff=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,q)
@@ -261,7 +263,9 @@ public class PetService extends Service {
     });
    }catch(Exception|LinkageError e){h.post(()->{
     if(stopped)return;busy=false;
-    note(route.equals("local")?"Offline reply failed. Check that the imported model supports the selected input.":e.getMessage());
+    note(route.equals("local")?(!new java.io.File(getFilesDir(),"jerry.task").isFile()
+      ?"Import a compatible offline model in Jerry settings first."
+      :"Offline reply failed. Check that the imported model supports the selected input."):e.getMessage());
    });}
   });
  }

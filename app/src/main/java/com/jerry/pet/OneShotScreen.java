@@ -48,12 +48,10 @@ final class OneShotScreen {
                 @Override public void onStop() { finish(null); }
             }, handler);
             reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
-            // Let the consent UI and Jerry's bubble leave the captured surface.
-            final long readyAt = android.os.SystemClock.uptimeMillis() + 450;
             reader.setOnImageAvailableListener(source -> {
                 Bitmap result = null;
                 try (Image image = source.acquireLatestImage()) {
-                    if (image == null || android.os.SystemClock.uptimeMillis() < readyAt) return;
+                    if (image == null) return;
                     Image.Plane plane = image.getPlanes()[0];
                     int strideWidth = plane.getRowStride() / plane.getPixelStride();
                     Bitmap padded = Bitmap.createBitmap(strideWidth, height, Bitmap.Config.ARGB_8888);
