@@ -61,7 +61,7 @@ public final class PointTapService extends AccessibilityService {
             service.queued=null;
             if(active==service&&token==service.queueGeneration&&service.pending==null)service.review(candidate);
             else result.accept("Exact-point tap unavailable.");
-        },300);
+        },420);
     }
 
     static void cancelPending(){
@@ -72,6 +72,8 @@ public final class PointTapService extends AccessibilityService {
     @Override public void onAccessibilityEvent(AccessibilityEvent event){
         if(event==null)return;
         if(event.getEventType()==AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED){
+            // Keyboard and transient overlays can emit state events without changing the target app.
+            if(Build.VERSION.SDK_INT<30||!isApplicationWindow(event.getWindowId()))return;
             CharSequence packageName=event.getPackageName();
             if(packageName==null){
                 if(pending!=null)finish("Tap canceled: the target window changed.");
@@ -86,6 +88,18 @@ public final class PointTapService extends AccessibilityService {
             }
             appPackage=pkg;appWindow=id;observedAt=SystemClock.uptimeMillis();
         }
+    }
+    private boolean isApplicationWindow(int id){
+        if(id<0)return false;
+        try{
+            List<AccessibilityWindowInfo> inventory=getWindowsOnAllDisplays().get(Display.DEFAULT_DISPLAY);
+            if(inventory==null)return false;
+            try{
+                for(AccessibilityWindowInfo item:inventory)
+                    if(item.getId()==id)return item.getType()==AccessibilityWindowInfo.TYPE_APPLICATION;
+                return false;
+            }finally{for(AccessibilityWindowInfo item:inventory)item.recycle();}
+        }catch(RuntimeException e){return false;}
     }
     @Override public void onInterrupt(){abortQueue("Tap canceled.");finish("Tap canceled.");}
     @Override public boolean onUnbind(Intent intent){deactivate();return super.onUnbind(intent);}
