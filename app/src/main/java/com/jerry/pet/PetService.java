@@ -9,6 +9,8 @@ import android.os.*;
 import android.provider.Settings;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import com.jerry.pet.JerryMotion.Pose;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.widget.*;
@@ -29,7 +31,12 @@ public class PetService extends Service {
  byte[] audio;
  boolean busy, dragging, stopped, listening, choosingAttachment;
  TextToSpeech voice;
- boolean voiceReady;
+ boolean voiceReady, talking;
+ long reactionUntil, tapCount, mouthAt, speechCount;
+ Pose reaction;
+ float voiceMouth = -1;
+ String activeUtterance="", spokenLine="";
+ void react(Pose pose,long ms){reaction=pose;reactionUntil=SystemClock.uptimeMillis()+ms;}
  WindowManager wm;
  WindowManager.LayoutParams lp, bubbleParams;
  Mouse pet;
@@ -112,7 +119,7 @@ public class PetService extends Service {
      dragging=false;lastTouch=SystemClock.uptimeMillis();
      if(e.getActionMasked()==MotionEvent.ACTION_UP&&Math.hypot(e.getRawX()-downX,e.getRawY()-downY)<dp(7)){
       prefs.edit().putInt("happiness",Math.min(100,prefs.getInt("happiness",50)+10)).apply();
-      pet.fed=lastTouch;
+      react(JerryMotion.tap(tapCount++),1250);
       if (!choosingAttachment && capture==null) {if(panel==null) showBubble(null);else closeBubble();}
      } return true;
     default:return true;
@@ -211,8 +218,8 @@ public class PetService extends Service {
  void note(String message){if(reply!=null)reply.setText(message);}
  void startAttachment(String kind){
   if(busy){note("Wait for the current reply first.");return;}
-  if("audio".equals(kind)&&!"local".equals(key(this))){note("Select an offline multimodal model to analyze WAV audio.");return;}
-  if("screen".equals(kind)&&key(this).isEmpty()){note("Connect AI or import an offline vision model first.");return;}
+  if("audio".equals(kind)&&!"local".equals(key(this))){react(Pose.CURIOUS,1600);note("Select an offline multimodal model to analyze WAV audio.");return;}
+  if("screen".equals(kind)&&key(this).isEmpty()){react(Pose.CURIOUS,1600);note("Connect AI or import an offline vision model first.");return;}
   closeBubble();choosingAttachment=true;
   try{startActivity(new Intent(this,AttachmentActivity.class).setAction(kind).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));}
   catch(RuntimeException e){showBubble("Couldn’t open Android’s attachment prompt.");}
@@ -224,7 +231,7 @@ public class PetService extends Service {
   OneShotScreen shot=new OneShotScreen(h,bitmap->{
     capture=null;if(stopped)return;
     foreground(false);pet.setVisibility(View.VISIBLE);
-    if(bitmap!=null){screenshot=bitmap;audio=null;}showBubble(bitmap==null?"No screenshot was captured.":"Review the screenshot before sending.");
+    if(bitmap!=null){screenshot=bitmap;audio=null;react(Pose.SURPRISE,950);}else react(Pose.CONCERN,1400);showBubble(bitmap==null?"No screenshot was captured.":"Review the screenshot before sending.");
   });
   capture=shot;
   // Let Android close its consent UI before taking the first available frame.
@@ -233,7 +240,7 @@ public class PetService extends Service {
  void send(){
   if(busy||question==null)return;
   String prompt=question.getText().toString().trim();
-  if(prompt.isEmpty()&&screenshot==null&&audio==null){note("Type or dictate a question first.");return;}
+  if(prompt.isEmpty()&&screenshot==null&&audio==null){react(Pose.CURIOUS,1350);note("Type or dictate a question first.");return;}
   if(prompt.isEmpty())prompt=screenshot!=null?"Explain what is visible and suggest the next step.":"Summarize what you hear.";
   final String q=prompt, route=key(this), context=route.equals(historyRoute)?history:"";
   final Bitmap image=screenshot;final byte[] wav=audio;
@@ -254,7 +261,7 @@ public class PetService extends Service {
       :AiClient.ask(route,q,image==null?null:encodeImage(image),context);
     if(answer==null||answer.trim().isEmpty())throw new java.io.IOException("No answer came back.");
     h.post(()->{
-     if(stopped)return;busy=false;lastReply=answer;
+     if(stopped)return;busy=false;lastReply=answer;react(Pose.PROUD,1300);
      historyRoute=route;history=context+"\nUser: "+q+"\nJerry: "+answer;
      if(history.length()>6000)history=history.substring(history.length()-6000);
      screenshot=null;audio=null;
@@ -262,7 +269,7 @@ public class PetService extends Service {
      if(route.equals(key(this)))speak(answer);
     });
    }catch(Exception|LinkageError e){h.post(()->{
-    if(stopped)return;busy=false;
+    if(stopped)return;busy=false;react(Pose.CONCERN,1650);
     note(route.equals("local")?(!new java.io.File(getFilesDir(),"jerry.task").isFile()
       ?"Import a compatible offline model in Jerry settings first."
       :"Offline reply failed. Check that the imported model supports the selected input."):e.getMessage());
@@ -294,10 +301,10 @@ public class PetService extends Service {
     public void onRmsChanged(float f){}
     public void onBufferReceived(byte[] b){}
     public void onEndOfSpeech(){listening=false;note("Turning speech into text…");}
-    public void onError(int e){listening=false;note("Dictation unavailable. Try typing your question.");}
+    public void onError(int e){listening=false;react(Pose.CONCERN,1500);note("Dictation unavailable. Try typing your question.");}
     public void onResults(Bundle b){
      listening=false;ArrayList<String> a=b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-     if(question!=null&&a!=null&&!a.isEmpty()){question.setText(a.get(0));question.setSelection(question.length());note("Review your question, then send.");}
+     if(question!=null&&a!=null&&!a.isEmpty()){question.setText(a.get(0));question.setSelection(question.length());react(Pose.HAPPY,1050);note("Review your question, then send.");}
     }
     public void onPartialResults(Bundle b){}
     public void onEvent(int event,Bundle b){}
@@ -311,7 +318,7 @@ public class PetService extends Service {
   if(voice==null){
    voice=new TextToSpeech(this,status->{
     if(stopped||voice==null)return;
-    voiceReady=status==TextToSpeech.SUCCESS;if(voiceReady)speak(text);
+    voiceReady=status==TextToSpeech.SUCCESS;if(voiceReady){wireSpeechAnimation();speak(text);}
    });
   }else if(voiceReady){
    if("local".equals(key(this))&&(voice.getVoice()==null||voice.getVoice().isNetworkConnectionRequired())){
@@ -323,8 +330,36 @@ public class PetService extends Service {
     }
     if(!found)return;
    }
-   voice.speak(text.substring(0,Math.min(text.length(),TextToSpeech.getMaxSpeechInputLength())),TextToSpeech.QUEUE_FLUSH,null,"jerry-reply");
+   spokenLine=text.substring(0,Math.min(text.length(),TextToSpeech.getMaxSpeechInputLength()));
+   activeUtterance="jerry-"+(++speechCount);talking=false;voiceMouth=-1;mouthAt=0;
+   if(voice.speak(spokenLine,TextToSpeech.QUEUE_FLUSH,null,activeUtterance)==TextToSpeech.ERROR){
+    activeUtterance="";react(Pose.CONCERN,1200);
+   }
   }
+ }
+ void wireSpeechAnimation(){
+  voice.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+   @Override public void onStart(String id){h.post(()->{if(id.equals(activeUtterance))talking=true;});}
+   @Override public void onDone(String id){animationDone(id,false);}
+   @Override public void onError(String id){animationDone(id,true);}
+   @Override public void onStop(String id,boolean interrupted){animationDone(id,false);}
+   @Override public void onRangeStart(String id,int start,int end,int frame){
+    h.post(()->{
+     if(!id.equals(activeUtterance)||start<0||start>=spokenLine.length())return;
+     int limit=Math.min(Math.min(end,spokenLine.length()),start+5);
+     float cue=JerryMotion.mouthFor(spokenLine.charAt(start));
+     for(int i=start+1;i<limit;i++)cue=Math.max(cue,JerryMotion.mouthFor(spokenLine.charAt(i))*.85f);
+     voiceMouth=cue;mouthAt=SystemClock.uptimeMillis();
+    });
+   }
+  });
+ }
+ void animationDone(String id,boolean error){
+  h.post(()->{
+   if(!id.equals(activeUtterance))return;
+   talking=false;voiceMouth=-1;activeUtterance="";spokenLine="";
+   react(error?Pose.CONCERN:Pose.PROUD,error?1300:650);
+  });
  }
  int size(){return dp(65+prefs.getInt("size",45));}
  void clamp(){android.util.DisplayMetrics m=new android.util.DisplayMetrics();wm.getDefaultDisplay().getMetrics(m);lp.x=Math.max(0,Math.min(lp.x,m.widthPixels-lp.width));lp.y=Math.max(0,Math.min(lp.y,m.heightPixels-lp.height));}
@@ -344,25 +379,17 @@ public class PetService extends Service {
   super.onDestroy();
  }
  class Mouse extends View {
- Paint p=new Paint(3);boolean sleep,walk;long fed;Mouse(){super(PetService.this);}
- void oval(Canvas c,int color,float x,float y,float w,float h){p.setStyle(Paint.Style.FILL);p.setColor(color);p.setShader(new RadialGradient(x+w*.32f,y+h*.22f,Math.max(w,h)*.9f,new int[]{Color.rgb(Math.min(255,Color.red(color)+45),Math.min(255,Color.green(color)+45),Math.min(255,Color.blue(color)+45)),color,Color.rgb(Color.red(color)*3/5,Color.green(color)*3/5,Color.blue(color)*3/5)},null,Shader.TileMode.CLAMP));c.drawOval(x,y,x+w,y+h,p);p.setShader(null);}
- void line(Canvas c,Path path,int color,float width){p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(width);p.setStrokeCap(Paint.Cap.ROUND);c.drawPath(path,p);p.setStyle(Paint.Style.FILL);}
- protected void onDraw(Canvas c){super.onDraw(c);long now=SystemClock.uptimeMillis();double t=now/1000.0;boolean talk=voice!=null&&voiceReady&&voice.isSpeaking();boolean happy=now-fed<1500;boolean asleep=sleep&&!talk&&!happy&&panel==null;float stride=walk?(float)Math.sin(t*13):0;float bounce=happy?(float)Math.abs(Math.sin((now-fed)/150.0))*12:walk?Math.abs(stride)*4:0;float breath=(float)Math.sin(t*3)*1.5f;
- c.save();c.scale(getWidth()/160f,getHeight()/160f);p.setColor(0x33000000);c.drawOval(38,141,125,151,p);if(dir<0){c.translate(160,0);c.scale(-1,1);}c.translate(0,-bounce);
- int fur=0xffb96d3c,cream=0xffffddac,rose=0xffe99a90,dark=0xff3d2428;
- Path tail=new Path();tail.moveTo(57,122);tail.cubicTo(8,145,3,91,26,99+(float)Math.sin(t*4)*12);line(c,tail,0xff845031,7);line(c,tail,0xffc58b63,3);
- oval(c,fur,48,77,66,64+breath);oval(c,cream,65,91,43,43);
- for(int i=0;i<2;i++){float x=54+i*37;float s=stride*(i==0?1:-1);c.save();c.rotate(s*22,x+12,126);oval(c,fur,x,122,25,21);oval(c,cream,x+3,132,24,12);c.restore();}
- for(int i=0;i<2;i++){float x=i==0?43:105; c.save();c.rotate((float)Math.sin(t*4+i)*7+(happy?stride*12:0),x,85);oval(c,fur,x-7,83,19,35);oval(c,cream,x-6,109,18,14);c.restore();}
- c.save();c.rotate(asleep?12:listening?-8:busy?7:(float)Math.sin(t*2)*3,85,74);
- for(int i=0;i<2;i++){float x=i==0?30:94; c.save();c.rotate((float)Math.sin(t*3+i)*6,x+25,48);oval(c,fur,x-3,5,56,59);oval(c,rose,x+5,13,40,43);c.restore();}
- oval(c,fur,43,33,87,69);Path tuft=new Path();tuft.moveTo(74,38);tuft.quadTo(63,19,83,31);tuft.quadTo(88,19,96,36);p.setColor(fur);c.drawPath(tuft,p);oval(c,cream,75,66,61,34);
- p.setColor(0x55ee826f);c.drawOval(62,69,81,77,p);
- boolean blink=asleep||now%4300<135;for(int i=0;i<2;i++){float x=66+i*31;if(blink){Path eye=new Path();eye.moveTo(x,59);eye.quadTo(x+10,65,x+20,58);line(c,eye,dark,2.7f);}else{oval(c,0xfffff8e8,x,45,24,28);oval(c,0xff493127,x+(listening?5:10),51,12,19);p.setColor(Color.WHITE);c.drawCircle(x+14,54,2.5f,p);}}
- oval(c,dark,119,67,17,13);p.setColor(0x99ffffff);c.drawOval(122,69,129,72,p);
- if(talk||happy){float jaw=talk?5+Math.abs((float)Math.sin(t*19))*11:10;oval(c,dark,92,83,23,jaw);oval(c,rose,98,83+jaw*.55f,12,jaw*.4f);}else{Path smile=new Path();smile.moveTo(91,84);smile.quadTo(104,94,116,83);line(c,smile,dark,2.5f);}
- for(int i=0;i<3;i++){Path whisker=new Path();whisker.moveTo(119,82+i*3);whisker.lineTo(149,75+i*8);line(c,whisker,0xff76513e,1.2f);}c.restore();c.restore();
- if(listening){p.setColor(0xff8edec9);c.drawCircle(getWidth()*.12f,getHeight()*.12f,dp(4),p);}if(busy){p.setColor(0xffffc47d);p.setTextSize(getWidth()*.14f);c.drawText("• • •",getWidth()*.08f,getHeight()*.14f,p);}if(asleep||happy){p.setColor(asleep?0xffb9c9f4:0xffff819c);p.setTextSize(getWidth()*.16f);p.setTypeface(Typeface.DEFAULT_BOLD);c.drawText(asleep?"z Z":"♥",getWidth()*.1f,getHeight()*.16f,p);}
- }
+  final JerryArt art=new JerryArt();
+  boolean sleep,walk;
+  Mouse(){super(PetService.this);}
+  @Override protected void onDraw(Canvas c){
+   super.onDraw(c);
+   long now=SystemClock.uptimeMillis();
+   boolean isSpeaking=talking || (voiceReady && voice!=null && voice.isSpeaking());
+   Pose pose=JerryMotion.select(dragging,isSpeaking,listening,busy,walk,sleep,reaction,reactionUntil,now);
+   float mouth=now-mouthAt<215 && voiceMouth>=0
+       ?Math.max(.14f,Math.min(1f,voiceMouth+(float)Math.sin(now/29d)*.10f)):-1;
+   art.draw(c,getWidth(),getHeight(),now,pose,dir,mouth);
+  }
  }
 }

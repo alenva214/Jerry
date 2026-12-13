@@ -1,5 +1,6 @@
 package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
+import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
@@ -10,13 +11,54 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
  root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A little company, wherever you go.",15,muted,false));space(root,24);
- LinearLayout hero=card();hero.addView(label("●  YOUR COMPANION",12,gold,true));space(hero,12);hero.addView(new Portrait(),new LinearLayout.LayoutParams(-1,dp(150)));status=label("",14,muted,false);hero.addView(status);space(hero,12);action(hero,"Wake Jerry",true,()->{if(!Settings.canDrawOverlays(this)){overlay();return;}startForegroundService(new Intent(this,PetService.class));status.setText("Jerry is ready to explore.");});action(hero,"Let Jerry rest",false,()->{stopService(new Intent(this,PetService.class));status.setText("Jerry is resting.");});
+ LinearLayout hero=card();hero.addView(label("●  YOUR COMPANION",12,gold,true));space(hero,12);hero.addView(new Portrait(),new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);action(hero,"Wake Jerry",true,()->{if(!Settings.canDrawOverlays(this)){overlay();return;}startForegroundService(new Intent(this,PetService.class));status.setText("Jerry is ready to explore.");});action(hero,"Let Jerry rest",false,()->{stopService(new Intent(this,PetService.class));status.setText("Jerry is resting.");});
  LinearLayout setup=card();setup.addView(label("Make it yours",22,white,true));space(setup,8);setup.addView(label("Permissions and intelligence",13,muted,false));space(setup,12);action(setup,"Floating display permission",false,()->overlay());action(setup,"Enable voice input",false,()->requestPermissions(new String[]{"android.permission.RECORD_AUDIO"},23));action(setup,"Connect AI",false,()->configure());action(setup,"Import offline model (.task)",false,()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,91);});action(setup,"Use offline brain",false,()->{PetService.setBrain(this,"local");Toast.makeText(this,"Offline mode selected",0).show();});action(setup,"Screenshot assistant",false,()->startActivity(new Intent(this,AssistActivity.class)));
+ addExpressionGallery();
  LinearLayout size=card();size.addView(label("Companion size",20,white,true));space(size,10);com.google.android.material.slider.Slider s=new com.google.android.material.slider.Slider(this);s.setValueFrom(0);s.setValueTo(100);s.setValue(getSharedPreferences("pet",0).getInt("size",45));s.setThumbTintList(android.content.res.ColorStateList.valueOf(gold));s.setTrackActiveTintList(android.content.res.ColorStateList.valueOf(gold));size.addView(s);s.addOnChangeListener((slider,value,user)->getSharedPreferences("pet",0).edit().putInt("size",(int)value).apply());
  root.addView(label("Tap Jerry to chat  ·  Drag to move",12,muted,false));if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},22);}
  protected void onResume(){super.onResume();if(status!=null)status.setText(Settings.canDrawOverlays(this)?"Floating display enabled":"Enable floating display to wake Jerry");}
  protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request!=91||result!=RESULT_OK||data==null)return;android.net.Uri uri=data.getData();Toast.makeText(this,"Importing model…",0).show();new Thread(()->{java.io.File tmp=new java.io.File(getFilesDir(),"jerry.tmp");try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.OutputStream out=new java.io.FileOutputStream(tmp)){byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}catch(Exception e){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Import failed",1).show());return;}if(!tmp.renameTo(new java.io.File(getFilesDir(),"jerry.task"))){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Could not save model",1).show());return;}runOnUiThread(()->{PetService.setBrain(this,"local");Toast.makeText(this,"Offline model imported",1).show();});}).start();}
  void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
  void configure(){EditText key=new EditText(this);key.setInputType(129);key.setHint("OpenAI key or gemini:YOUR_KEY");new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("Connect intelligence").setMessage("Use an OpenAI key or prefix a Google AI Studio key with gemini: for Gemma 3 4B. Cloud usage limits apply. Key held in memory only.").setView(key).setPositiveButton("Connect",(d,w)->PetService.setBrain(this,key.getText().toString().trim())).setNeutralButton("Disconnect",(d,w)->PetService.setBrain(this,"")).setNegativeButton("Cancel",null).show();}
- class Portrait extends View{Paint p=new Paint(3);Portrait(){super(MainActivity.this);}void oval(Canvas c,float x,float y,float w,float h,int color){p.setShader(new RadialGradient(x+w*.35f,y+h*.25f,Math.max(w,h),new int[]{color,0xff573322},null,Shader.TileMode.CLAMP));c.drawOval(x,y,x+w,y+h,p);p.setShader(null);}protected void onDraw(Canvas c){c.save();c.translate(getWidth()/2f,getHeight()/2f);float z=getHeight()/150f;c.scale(z,z);p.setColor(0xff3c3030);c.drawCircle(0,0,69,p);oval(c,-52,-53,48,50,0xffc68b57);oval(c,12,-53,48,50,0xffc68b57);oval(c,-43,-44,30,33,0xffeeb2a4);oval(c,21,-44,30,33,0xffeeb2a4);oval(c,-39,-32,82,91,0xffdca06b);p.setColor(0xffffdfb5);c.drawOval(-22,9,39,49,p);p.setColor(Color.WHITE);c.drawOval(-18,-18,1,9,p);c.drawOval(10,-18,29,9,p);p.setColor(0xff24191a);c.drawOval(-8,-12,0,5,p);c.drawOval(20,-12,28,5,p);c.drawOval(24,13,40,25,p);c.restore();}}
+ void addExpressionGallery(){
+  LinearLayout gallery=card();
+  gallery.addView(label("Expression studio",21,white,true));
+  gallery.addView(label("Try a pose. No model or microphone needed.",13,muted,false));
+  space(gallery,10);
+  Portrait stage=new Portrait();
+  stage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff342532,0xff1e262d}));
+  ((GradientDrawable)stage.getBackground()).setCornerRadius(dp(18));
+  gallery.addView(stage,new LinearLayout.LayoutParams(-1,dp(205)));
+  TextView poseLabel=label("Idle",13,gold,true);poseLabel.setGravity(Gravity.CENTER);
+  gallery.addView(poseLabel,new LinearLayout.LayoutParams(-1,dp(32)));
+  HorizontalScrollView scroll=new HorizontalScrollView(this);
+  scroll.setHorizontalScrollBarEnabled(false);
+  LinearLayout actions=new LinearLayout(this);scroll.addView(actions);gallery.addView(scroll);
+  java.util.ArrayList<TextView> choices=new java.util.ArrayList<>();
+  for(Pose pose:Pose.values()){
+   TextView chip=label(pose.label,13,white,true);
+   chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),0,dp(13),0);
+   chip.setFocusable(true);chip.setSelected(pose==Pose.IDLE);
+   chip.setBackground(bg(pose==Pose.IDLE?0xff704f57:0xff34323d,15));
+   LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,dp(46));
+   params.rightMargin=dp(8);actions.addView(chip,params);choices.add(chip);
+   chip.setOnClickListener(v->{
+    for(TextView choice:choices){boolean selected=choice==chip;choice.setSelected(selected);
+     choice.setBackground(bg(selected?0xff704f57:0xff34323d,15));}
+    poseLabel.setText(pose.label);stage.select(pose);
+   });
+  }
+ }
+ class Portrait extends View {
+  JerryArt art=new JerryArt();
+  Pose pose=Pose.IDLE;
+  Portrait(){super(MainActivity.this);setContentDescription("Jerry character preview");}
+  void select(Pose next){pose=next;art=new JerryArt();setContentDescription("Jerry: "+next.label);invalidate();}
+  @Override protected void onDraw(Canvas c){
+   super.onDraw(c);
+   long now=SystemClock.uptimeMillis();
+   art.draw(c,getWidth(),getHeight(),now,pose,1,-1);
+   if(isShown()&&getWindowVisibility()==View.VISIBLE)postInvalidateDelayed(33);
+  }
+ }
 }

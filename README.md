@@ -14,6 +14,10 @@ Download the `Jerry-APK` artifact from the latest successful [Build Jerry APK wo
 
 If import or inference fails, check that the model is in the MediaPipe `.task` format and supports the input you selected. Models and voices are not bundled with the APK. Native inference requires enough RAM and supported CPU/GPU drivers.
 
+## Animated character
+
+Wake Jerry, then tap, drag, speak, or ask a question to see interaction-driven reactions. Speech mouth shapes follow the Android voice engine when it supplies timing and use an animated fallback otherwise. **Expression studio** in setup previews all 18 poses without a model, microphone, or overlay permission. The studio is optional; conversation still happens in the floating speech bubble.
+
 ## Build locally
 
 Use JDK 21, Gradle 8.9 and Android SDK 35. Run `gradle assembleDebug`. The APK is at `app/build/outputs/apk/debug/app-debug.apk`.
