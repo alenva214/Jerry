@@ -34,6 +34,21 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  });
  setup.addView(label("Screenshot: tap once, then hold the second tap for two seconds. Approve Android’s capture prompt. Triple-tap JARVIS to clear the screenshot.",13,muted,false));space(setup,8);
  action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
+ action(setup,"Set up the British male voice",false,()->{
+  if(VoiceEngineChoice.installed(this,VoiceEngineChoice.SHERPA)){
+   VoiceEngineChoice.save(this,VoiceEngineChoice.SHERPA);
+   if(PetService.active!=null)PetService.active.reloadVoiceEngine();
+   Toast.makeText(this,"Next-gen Kaldi selected for Jarvis.",Toast.LENGTH_LONG).show();
+   return;
+  }
+  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("British male voice")
+   .setMessage("This opens the official sherpa-onnx download for the free Northern English Male engine. After you install it, come back and tap Set up the British male voice again to select Next-gen Kaldi. This does not change the phone’s default TTS engine.")
+   .setPositiveButton("Open official download",(d,w)->{
+    try{startActivity(new Intent(Intent.ACTION_VIEW,VoiceEngineChoice.downloadLink()));}
+    catch(ActivityNotFoundException e){Toast.makeText(this,"No browser is available.",Toast.LENGTH_SHORT).show();}
+   }).setNegativeButton("Cancel",null).show();
+ });
+ action(setup,"Choose voice engine",false,this::chooseEngine);
  action(setup,"Preview and choose an offline voice",false,this::chooseVoice);
  action(setup,"Android voice settings",false,()->{
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
@@ -191,6 +206,28 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  private void stopPreview(){
   if(demoVoice!=null){demoVoice.stop();demoVoice.shutdown();demoVoice=null;}
  }
+ private void chooseEngine(){
+  stopPreview();
+  demoVoice=new android.speech.tts.TextToSpeech(this,code->settingsUi.post(()->{
+   if(demoVoice==null||isFinishing()||isDestroyed())return;
+   if(code!=android.speech.tts.TextToSpeech.SUCCESS){stopPreview();Toast.makeText(this,"Android couldn’t list speech engines.",Toast.LENGTH_LONG).show();return;}
+   java.util.List<android.speech.tts.TextToSpeech.EngineInfo> engines=VoiceEngineChoice.installed(demoVoice);
+   String selected=VoiceEngineChoice.selected(this);
+   String[] labels=new String[engines.size()+1];labels[0]="Phone’s default engine";int previous=0;
+   for(int i=0;i<engines.size();i++){
+    android.speech.tts.TextToSpeech.EngineInfo item=engines.get(i);
+    labels[i+1]=item.label==null?item.name:item.label;
+    if(item.name.equals(selected))previous=i+1;
+   }
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for Jarvis")
+     .setSingleChoiceItems(labels,previous,(dialog,index)->{
+      VoiceEngineChoice.save(this,index==0?null:engines.get(index-1).name);
+      if(PetService.active!=null)PetService.active.reloadVoiceEngine();
+      dialog.dismiss();
+      Toast.makeText(this,"Voice engine saved for Jarvis.",Toast.LENGTH_SHORT).show();
+     }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
+  }));
+ }
  private void chooseVoice(){
   stopPreview();
   demoVoice=new android.speech.tts.TextToSpeech(this,code->settingsUi.post(()->{
@@ -215,7 +252,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
      getSharedPreferences("pet",0).edit().putString(DeviceVoice.KEY,items.get(selected[0]).getName()).apply();
      if(PetService.active!=null)PetService.active.refreshVoice();
     }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
-  }));
+  }),VoiceEngineChoice.selected(this));
  }
  @Override protected void onDestroy(){stopPreview();super.onDestroy();}
  private void refreshGemma(){

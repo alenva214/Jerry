@@ -31,6 +31,7 @@ public final class PetService extends Service {
     private int micGeneration;
     private TextToSpeech tts;
     private Voice chosenVoice;
+    private int voiceSetup;
     private WindowManager windows;
     private WindowManager.LayoutParams params;
     private Mouse mouse;
@@ -784,8 +785,17 @@ public final class PetService extends Service {
         reply("I couldn’t find that installed app. Try saying its name as it appears on your home screen.");
     }
     void refreshVoice(){if(tts!=null)try{chosenVoice=DeviceVoice.apply(this,tts);}catch(RuntimeException e){chosenVoice=null;}}
+    void reloadVoiceEngine(){
+        if(closed)return;
+        if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        if(tts!=null)tts.shutdown();
+        chosenVoice=null;chosen=false;
+        loadVoice();
+    }
     private void loadVoice(){
+        final int setup=++voiceSetup;
         tts=new TextToSpeech(this,code->post(()->{
+            if(setup!=voiceSetup)return;
             chosen=true;
             if(code==TextToSpeech.SUCCESS&&tts!=null){
                 refreshVoice();
@@ -813,7 +823,7 @@ public final class PetService extends Service {
                 });
             }
             if(!pending.isEmpty()){String message=pending;pending="";if(visible)speakReply(message);}
-        }));
+        }),VoiceEngineChoice.selected(this));
     }
     private void reply(String message){routeReply(typedCommand,message);}
     private void routeReply(boolean textOnly,String message){

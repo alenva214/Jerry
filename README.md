@@ -1,5 +1,9 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.1: reusable offline voice engines
+
+Jarvis can choose an installed Android speech engine without changing the system default. For a free British male voice, use **Set up the British male voice** to reach the [official sherpa-onnx Android voice engine](https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html) for Piper Northern English Male. After installing its separate engine APK, return to Jarvis and tap **Set up the British male voice** again to select Next-gen Kaldi. Jarvis only chooses installed, non-network Android voices, and keeps the system offline engine as the default fallback. This is a licensed generic voice, not the film actor.
+
 ## Jarvis 6.0: the orange core and saved chats
 
 - The launcher name is **Jarvis**. The animated orange core has separate visual states for listening, working, speaking, greeting, success, attention, concern, amusement, focus, movement, standby and rest. Quick Settings has a matching monochrome icon.

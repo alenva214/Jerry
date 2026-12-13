@@ -94,3 +94,10 @@ assert "archive(overlayChat,true,raw)" in pet and "archive(overlayChat,false,mes
 assert "GemmaBrain.ask" in manual and "DeviceControls.run(" not in manual and "PointTapService.request(" not in manual
 assert "byte[]" not in archive and "Bitmap" not in archive
 print("Chat archive: separate sessions, local text-only records, and manual chat has no device actions")
+
+voice_choice=(sources / "VoiceEngineChoice.java").read_text()
+assert "com.k2fsa.sherpa.onnx.tts.engine" in voice_choice
+assert "TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE" in voice_choice
+assert "VoiceEngineChoice.selected(this)" in pet and "reloadVoiceEngine()" in pet
+assert "isNetworkConnectionRequired()" in (sources / "DeviceVoice.java").read_text()
+print("Reusable voice engine: installed Android service selection, offline voices and default fallback")
