@@ -3,13 +3,16 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        // Only Flogger uses this Maven Central mirror. CI received HTTP 429
-        // from the primary Central endpoint for MediaPipe Core's dependencies.
+        // The primary Maven Central endpoint rate-limited these CI downloads.
         exclusiveContent {
             forRepository {
                 maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
             }
-            filter { includeGroup('com.google.flogger') }
+            filter {
+                includeGroup('com.google.flogger')
+                includeGroup('org.jetbrains.kotlin')
+                includeModule('org.jetbrains', 'annotations')
+            }
         }
         mavenCentral()
     }
