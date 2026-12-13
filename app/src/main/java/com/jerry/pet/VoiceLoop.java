@@ -67,15 +67,18 @@ final class VoiceLoop implements Runnable {
                 int min=AudioRecord.getMinBufferSize(RATE,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
                 if(min<=0)throw new IllegalStateException("Microphone format unavailable");
                 recorder=new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,RATE,AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,CHUNK*8));
+                    AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,RATE*4));
                 if(recorder.getState()!=AudioRecord.STATE_INITIALIZED)throw new IllegalStateException("Microphone unavailable");
                 recorder.startRecording();
                 if(recorder.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException("Microphone did not start");
             }
             events.ready();
             short[] pcm=new short[CHUNK];
-            float[] chunk=new float[CHUNK];
+            float[] chunk=new float[CHUNK],raw=new float[CHUNK];
             Ring ring=new Ring(RATE*2);
+            QuietMic mic=new QuietMic();
+            QuietWake quietWake=new QuietWake();
+            Ring quietRing=new Ring(QuietWake.CAPACITY);
             long started=0,lastLoud=0,lastEmission=0,lastWake=0;
             boolean wokeCommand=false, priorSpeaking=false;
             int loudFrames=0, used=0;
@@ -85,14 +88,13 @@ final class VoiceLoop implements Runnable {
                 if(n<0){if(closing)break;throw new IllegalStateException("Microphone read failed");}
                 if(n==0)continue;
                 if(closing)break;
-                if(n!=chunk.length)chunk=new float[n];
-                double level=0;
-                for(int j=0;j<n;j++){float v=pcm[j]/32768f;chunk[j]=v;level+=v*v;}
+                if(n!=chunk.length){chunk=new float[n];raw=new float[n];}
+                boolean loud=mic.read(pcm,chunk,raw);
                 long now=SystemClock.elapsedRealtime();
-                boolean playing=speaking, loud=Math.sqrt(level/n)>.011;
+                boolean playing=speaking;
                 if(playing!=priorSpeaking){ring.clear();kws.reset(keywords);loudFrames=0;priorSpeaking=playing;}
                 ring.push(chunk);
-                keywords.acceptWaveform(chunk,RATE);
+                keywords.acceptWaveform(raw,RATE);
                 while(kws.isReady(keywords))kws.decode(keywords);
                 String hit=kws.getResult(keywords).getKeyword();
                 boolean began=false;
@@ -106,6 +108,24 @@ final class VoiceLoop implements Runnable {
                         System.arraycopy(lead,0,utterance,0,lead.length);used=lead.length;
                         started=now;lastLoud=now;wokeCommand=true;began=true;events.wake();
                     }
+                }
+                if(!awake&&!playing&&!thinking&&now>=muteUntil){
+                    quietRing.push(chunk);
+                    int quietWindow=quietWake.frame(n,mic.aboveNoise(),mic.ordinaryVolume());
+                    if(quietWindow>0 && now-lastWake>1800){
+                        String check=transcribe(recognizer,quietRing.tail(quietWindow));
+                        quietRing.clear();
+                        if(closing)break;
+                        if(VoiceIntent.whisperWake(check,shortWake)){
+                            awake=true;lastWake=SystemClock.elapsedRealtime();
+                            ring.clear();kws.reset(keywords);used=0;loudFrames=0;
+                            events.wake();events.phrase("");
+                            continue;
+                        }
+                    }
+                }else{
+                    quietWake.clear();
+                    if(quietRing.size!=0)quietRing.clear();
                 }
                 if(!awake||playing||thinking||now<muteUntil){
                     used=0;loudFrames=0;
@@ -127,13 +147,7 @@ final class VoiceLoop implements Runnable {
                 if(loud)lastLoud=now;
                 if(used==utterance.length || now-started>10900
                         || (now-started>(wokeCommand?1350:500)&&now-lastLoud>960)){
-                    OfflineStream phrase=recognizer.createStream();
-                    String text;
-                    try{
-                        phrase.acceptWaveform(Arrays.copyOf(utterance,used),RATE);
-                        recognizer.decode(phrase);
-                        text=VoiceIntent.command(recognizer.getResult(phrase).getText(),wokeCommand);
-                    }finally{phrase.release();}
+                    String text=VoiceIntent.command(transcribe(recognizer,Arrays.copyOf(utterance,used)),wokeCommand);
                     used=0;ring.clear();lastEmission=SystemClock.elapsedRealtime();
                     if (closing) break;
                     if(!text.isEmpty())thinking=true;
@@ -148,6 +162,14 @@ final class VoiceLoop implements Runnable {
             if(recognizer!=null)recognizer.release();
             if(kws!=null)kws.release();
         }
+    }
+    private static String transcribe(OfflineRecognizer recognizer,float[] audio){
+        OfflineStream phrase=recognizer.createStream();
+        try{
+            phrase.acceptWaveform(audio,RATE);
+            recognizer.decode(phrase);
+            return recognizer.getResult(phrase).getText();
+        }finally{phrase.release();}
     }
     private static final class Ring {
         final float[] data; int next,size;

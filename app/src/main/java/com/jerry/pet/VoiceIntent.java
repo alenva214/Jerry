@@ -6,6 +6,8 @@ import java.util.regex.Pattern;
 
 final class VoiceIntent {
     private static final Pattern WAKE = Pattern.compile("(?i)^(?:(?:hey\\s+)?(?:jerry|jery|gerry|jury|cherry))(?=\\b|$)[\\s,!:.-]*");
+    private static final Pattern QUIET_WAKE = Pattern.compile("(?i)^hey[\\s,]+jerry(?=\\b|$)");
+    private static final Pattern QUIET_SHORT = Pattern.compile("(?i)^jerry(?=\\b|$)");
     private static final Pattern TIMER = Pattern.compile("(?i)\\b(?:timer|countdown)\\b.*?\\b(\\d{1,4}|[a-z-]+(?:\\s+[a-z-]+){0,3})\\s+(second|minute|hour)s?\\b");
     private static final String[] SMALL={"zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"};
     private static final String[] TENS={"","","twenty","thirty","forty","fifty","sixty","seventy","eighty","ninety"};
@@ -13,6 +15,10 @@ final class VoiceIntent {
         String text=raw.trim();
         if(afterWake)text=WAKE.matcher(text).replaceFirst("");
         return text.trim();
+    }
+    static boolean whisperWake(String text, boolean shortWake) {
+        String phrase=text.trim();
+        return QUIET_WAKE.matcher(phrase).find() || (shortWake && QUIET_SHORT.matcher(phrase).find());
     }
     static String normalize(String text){return text.toLowerCase(Locale.US).replaceAll("[^a-z0-9\\s]","").trim().replaceAll("\\s+"," ");}
     static int timerSeconds(String command){
