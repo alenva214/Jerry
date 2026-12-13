@@ -47,7 +47,7 @@ public final class ContactDialActivity extends Activity {
 
     private void consent(){
         dialog=new AlertDialog.Builder(this).setTitle("Find a phone number")
-            .setMessage("Pick a number using Android without giving Jerry access to your contacts. Or grant Contacts access so Jerry can search for the exact name you asked for.")
+            .setMessage("Pick a number using Android without giving JARVIS access to your contacts. Or grant Contacts access so JARVIS can search for the exact name you asked for.")
             .setPositiveButton("Pick a contact",(d,w)->pick())
             .setNeutralButton("Allow exact lookup",(d,w)->{
                 pending=PERMISSION;
@@ -91,7 +91,7 @@ public final class ContactDialActivity extends Activity {
             runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){
                 if(number==null)fail("The picker didn’t return a single ordinary phone number.");else dial(number);
             }});
-        },"Jerry selected contact").start();
+        },"JARVIS selected contact").start();
     }
 
     private static final class Match {
@@ -126,7 +126,7 @@ public final class ContactDialActivity extends Activity {
             }catch(RuntimeException ignored){}
             List<Match> found=matches;
             runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())show(found);});
-        },"Jerry exact contact lookup").start();
+        },"JARVIS exact contact lookup").start();
     }
 
     private void show(List<Match> matches){
@@ -153,7 +153,7 @@ public final class ContactDialActivity extends Activity {
 
     private void dial(String value){
         String number=ContactCommand.phoneNumber(value);
-        if(number==null){fail("Jerry only opens ordinary phone numbers, not dialer codes.");return;}
+        if(number==null){fail("JARVIS only opens ordinary phone numbers, not dialer codes.");return;}
         try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",number,null)));finish();}
         catch(RuntimeException e){fail("This device doesn’t have an available phone dialer.");}
     }

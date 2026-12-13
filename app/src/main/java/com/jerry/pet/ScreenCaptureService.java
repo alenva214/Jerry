@@ -25,9 +25,9 @@ public final class ScreenCaptureService extends Service {
         }
         try{
             NotificationManager manager=getSystemService(NotificationManager.class);
-            manager.createNotificationChannel(new NotificationChannel("jerry-screen","Jerry screenshot",NotificationManager.IMPORTANCE_LOW));
+            manager.createNotificationChannel(new NotificationChannel("jerry-screen","JARVIS screenshot",NotificationManager.IMPORTANCE_LOW));
             Notification notice=new Notification.Builder(this,"jerry-screen")
-                .setContentTitle("Jerry is taking one screenshot").setContentText("Capture ends automatically")
+                .setContentTitle("JARVIS is taking one screenshot").setContentText("Capture ends automatically")
                 .setSmallIcon(android.R.drawable.ic_menu_camera).setOngoing(true).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(43,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(43,notice);

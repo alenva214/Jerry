@@ -2,7 +2,7 @@ package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
- final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status, checklistReadout,timerReadout,gemmaStatus;
+ final int ink=0xff09121c, surface=0xff12232f, gold=0xffffb66e, white=0xffeef6f8, muted=0xffb4c4cb; LinearLayout root; TextView status, checklistReadout,timerReadout,gemmaStatus;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
@@ -10,18 +10,19 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
- root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("Tap for mini chat or hold to talk. Double-tap to lock and tap to stop. Drag Jerry to move him.",15,muted,false));space(root,24);
+ root.addView(label("J A R V I S   /   O F F L I N E   A I",11,gold,true));space(root,12);root.addView(label("JARVIS AI",36,white,true));space(root,8);root.addView(label("Tap for mini chat or hold to talk. Double-tap to lock and tap to stop. Drag the core to move it.",15,muted,false));space(root,24);
  LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  VOICE + CHAT",12,gold,true));space(hero,12);
  Portrait preview=new Portrait();
- GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff443249,0xff292634,0xff163c3c});
+ GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff1e222a,0xff14202b,0xff163138});
  backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
  hero.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);
- action(hero,"Wake Jerry now",true,this::showJerry);
- action(hero,"Add Wake Jerry tile",false,this::addWakeTile);
- action(hero,"Dismiss Jerry",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
+ action(hero,"Open chats",true,()->startActivity(ChatActivity.launch(this)));
+ action(hero,"Wake JARVIS now",true,this::showJerry);
+ action(hero,"Add Wake JARVIS tile",false,this::addWakeTile);
+ action(hero,"Dismiss JARVIS",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  LinearLayout setup=card();
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
- setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold Jerry to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
+ setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold JARVIS to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
  action(setup,"Import optional offline model (.task)",false,()->{
   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
@@ -31,8 +32,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),92);}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No image picker is available.",Toast.LENGTH_SHORT).show();}
  });
- setup.addView(label("Screenshot: tap once, then hold the second tap for two seconds. Approve Android’s capture prompt. Triple-tap Jerry to clear the screenshot.",13,muted,false));space(setup,8);
+ setup.addView(label("Screenshot: tap once, then hold the second tap for two seconds. Approve Android’s capture prompt. Triple-tap JARVIS to clear the screenshot.",13,muted,false));space(setup,8);
  action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
+ action(setup,"Preview and choose an offline voice",false,this::chooseVoice);
  action(setup,"Android voice settings",false,()->{
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
@@ -62,7 +64,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    .setNegativeButton("Keep lightweight voice",null).show();
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
- look.addView(label("These settings apply to the floating mouse. The reply cloud stays readable.",13,muted,false));space(look,8);
+ look.addView(label("These settings apply to the floating core. The reply cloud stays readable.",13,muted,false));space(look,8);
  slider(look,"Opacity","pet_opacity",25,100,88,preview);
  slider(look,"Size","size",0,100,45,preview);
  toggle(look,"Cloud captions","cloud_captions",true,preview);
@@ -79,7 +81,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class)));
  addJournalCard();
  addExpressionGallery();
- root.addView(label("Jerry doesn’t listen in idle mode. Tap to type or hold to talk.",12,muted,false));}
+ root.addView(label("JARVIS doesn’t listen in idle mode. Tap to type or hold to talk.",12,muted,false));}
  final Handler settingsUi=new Handler(Looper.getMainLooper());
  final Runnable updateStatus=new Runnable(){
   public void run(){
@@ -116,7 +118,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  }
  void showNotes(){
   java.util.List<VoiceJournal.Note> notes=JournalStore.read(this);
-  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Hold Jerry and say Take a note.").setPositiveButton("Close",null).show();return;}
+  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Hold JARVIS and say Take a note.").setPositiveButton("Close",null).show();return;}
   String[] choices=new String[notes.size()];
   for(int i=0;i<notes.size();i++)choices[i]=VoiceJournal.cap(notes.get(i).text,90);
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Saved notes").setItems(choices,(d,which)->{
@@ -153,9 +155,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   if(Build.VERSION.SDK_INT>=33){
    try{
     getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this,WakeJerryTile.class),
-      "Wake Jerry",Icon.createWithResource(this,R.drawable.ic_wake_jerry),getMainExecutor(),result->{
+      "Wake JARVIS",Icon.createWithResource(this,R.drawable.ic_wake_jarvis),getMainExecutor(),result->{
        if(result==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
-        Toast.makeText(this,"Wake Jerry is already in Quick Settings.",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,"Wake JARVIS is already in Quick Settings.",Toast.LENGTH_SHORT).show();
        else if(result!=StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)
         showTileHint();
       });
@@ -165,7 +167,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   showTileHint();
  }
  void showTileHint(){
-  Toast.makeText(this,"Swipe down, tap Edit, and drag Wake Jerry into Quick Settings.",Toast.LENGTH_LONG).show();
+  Toast.makeText(this,"Swipe down, tap Edit, and drag Wake JARVIS into Quick Settings.",Toast.LENGTH_LONG).show();
  }
  void showJerry(){
   if(!Settings.canDrawOverlays(this)){overlay();return;}
@@ -173,7 +175,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},22);return;
   }
   if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
-   Toast.makeText(this,"Turn on Jerry notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
+   Toast.makeText(this,"Turn on JARVIS notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
   }
   try{
    startActivity(WakeJerryActivity.launch(this));
@@ -185,9 +187,40 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    getWindow().getDecorView().postDelayed(this::showJerry,200);
   }
  }
+ private android.speech.tts.TextToSpeech demoVoice;
+ private void stopPreview(){
+  if(demoVoice!=null){demoVoice.stop();demoVoice.shutdown();demoVoice=null;}
+ }
+ private void chooseVoice(){
+  stopPreview();
+  demoVoice=new android.speech.tts.TextToSpeech(this,code->settingsUi.post(()->{
+   if(demoVoice==null||isFinishing()||isDestroyed())return;
+   if(code!=android.speech.tts.TextToSpeech.SUCCESS){stopPreview();Toast.makeText(this,"Android’s offline voices are unavailable.",Toast.LENGTH_LONG).show();return;}
+   java.util.List<android.speech.tts.Voice> items=DeviceVoice.available(demoVoice);
+   if(items.isEmpty()){stopPreview();Toast.makeText(this,"Download an offline voice in Android voice settings first.",Toast.LENGTH_LONG).show();return;}
+   int count=Math.min(60,items.size());
+   CharSequence[] labels=new CharSequence[count];String saved=getSharedPreferences("pet",0).getString(DeviceVoice.KEY,"");
+   int[] selected={0};
+   for(int i=0;i<count;i++){
+    android.speech.tts.Voice v=items.get(i);
+    labels[i]=v.getLocale().getDisplayName()+"  ·  "+v.getName();
+    if(v.getName().equals(saved))selected[0]=i;
+   }
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose an offline voice")
+    .setSingleChoiceItems(labels,selected[0],(d,index)->{
+     selected[0]=index;
+     if(demoVoice!=null&&DeviceVoice.prepare(demoVoice,items.get(index)))
+      demoVoice.speak("JARVIS online. Systems ready.",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"voice-preview");
+    }).setPositiveButton("Use this voice",(d,w)->{
+     getSharedPreferences("pet",0).edit().putString(DeviceVoice.KEY,items.get(selected[0]).getName()).apply();
+     if(PetService.active!=null)PetService.active.refreshVoice();
+    }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
+  }));
+ }
+ @Override protected void onDestroy(){stopPreview();super.onDestroy();}
  private void refreshGemma(){
   if(gemmaStatus==null)return;
-  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep Jerry open");
+  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep JARVIS open");
   else gemmaStatus.setText(GemmaModel.voiceEnabled(this)?"Active · Gemma voice (experimental) and vision":
     GemmaModel.installed(this)?"Active · Gemma vision and replies + lightweight voice":"Not installed · lightweight voice ready");
  }
@@ -199,9 +232,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    new Thread(()->{
     try{
       Bitmap bitmap=ImageHold.decode(this,uri);
-      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold Jerry and say Describe this image.",Toast.LENGTH_LONG).show();});
+      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold JARVIS and say Describe this image.",Toast.LENGTH_LONG).show();});
     }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn’t open that image.",Toast.LENGTH_LONG).show());}
-   },"Jerry image selection").start();
+   },"JARVIS image selection").start();
    return;
   }
   if(request==93){
@@ -218,7 +251,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     finally{GemmaModel.importing.set(false);}
     String message=resultText;
     runOnUiThread(()->{refreshGemma();Toast.makeText(app,message,Toast.LENGTH_LONG).show();});
-   },"Jerry Gemma import").start();
+   },"JARVIS Gemma import").start();
    return;
   }
   if(request!=91)return;
@@ -231,13 +264,13 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     if(tmp.length()==0||!tmp.renameTo(new java.io.File(getFilesDir(),"jerry.task")))throw new java.io.IOException();
     runOnUiThread(()->Toast.makeText(this,"Offline model imported.",Toast.LENGTH_SHORT).show());
    }catch(Exception e){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Couldn’t import model.",Toast.LENGTH_LONG).show());}
-  },"Jerry model import").start();
+  },"JARVIS model import").start();
  }
  void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
   void addExpressionGallery(){
   LinearLayout gallery=card();
-  gallery.addView(label("Expression studio",21,white,true));
-  gallery.addView(label("Try all 30 poses. No model or microphone needed.",13,muted,false));
+  gallery.addView(label("Core expressions",21,white,true));
+  gallery.addView(label("Preview the core states. No model or microphone needed.",13,muted,false));
   space(gallery,10);
   Portrait stage=new Portrait();
   stage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff342532,0xff1e262d}));
@@ -249,8 +282,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   scroll.setHorizontalScrollBarEnabled(false);
   LinearLayout actions=new LinearLayout(this);scroll.addView(actions);gallery.addView(scroll);
   java.util.ArrayList<TextView> choices=new java.util.ArrayList<>();
-  for(Pose pose:Pose.values()){
-   TextView chip=label(pose.label,13,white,true);
+  Pose[] modes={Pose.IDLE,Pose.LISTEN,Pose.THINK,Pose.TALK,Pose.PROUD,Pose.WAVE,Pose.SURPRISE,Pose.CONCERN,Pose.LAUGH,Pose.CURIOUS,Pose.SLEEP,Pose.DRAG};
+  String[] modeLabels={"Standby","Listening","Working","Speaking","Success","Greeting","Attention","Concern","Amused","Focus","Rest","Moving"};
+  for(int i=0;i<modes.length;i++){
+   Pose pose=modes[i];String modeLabel=modeLabels[i];
+   TextView chip=label(modeLabel,13,white,true);
    chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),0,dp(13),0);
    chip.setFocusable(true);chip.setSelected(pose==Pose.IDLE);
    chip.setBackground(bg(pose==Pose.IDLE?0xff704f57:0xff34323d,15));
@@ -259,15 +295,15 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    chip.setOnClickListener(v->{
     for(TextView choice:choices){boolean selected=choice==chip;choice.setSelected(selected);
      choice.setBackground(bg(selected?0xff704f57:0xff34323d,15));}
-    poseLabel.setText(pose.label);stage.select(pose);
+    poseLabel.setText(modeLabel);stage.select(pose);
    });
   }
  }
  class Portrait extends View {
-  JerryArt art=new JerryArt();
+  JarvisCore art=new JarvisCore();
   Pose pose=Pose.IDLE;
-  Portrait(){super(MainActivity.this);setContentDescription("Jerry character preview");}
-  void select(Pose next){pose=next;art=new JerryArt();setContentDescription("Jerry: "+next.label);invalidate();}
+  Portrait(){super(MainActivity.this);setContentDescription("JARVIS interface preview");}
+  void select(Pose next){pose=next;art=new JarvisCore();setContentDescription("JARVIS: "+next.label);invalidate();}
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
    long now=SystemClock.uptimeMillis();

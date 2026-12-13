@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class PetService extends Service {
-    static volatile String status="Jerry is tucked away";
+    static volatile String status="JARVIS is tucked away";
     private static final long IDLE_MS=60_000;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
@@ -36,7 +36,8 @@ public final class PetService extends Service {
     private Mouse mouse;
     private SpeechCloud cloud;
     private MiniChat miniChat;
-    private boolean typedCommand;
+    private boolean typedCommand,archiveError;
+    private String overlayChat;
     private WindowManager.LayoutParams cloudParams;
     private String cloudTitle="",cloudText="";
     private long cloudUntil, replyStart, rangeAt;
@@ -66,7 +67,7 @@ public final class PetService extends Service {
         if(intent!=null&&"pause".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         ResultReceiver response=intent==null?null:intent.getParcelableExtra(WakeJerryActivity.EXTRA_REPLY);
         if(!Settings.canDrawOverlays(this)){
-            status="Allow floating display in Jerry";
+            status="Allow floating display in JARVIS";
             sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
         }
         if(!ready){
@@ -75,15 +76,33 @@ public final class PetService extends Service {
             miniChat=new MiniChat(this,windows,this::safe,this::touch,this::handleTyped);
             try{foreground(IDLE_HINT,true);}
             catch(RuntimeException e){
-                status="Couldn’t show Jerry";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
+                status="Couldn’t show JARVIS";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
             }
             active=this;ready=true;loadVoice();ui.post(heartbeat);refreshTimers();
         }
+        boolean newAppearance=!visible;
         entrance();
+        if(visible&&newAppearance)startOverlayChat();
         if(visible){touch();if(!listening&&!startingMic&&!thinking&&!speaking)state(IDLE_HINT);}
         sendWakeResult(response,visible,visible?null:"Couldn’t appear over this app. Check floating display permission.");
         if(!visible)stopSelf();
         return START_NOT_STICKY;
+    }
+    private void startOverlayChat(){
+        finishOverlayChat();archiveError=false;dialogue.clear();
+        if(miniChat!=null)miniChat.clear();
+        try{overlayChat=ChatArchive.create(this,true);}
+        catch(RuntimeException e){archiveWarning();}
+    }
+    private void finishOverlayChat(){
+        String id=overlayChat;overlayChat=null;
+        if(id!=null)try{ChatArchive.end(this,id);}catch(RuntimeException ignored){}
+    }
+    private void archiveWarning(){
+        if(!archiveError){archiveError=true;hint("Couldn’t save this chat. Check your phone’s free storage.");}
+    }
+    private void archive(String id,boolean user,String line){
+        if(id!=null)try{ChatArchive.append(this,id,user,line);}catch(RuntimeException e){archiveWarning();}
     }
     private void sendWakeResult(ResultReceiver response,boolean ok,String message){
         if(response==null)return;
@@ -101,7 +120,7 @@ public final class PetService extends Service {
         cloud("VOICE","Getting the mic ready…",0);
         try{startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LISTEN,true)
                 .putExtra(WakeJerryActivity.EXTRA_SESSION,token));}
-        catch(RuntimeException e){cancelPendingMic(token);hint("Open Jerry and try the gesture again.");return false;}
+        catch(RuntimeException e){cancelPendingMic(token);hint("Open JARVIS and try the gesture again.");return false;}
         ui.postDelayed(()->{if(startingMic&&token==micGeneration)cancelPendingMic(token);},7000);
         return true;
     }
@@ -130,7 +149,7 @@ public final class PetService extends Service {
                 if(code==MicSessionService.READY){
                     startingMic=false;listening=true;touch();
                     state(micLocked?"Recording locked · tap to stop":"Recording · release to stop");
-                    cloud(micLocked?"RECORDING LOCKED":"RECORDING",micLocked?"Tap Jerry to finish":"Release to finish",0);
+                    cloud(micLocked?"RECORDING LOCKED":"RECORDING",micLocked?"Tap JARVIS to finish":"Release to finish",0);
                     announced=true;sendWakeResult(bridge,true,null);
                 }else if(code==MicSessionService.HEARING){
                     touch();
@@ -164,7 +183,7 @@ public final class PetService extends Service {
     }
     private void requestScreen(){
         if(!visible||walking||startingMic||listening||thinking||capturingScreen||pointApproval||targetPicker!=null)return;
-        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jerry before capturing a screenshot.");return;}
+        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in JARVIS before capturing a screenshot.");return;}
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         if(miniChat!=null)miniChat.close();
         capturingScreen=true;touch();clearCloudTask.run();
@@ -188,6 +207,7 @@ public final class PetService extends Service {
             return;
         }
         ImageHold.supply(result);
+        archive(overlayChat,true,"Describe this screenshot.");
         describeScreen("Describe this screenshot and summarize important visible text. Say if it looks blank or protected.");
     }
     private void describeScreen(String question){
@@ -197,7 +217,7 @@ public final class PetService extends Service {
     }
     private void hint(String message){
         if(message==null||message.isEmpty())return;
-        if(visible&&captions())cloud("JERRY",message,3200);
+        if(visible&&captions())cloud("JARVIS",message,3200);
         else Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
         react(Pose.CONCERN,1000);
     }
@@ -205,13 +225,13 @@ public final class PetService extends Service {
     private void state(String text){status=text;foreground(text,false);}
     private void foreground(String text,boolean start){
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("jerry-companion","Jerry companion",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("jerry-companion","JARVIS companion",NotificationManager.IMPORTANCE_LOW));
         PendingIntent pause=PendingIntent.getService(this,3,new Intent(this,PetService.class).setAction("pause"),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent settings=PendingIntent.getActivity(this,2,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         Notification n=new Notification.Builder(this,"jerry-companion").setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("Jerry is on screen").setContentText(text)
+            .setContentTitle("JARVIS is on screen").setContentText(text)
             .setContentIntent(settings).setOngoing(true)
-            .addAction(new Notification.Action.Builder(null,"Dismiss Jerry",pause).build()).build();
+            .addAction(new Notification.Action.Builder(null,"Dismiss JARVIS",pause).build()).build();
         if(start){
             if(Build.VERSION.SDK_INT>=34)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else if(Build.VERSION.SDK_INT>=29)startForeground(1,n,0);
@@ -348,6 +368,7 @@ public final class PetService extends Service {
         else {travelPose=Pose.RUN;nextArrival=Pose.WAVE;walking=true;animate(sx,sy,tx,ty,740,false);}
     }
     private void hide(){
+        finishOverlayChat();
         if(miniChat!=null)miniChat.close();
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
@@ -438,6 +459,7 @@ public final class PetService extends Service {
             if(closed||!visible)return;
             touch();
             if(hidden&&mouse!=null)mouse.setVisibility(View.VISIBLE);
+            archive(overlayChat,false,status);
             if(asText&&miniChat!=null)miniChat.addReply(status);
             if(hidden||!asText)hint(status);
         });
@@ -445,9 +467,10 @@ public final class PetService extends Service {
     private void handle(String raw){
         listening=false;
         if(!visible||raw.isEmpty())return;
+        archive(overlayChat,true,raw);
         touch();
         String cmd=VoiceIntent.normalize(raw);
-        if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")){hide();return;}
+        if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")||cmd.equals("bye jarvis")){hide();return;}
         if(cmd.equals("stop")||cmd.equals("stop talking")){if(tts!=null)tts.stop();finishVoice();return;}
         if(cmd.equals("pause listening")){
             state("Wake listening paused");
@@ -464,7 +487,7 @@ public final class PetService extends Service {
             case NUMBER:case NAME:
                 try{
                     startActivity(ContactDialActivity.launch(this,contact));
-                    reply("Review the contact or number in Android. Jerry hasn’t placed a call.");
+                    reply("Review the contact or number in Android. JARVIS hasn’t placed a call.");
                     if(miniChat!=null)miniChat.close();
                 }catch(RuntimeException e){reply("Couldn’t open Android’s contact and dial controls.");}
                 return;
@@ -500,7 +523,7 @@ public final class PetService extends Service {
             reply("I can open apps and Android settings, adjust media volume, set timers, or save notes. Try Start a focus timer or Open Bluetooth settings.");return;
         }
         if(!hasModel()){
-            reply("That needs an offline model. You can import one in Jerry’s settings, or ask me for a timer, a note, or the time.");return;
+            reply("That needs an offline model. You can import one in JARVIS’s settings, or ask me for a timer, a note, or the time.");return;
         }
         askLocal(raw,ImageHold.snapshot());
     }
@@ -527,13 +550,14 @@ public final class PetService extends Service {
         try{
             startActivity(new Intent(this,DotHandoffActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
             hide();
-        }catch(RuntimeException e){reply("Open Dot handoff in Jerry’s app to review it. Nothing was sent.");}
+        }catch(RuntimeException e){reply("Open Dot handoff in JARVIS’s app to review it. Nothing was sent.");}
         return true;
     }
     private boolean hasModel(){return GemmaModel.installed(this)||new java.io.File(getFilesDir(),"jerry.task").isFile();}
     private void askLocal(String question,Bitmap image){
         boolean gemma=GemmaModel.installed(this);
         final boolean textOnly=typedCommand;
+        final String chatId=overlayChat;
         thinking=true;
         if(miniChat!=null)miniChat.busy(true);
         if(!textOnly)cloud("THINKING",gemma?"Gemma 4 E2B · on device":"Using the local model",0);
@@ -545,13 +569,14 @@ public final class PetService extends Service {
                 post(()->{
                     thinking=false;if(miniChat!=null)miniChat.busy(false);
                     if(image!=null&&imageVersion!=ImageHold.version())return;
+                    if(!Objects.equals(chatId,overlayChat))return;
                     if(answer==null||answer.trim().isEmpty()){routeReply(textOnly,"I couldn’t make an offline reply.");return;}
                     if(image==null)dialogue.addTurn(question,answer.trim());
                     routeReply(textOnly,answer.trim());
                 });
             }catch(Exception|LinkageError e){post(()->{
                 thinking=false;if(miniChat!=null)miniChat.busy(false);
-                if(image!=null&&imageVersion!=ImageHold.version())return;
+                if(!Objects.equals(chatId,overlayChat)||(image!=null&&imageVersion!=ImageHold.version()))return;
                 react(Pose.CONCERN,1200);
                 routeReply(textOnly,gemma?"Gemma couldn’t finish on this device. Try again"+(image==null?".":" after picking the image again."):
                     (image==null?"I couldn’t load that offline model.":"I couldn’t read that image. Import a compatible vision model and pick the image again."));
@@ -567,6 +592,7 @@ public final class PetService extends Service {
                 return true;
             case CLEAR:
                 if(miniChat!=null)miniChat.clear();
+                if(overlayChat!=null)try{ChatArchive.clearMessages(this,overlayChat);}catch(RuntimeException e){archiveWarning();}
                 dialogue.clear();
                 reply("Cleared our conversation. Your saved notes are unchanged.");
                 return true;
@@ -575,7 +601,7 @@ public final class PetService extends Service {
             case CALENDAR:
                 Intent event=new Intent(Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
                     .putExtra(android.provider.CalendarContract.Events.TITLE,r.payload);
-                openReview(event,"Calendar draft opened. Nothing sent or saved by Jerry.","No calendar app could open the draft.");
+                openReview(event,"Calendar draft opened. Nothing sent or saved by JARVIS.","No calendar app could open the draft.");
                 return true;
             case DRAFT:
                 Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,r.payload);
@@ -604,7 +630,7 @@ public final class PetService extends Service {
         if(note!=null){
             if(note.isEmpty())reply("Try saying Take a note, followed by what you want to save.");
             else if(JournalStore.add(this,note))reply("Saved to your voice notes.");
-            else reply("I couldn’t save that note. If your journal is full, remove an old note in Jerry’s app.");
+            else reply("I couldn’t save that note. If your journal is full, remove an old note in JARVIS’s app.");
             return true;
         }
         if(cmd.equals("read my note")||cmd.equals("what is my note")||cmd.equals("read my last note")||cmd.equals("read my latest note")){
@@ -709,7 +735,7 @@ public final class PetService extends Service {
                 if(items.isEmpty())reply("Your checklist is empty.");
                 else{
                     List<String> first=items.subList(0,Math.min(7,items.size()));
-                    String other=items.size()>first.size()?". And "+(items.size()-first.size())+" more; the full list is in Jerry’s settings.":".";
+                    String other=items.size()>first.size()?". And "+(items.size()-first.size())+" more; the full list is in JARVIS’s settings.":".";
                     reply("On your checklist: "+String.join(", ",first)+other);
                 }
                 return true;
@@ -757,19 +783,12 @@ public final class PetService extends Service {
         }
         reply("I couldn’t find that installed app. Try saying its name as it appears on your home screen.");
     }
+    void refreshVoice(){if(tts!=null)try{chosenVoice=DeviceVoice.apply(this,tts);}catch(RuntimeException e){chosenVoice=null;}}
     private void loadVoice(){
         tts=new TextToSpeech(this,code->post(()->{
             chosen=true;
             if(code==TextToSpeech.SUCCESS&&tts!=null){
-                Locale preferred=Locale.getDefault();
-                Set<Voice> voices=tts.getVoices();
-                if(voices!=null)for(Voice v:voices){
-                    if(v.isNetworkConnectionRequired()||v.getFeatures().contains("notInstalled"))continue;
-                    if(chosenVoice==null||v.getLocale().getLanguage().equals(preferred.getLanguage()))chosenVoice=v;
-                    if(v.getLocale().equals(preferred))break;
-                }
-                if(chosenVoice!=null&&tts.setVoice(chosenVoice)!=TextToSpeech.SUCCESS)chosenVoice=null;
-                tts.setSpeechRate(1.03f);
+                refreshVoice();
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
                     @Override public void onStart(String id){
                         lipTrack.started(id,SystemClock.uptimeMillis());
@@ -793,20 +812,24 @@ public final class PetService extends Service {
                     void done(String id){post(()->{if(id.equals(utterance))finishVoice();});}
                 });
             }
-            if(!pending.isEmpty()){String message=pending;pending="";reply(message);}
+            if(!pending.isEmpty()){String message=pending;pending="";if(visible)speakReply(message);}
         }));
     }
     private void reply(String message){routeReply(typedCommand,message);}
     private void routeReply(boolean textOnly,String message){
         touch();
         dialogue.rememberReply(message);
+        archive(overlayChat,false,message);
         if(textOnly){if(miniChat!=null)miniChat.addReply(message);return;}
+        speakReply(message);
+    }
+    private void speakReply(String message){
         if(!chosen){pending=message;return;}
         line=message.substring(0,Math.min(message.length(),850));
         speechPages=CaptionText.split(line,132);speechPage=-1;rangeAt=0;replyStart=SystemClock.uptimeMillis();
         showSpeechPage(0);
         if(chosenVoice==null){
-            cloud("JERRY  ·  AUDIO UNAVAILABLE",speechPages.isEmpty()?message:speechPages.get(0).text,4700);
+            cloud("JARVIS  ·  AUDIO UNAVAILABLE",speechPages.isEmpty()?message:speechPages.get(0).text,4700);
             react(Pose.CONCERN,1200);state("Install an offline Android voice for spoken replies");return;
         }
         utterance="jerry-"+(++voiceSeq);speaking=true;lipTrack.begin(utterance,line);
@@ -818,7 +841,7 @@ public final class PetService extends Service {
         if(next<0||next==speechPage)return;
         speechPage=next;
         String pageTag=speechPages.size()>1?"  ·  "+(next+1)+"/"+speechPages.size():"";
-        cloud("JERRY"+pageTag,speechPages.get(next).text,0);
+        cloud("JARVIS"+pageTag,speechPages.get(next).text,0);
     }
     private void finishVoice(){
         ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";lipTrack.begin("","");
@@ -826,7 +849,7 @@ public final class PetService extends Service {
         touch();react(Pose.PROUD,650);
     }
     private class Mouse extends View{
-        final JerryArt art=new JerryArt();
+        final JarvisCore art=new JarvisCore();
         final PetGesture gesture=new PetGesture();
         private int dragX,dragY;
         private float touchX,touchY;
@@ -859,7 +882,7 @@ public final class PetService extends Service {
         }
         Mouse(){
             super(PetService.this);
-            setContentDescription("Jerry. Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
+            setContentDescription("JARVIS. Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
             setClickable(true);setLongClickable(true);
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
@@ -920,6 +943,7 @@ public final class PetService extends Service {
     @Override public void onDestroy(){
         closed=true;ready=false;
         if(active==this)active=null;
+        finishOverlayChat();
         dialogue.clear();
         if(miniChat!=null){miniChat.clear();miniChat.close();}
         PointTapService.cancelPending();
@@ -927,7 +951,7 @@ public final class PetService extends Service {
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);cancelPick();stopMovement();dropCloud();dropMouse();
-        status="Jerry is tucked away";
+        status="JARVIS is tucked away";
         super.onDestroy();
     }
 }

@@ -82,3 +82,15 @@ assert pet.count("TapPoint.parse(raw)") == 1
 mini = (sources / "MiniChat.java").read_text()
 assert "getSharedPreferences" not in mini and "FileOutputStream" not in mini
 print("Mini chat actions: temporary history, dialer review, and a single explicitly confirmed tap")
+
+assert by_name[".ChatActivity"].get(android + "exported") == "false"
+archive = (sources / "ChatArchive.java").read_text()
+manual = (sources / "ChatActivity.java").read_text()
+manifest_source = (root / "app/src/main/AndroidManifest.xml").read_text()
+assert 'android:label="Jarvis"' in manifest_source and '@drawable/ic_jarvis' in manifest_source
+assert "REFERENCES chats(id) ON DELETE CASCADE" in archive
+assert "ChatArchive.create(this,true)" in pet and "ChatArchive.end(this,id)" in pet
+assert "archive(overlayChat,true,raw)" in pet and "archive(overlayChat,false,message)" in pet
+assert "GemmaBrain.ask" in manual and "DeviceControls.run(" not in manual and "PointTapService.request(" not in manual
+assert "byte[]" not in archive and "Bitmap" not in archive
+print("Chat archive: separate sessions, local text-only records, and manual chat has no device actions")

@@ -1,4 +1,12 @@
-# Jerry 5.6 for Android
+# Jarvis · offline Android assistant
+
+## Jarvis 6.0: the orange core and saved chats
+
+- The launcher name is **Jarvis**. The animated orange core has separate visual states for listening, working, speaking, greeting, success, attention, concern, amusement, focus, movement, standby and rest. Quick Settings has a matching monochrome icon.
+- Every appearance of the floating assistant opens its own saved thread. Spoken transcripts, typed messages from its mini chat and replies are written to local chat history. It closes when the assistant goes away; dismissing the assistant does not delete the thread.
+- Open the launcher app and tap **Open chats** to start a full typed conversation or reopen a floating session. The full-screen chat supports history, new chats, rename/delete, copying or sharing a message, image attachments for Gemma, and requesting an alternate answer. This is offline local chat, not a connection to ChatGPT's saved chats, web tools, or account history.
+- Chat history keeps text only. Voice recordings and screenshot/image contents are not written into the archive; answers may still contain text read from an image. To remove a chat, delete it from the in-app history.
+- The default offline voice uses a lower pitch. **Preview and choose an offline voice** lets you choose among the voices installed by Android. Voice inventory depends on the phone; Jarvis doesn't use a paid voice API or clone a performer.
 
 ## Mini chat and Android actions (v5.9)
 

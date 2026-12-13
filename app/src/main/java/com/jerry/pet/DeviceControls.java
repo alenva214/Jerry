@@ -54,7 +54,7 @@ final class DeviceControls {
         if(!c.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH))return "This phone doesn’t report a flashlight.";
         if(c.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             return launch(c,new Intent(c,TorchPermissionActivity.class))?
-                "Allow flashlight access, then say the command again.":"Allow camera permission for Jerry in Android app settings, then try again.";
+                "Allow flashlight access, then say the command again.":"Allow camera permission for JARVIS in Android app settings, then try again.";
         }
         CameraManager manager=c.getSystemService(CameraManager.class);
         if(manager==null)return "The flashlight isn’t available.";

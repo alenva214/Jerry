@@ -49,7 +49,7 @@ public final class PointTapService extends AccessibilityService {
     static void request(TapPoint point,Runnable suspendPet,Consumer<String> result){
         PointTapService service=active;
         if(Build.VERSION.SDK_INT<30){result.accept("Exact-point taps require Android 11 or newer.");return;}
-        if(service==null){result.accept("Set up exact-point taps in Jerry, then enable the optional service in Android Accessibility settings.");return;}
+        if(service==null){result.accept("Set up exact-point taps in JARVIS, then enable the optional service in Android Accessibility settings.");return;}
         if(service.pending!=null||service.queued!=null){result.accept("A tap is already waiting for approval.");return;}
         Request candidate=service.candidate(point,result);
         if(candidate==null)return;
@@ -114,7 +114,7 @@ public final class PointTapService extends AccessibilityService {
 
     private Request candidate(TapPoint point,Consumer<String> result){
         String pkg=PointTapSetupActivity.allowed(this);
-        if(!PointTapSetupActivity.eligible(this,pkg)){result.accept("Choose one eligible app in Jerry’s exact-point settings first.");return null;}
+        if(!PointTapSetupActivity.eligible(this,pkg)){result.accept("Choose one eligible app in JARVIS’s exact-point settings first.");return null;}
         if(!pkg.equals(appPackage)||appWindow<0||SystemClock.uptimeMillis()-observedAt<200){
             result.accept("Open the approved app, wait for it to settle, then try again.");return null;
         }
@@ -123,7 +123,7 @@ public final class PointTapService extends AccessibilityService {
             Request candidate=new Request(point,pkg,appWindow,windows.getDefaultDisplay().getRotation(),bounds.width(),bounds.height(),result);
             if(!valid(candidate,0)){result.accept("The point isn’t in a safe area of the approved app.");return null;}
             return candidate;
-        }catch(RuntimeException e){result.accept("Jerry couldn’t verify the target app.");return null;}
+        }catch(RuntimeException e){result.accept("JARVIS couldn’t verify the target app.");return null;}
     }
     private void review(Request candidate){
         try{
@@ -132,8 +132,8 @@ public final class PointTapService extends AccessibilityService {
             showReview(candidate);
             ui.postDelayed(expires,15_000);
         }catch(RuntimeException e){
-            if(pending!=null)finish("Jerry couldn’t display the tap approval.");
-            else candidate.result.accept("Jerry couldn’t verify the target app.");
+            if(pending!=null)finish("JARVIS couldn’t display the tap approval.");
+            else candidate.result.accept("JARVIS couldn’t verify the target app.");
         }
     }
 
