@@ -51,7 +51,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  });
  action(model,"Switch voice engine",false,()->{
   if(!GemmaModel.installed(this)){Toast.makeText(this,"Import Gemma first. Lightweight voice is ready now.",Toast.LENGTH_LONG).show();return;}
-  GemmaModel.enabled(this,!GemmaModel.enabled(this));refreshGemma();
+  if(GemmaModel.voiceEnabled(this)){GemmaModel.enableVoice(this,false);refreshGemma();return;}
+  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Try Gemma voice?")
+   .setMessage("Use Gemma alone for voice and images. It may be slower or mishear commands. You can switch back without losing screenshot support.")
+   .setPositiveButton("Use Gemma voice",(d,w)->{GemmaModel.enableVoice(this,true);refreshGemma();})
+   .setNegativeButton("Keep lightweight voice",null).show();
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
  look.addView(label("These settings apply to the floating mouse. The reply cloud stays readable.",13,muted,false));space(look,8);
@@ -180,8 +184,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  private void refreshGemma(){
   if(gemmaStatus==null)return;
   if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep Jerry open");
-  else gemmaStatus.setText(GemmaModel.enabled(this)?"Active · Gemma voice and vision":
-    GemmaModel.installed(this)?"Active · lightweight voice (Gemma installed)":"Active · lightweight voice");
+  else gemmaStatus.setText(GemmaModel.voiceEnabled(this)?"Active · Gemma voice (experimental) and vision":
+    GemmaModel.installed(this)?"Active · Gemma vision and replies + lightweight voice":"Not installed · lightweight voice ready");
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
@@ -202,7 +206,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    Context app=getApplicationContext();
    new Thread(()->{
     String resultText;
-    try{GemmaModel.install(app,uri);resultText="Gemma is ready. Double-tap Jerry to talk.";}
+    try{GemmaModel.install(app,uri);resultText="Gemma is ready for screenshots and replies. Try Gemma voice under Switch voice engine.";}
     catch(java.io.IOException e){
      String detail=e.getMessage();
      resultText=detail!=null&&(detail.startsWith("Free ")||detail.startsWith("Choose ")||detail.startsWith("That isn’t")||detail.startsWith("This file "))?detail:"Couldn’t import Gemma. Check free space and try again.";

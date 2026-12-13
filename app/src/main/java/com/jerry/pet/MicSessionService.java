@@ -34,7 +34,7 @@ public final class MicSessionService extends Service {
             end(ERROR,"Android couldn’t start the microphone. Double-tap again.");
             return START_NOT_STICKY;
         }
-        boolean gemma=GemmaModel.enabled(this);
+        boolean gemma=GemmaModel.voiceEnabled(this);
         loop=new VoiceLoop(this,gemma,new VoiceLoop.Events(){
             public void ready(){ui.post(()->emit(READY,null));}
             public void hearing(){ui.post(()->emit(HEARING,null));}

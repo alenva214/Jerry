@@ -415,9 +415,9 @@ public final class PetService extends Service {
         }catch(RuntimeException e){reply("Open Dot handoff in Jerry’s app to review it. Nothing was sent.");}
         return true;
     }
-    private boolean hasModel(){return GemmaModel.enabled(this)||new java.io.File(getFilesDir(),"jerry.task").isFile();}
+    private boolean hasModel(){return GemmaModel.installed(this)||new java.io.File(getFilesDir(),"jerry.task").isFile();}
     private void askLocal(String question,Bitmap image){
-        boolean gemma=GemmaModel.enabled(this);
+        boolean gemma=GemmaModel.installed(this);
         thinking=true;cloud("THINKING",gemma?"Gemma 4 E2B · on device":"Using the local model",0);
         final String earlier=dialogue.context();
         brain.execute(()->{

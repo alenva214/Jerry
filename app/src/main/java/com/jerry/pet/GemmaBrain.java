@@ -18,8 +18,8 @@ final class GemmaBrain {
     private static long use;
 
     static String transcribe(Context c,float[] samples,int count)throws IOException{
-        return GemmaInput.transcript(run(c,Arrays.asList(new Content.AudioBytes(GemmaInput.wav(samples,count)),
-            new Content.Text(GemmaInput.PROMPT)),180));
+        return GemmaInput.transcript(run(c,Arrays.asList(new Content.Text(GemmaInput.PROMPT),
+            new Content.AudioBytes(GemmaInput.wav(samples,count,TapCapture.RATE/3))),180));
     }
 
     static String ask(Context c,String question,String history,Bitmap image)throws IOException{

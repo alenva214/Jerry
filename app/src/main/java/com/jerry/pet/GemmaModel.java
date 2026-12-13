@@ -14,8 +14,8 @@ final class GemmaModel {
     static final AtomicBoolean importing=new AtomicBoolean();
     static File path(Context c){return new File(c.getFilesDir(),"gemma-4-E2B-it.litertlm");}
     static boolean installed(Context c){return path(c).isFile()&&path(c).length()==SIZE;}
-    static boolean enabled(Context c){return installed(c)&&c.getSharedPreferences("pet",0).getBoolean("gemma_enabled",true);}
-    static void enabled(Context c,boolean on){c.getSharedPreferences("pet",0).edit().putBoolean("gemma_enabled",on).apply();}
+    static boolean voiceEnabled(Context c){return installed(c)&&c.getSharedPreferences("pet",0).getBoolean("gemma_voice_experimental",false);}
+    static void enableVoice(Context c,boolean on){c.getSharedPreferences("pet",0).edit().putBoolean("gemma_voice_experimental",on).apply();}
 
     static void install(Context c,Uri uri)throws Exception{
         File target=path(c),temp=new File(c.getFilesDir(),"gemma-import.part");
@@ -40,7 +40,7 @@ final class GemmaModel {
                 out.getFD().sync();
             }
             if(!temp.renameTo(target))throw new IOException("Couldn’t save the verified model.");
-            enabled(c,true);
+
         }finally{temp.delete();}
     }
     private GemmaModel(){}

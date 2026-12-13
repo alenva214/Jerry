@@ -4,10 +4,10 @@
 
 Use Jerry’s **Gemma 4 E2B** card to [download the official 2.59 GB model](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm?download=true) in your browser, then **Import Gemma (.litertlm)** and pick that file. Allow about 5.5 GB free before downloading to hold both the download and the verified app-private copy. After a successful import you can delete the original from Downloads. Jerry doesn’t need an API key, account, or internet connection for inference.
 
-- **Voice:** double-tap Jerry and say one command. Gemma transcribes the clip locally after the mic releases. Existing rules handle timers, notes, and app launching; Gemma answers general questions. No separate speech-recognition model runs in Gemma mode.
+- **Voice:** default speech input still uses bundled lightweight Whisper. To use Gemma alone, tap **Switch voice engine → Use Gemma voice**, then double-tap Jerry and say a command. Gemma transcribes locally after the mic releases. Existing rules handle timers, notes, and app launching, and Gemma answers general questions. No separate speech-recognition model runs in Gemma voice mode. This mode is experimental and can mishear commands.
 - **Screenshots:** choose a screenshot or image in Jerry, then double-tap and say “Describe this screenshot” or “Explain this screenshot: what does the error say?” Jerry consumes that selected image for one inference. It doesn’t watch or capture the screen.
 - **Speech output:** Android offline text-to-speech still reads Gemma’s text response.
-- **Compatibility:** first inference is slower and performance depends on device RAM and chipset. Use **Switch voice engine** to return to bundled lightweight Whisper and the optional legacy `.task` model. The fallback does not require downloading Gemma.
+- **Compatibility:** first inference is slower and performance depends on device RAM and chipset. Use **Switch voice engine** again to return to lightweight Whisper without losing Gemma vision or replies. Without Gemma installed, the optional legacy `.task` model still works.
 
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
