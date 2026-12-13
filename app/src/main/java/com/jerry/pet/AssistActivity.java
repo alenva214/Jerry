@@ -1,0 +1,22 @@
+package com.jerry.pet;
+import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.graphics.*;import android.view.*;import android.widget.*;import android.speech.RecognizerIntent;import java.util.ArrayList;
+public class AssistActivity extends Activity {
+ Uri screenshot; EditText question; ImageView preview; TextView status;
+ @Override public void onCreate(Bundle b){super.onCreate(b); ScrollView scroll=new ScrollView(this); LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(32,32,32,32);scroll.addView(l);setContentView(scroll);
+ TextView title=new TextView(this);title.setText("Jerry • Screen assistant");title.setTextSize(26);l.addView(title);
+ status=new TextView(this);status.setText("Take a screenshot using your phone, then share it to Jerry, or choose an image below. Review it before sending. Jerry never captures your screen in the background.");l.addView(status);
+ preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setMaxHeight(650);l.addView(preview);
+ question=new EditText(this);question.setHint("What should I edit on this screen?");question.setMinLines(2);l.addView(question);
+ add(l,"Choose screenshot",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,10);});
+ add(l,"Speak question",()->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);startActivityForResult(i,11);}catch(Exception e){Toast.makeText(this,"Speech recognition unavailable",0).show();}});
+ add(l,"Copy question",()->{((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Jerry question",prompt()));Toast.makeText(this,"Question copied",0).show();});
+ add(l,"Share with ChatGPT",()->share());add(l,"Open ChatGPT",()->{Intent i=getPackageManager().getLaunchIntentForPackage("com.openai.chatgpt");if(i==null)i=new Intent(Intent.ACTION_VIEW,Uri.parse("https://chatgpt.com/"));startActivity(i);});
+ add(l,"Clear screenshot",()->{screenshot=null;preview.setImageDrawable(null);status.setText("Screenshot cleared.");});
+ if(Intent.ACTION_SEND.equals(getIntent().getAction())){Uri u=getIntent().getParcelableExtra(Intent.EXTRA_STREAM);if(u!=null)setImage(u);}
+ }
+ void add(LinearLayout l,String label,Runnable r){Button b=new Button(this);b.setText(label);b.setOnClickListener(v->r.run());l.addView(b);}
+ void setImage(Uri u){try{preview.setImageURI(u);screenshot=u;status.setText("Review screenshot before sharing. Avoid passwords and private information.");}catch(Exception e){screenshot=null;status.setText("Unable to open image.");}}
+ String prompt(){String q=question.getText().toString().trim();return "Please help me with this screen. Identify the exact visible button, field or code line to edit, and give step-by-step instructions. "+(q.isEmpty()?"What should I do next?":q);}
+ void share(){new AlertDialog.Builder(this).setTitle("Share with ChatGPT?").setMessage("Your question and selected screenshot will be handed to another app. Review the recipient and submit there.").setNegativeButton("Cancel",null).setPositiveButton("Share",(d,w)->{Intent i=new Intent(Intent.ACTION_SEND);i.setType(screenshot==null?"text/plain":"image/*");i.putExtra(Intent.EXTRA_TEXT,prompt());if(screenshot!=null){i.putExtra(Intent.EXTRA_STREAM,screenshot);i.setClipData(ClipData.newRawUri("Screenshot",screenshot));i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);}((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Jerry question",prompt()));try{Intent direct=new Intent(i).setPackage("com.openai.chatgpt");startActivity(direct);}catch(ActivityNotFoundException e){startActivity(Intent.createChooser(i,"Share screenshot and question"));}}).show();}
+ @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null)return;if(request==10&&data.getData()!=null)setImage(data.getData());if(request==11){ArrayList<String> a=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(a!=null&&!a.isEmpty())question.setText(a.get(0));}}
+}
