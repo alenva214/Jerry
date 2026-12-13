@@ -309,6 +309,7 @@ public final class PetService extends Service {
             state("Wake listening paused");
             stopSelf();return;
         }
+        if(runDotHandoff(DotHandoff.parse(raw)))return;
         if(runJournal(raw,cmd))return;
         if(runExtra(AssistantExtras.parse(raw)))return;
         if(runTimer(TimerBook.parse(raw)))return;
@@ -326,13 +327,36 @@ public final class PetService extends Service {
         if(cmd.equals("help")||cmd.equals("what can you do")){
             reply("I can set timers, keep a checklist, save a note, tell the time or date, check your battery, or open an app. Try Start a focus timer, or Add milk to my checklist.");return;
         }
-        if(cmd.startsWith("ask my dot")||cmd.startsWith("send to my dot")||cmd.startsWith("tell my dot")){
-            reply("I can’t send tasks to your ChatGPT Dot yet. Ask your Dot in ChatGPT.");return;
-        }
         if(!hasModel()){
             reply("That needs an offline model. You can import one in Jerry’s settings, or ask me for a timer, a note, or the time.");return;
         }
         askLocal(raw,null);
+    }
+    private boolean runDotHandoff(DotHandoff.Command action){
+        if(action.kind==DotHandoff.Kind.NONE)return false;
+        String saved=DotDraftStore.draft(this);
+        if(action.kind!=DotHandoff.Kind.OPEN){
+            if(action.text.isEmpty()){
+                reply("Say Ask my Dot to, then the task. Or say Open my Dot draft.");
+                return true;
+            }
+            if(action.kind==DotHandoff.Kind.NEW&&!saved.isEmpty()){
+                reply("You already have a Dot draft. Say Open my Dot draft, Add to my Dot draft, or Replace my Dot draft with.");
+                return true;
+            }
+            if(action.kind==DotHandoff.Kind.APPEND&&saved.isEmpty()){
+                reply("There’s no draft yet. Say Ask my Dot to, then the task.");
+                return true;
+            }
+            String value=DotHandoff.append(action.kind==DotHandoff.Kind.APPEND?saved:"",action.text);
+            if(value==null){reply("The draft is full. Your earlier text is unchanged.");return true;}
+            if(!DotDraftStore.save(this,value)){reply("I couldn’t save the draft. Nothing was sent.");return true;}
+        }
+        try{
+            startActivity(new Intent(this,DotHandoffActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            hide();
+        }catch(RuntimeException e){reply("Open Dot handoff in Jerry’s app to review it. Nothing was sent.");}
+        return true;
     }
     private boolean hasModel(){return new java.io.File(getFilesDir(),"jerry.task").isFile();}
     private void askLocal(String question,Bitmap image){

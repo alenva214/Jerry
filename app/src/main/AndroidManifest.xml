@@ -16,6 +16,7 @@
         <activity android:name=".WakeJerryActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.wake"
             android:theme="@style/JerryWakeTheme"/>
+        <activity android:name=".DotHandoffActivity" android:exported="false"/>
         <service android:name=".WakeJerryTile" android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:label="Wake Jerry" android:icon="@drawable/ic_wake_jerry">

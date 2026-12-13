@@ -10,6 +10,6 @@ The Quick Settings tile summons an idle companion. Double-tap to record one comm
 | Everyday answers | Date, time, battery, calculator, repeat response, optional imported local model | Units, richer follow-ups, model speed and quality benchmarks |
 | Phone actions | App opening; editable calendar titles; draft to Android's user-controlled chooser | More fields and first-party app actions, without auto-sending or broad screen permissions |
 | Language and media | English voice input; a picked image can be described with a compatible vision model | Benchmark Malayalam offline, offer a multilingual model if reliable, and test model-specific image support |
-| Delegation, web and files | No connection to the separate ChatGPT Dot, no autonomous online access | Requires a supported, authenticated integration and user controls before enabling background handoff, web research, file work, or connected-account tasks |
+| Delegation, web and files | Manual handoff to your own ChatGPT Dot: review a voice draft, copy it, then paste and send in ChatGPT | A supported, authenticated integration is still required for background handoff or using the Dot’s connected accounts |
 
 Successful APK builds and host tests do not replace an on-device test of tapping, mic indicators, local notifications, or model inference.

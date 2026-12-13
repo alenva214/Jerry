@@ -1,4 +1,4 @@
-# Jerry 5.4 for Android
+# Jerry 5.5 for Android
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
 
@@ -10,7 +10,7 @@ Jerry is a floating, offline mouse companion. The Quick Settings tile summons hi
 4. Double-tap Jerry to talk. Grant microphone permission the first time. Wait for his listening pose, then say **“Set a timer for five minutes”**, **“What time is it?”**, **“Take a note buy milk”**, **“Read my note”**, or **“Open Chrome”**. Double-tap again for a follow-up.
 5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jerry** in his notification closes him directly. The mic shuts off at the end of speech, after seven seconds without speech, or on dismissal. Commands are captured in memory, not saved or uploaded.
 
-Use an installed offline English Android voice for spoken replies. Import an optional trusted MediaPipe `.task` model in settings for open-ended replies. Android may delay timers when the phone is deeply asleep. Timers and reminders are not restored after reboot. No automatic ChatGPT or Dot handoff is included.
+Use an installed offline English Android voice for spoken replies. Import an optional trusted MediaPipe `.task` model in settings for open-ended replies. Android may delay timers when the phone is deeply asleep. Timers and reminders are not restored after reboot. No automatic ChatGPT or Dot delivery is included.
 
 ### Appearance and offline skills
 
@@ -28,6 +28,12 @@ Set multiple timers with **“Set a pasta timer for five minutes”**, check **�
 - Double-tap and say **“Calculate 25 times 4”** or **“Repeat that.”** Model conversations can use recent turns while Jerry is out. Say **“Forget this conversation”** to clear that context; your saved journal is separate.
 - **“Prepare a calendar event called Design review”** opens your calendar’s editor with the title filled in. Choose the time and save it yourself. **“Prepare a draft saying I’ll be there”** opens Android’s share chooser. Jerry doesn’t choose a recipient or send it.
 - For a screenshot question, import a compatible **vision** `.task` model, then choose a screenshot using Jerry’s image picker. Summon Jerry, double-tap, and say **“Describe this image.”** The selected image is held in memory for one question or five minutes, whichever comes first. Jerry doesn’t take screenshots in the background.
+
+### Hand off a task to your ChatGPT Dot
+
+1. Open **Dot handoff** in Jerry's app. Optionally copy your direct `https://chatgpt.com/dots?id=…` link from ChatGPT and tap **Use Dot link from clipboard**. Without a saved link, Jerry opens the Dots page.
+2. Double-tap the floating Jerry and say **“Ask my Dot to find three papers on pasture yield forecasting.”** Review the local draft. To reuse or add to it, say **“Open my Dot draft”** or **“Add to my Dot draft: focus on journal papers.”**
+3. Tap **Copy task & open my Dot**, then paste and send in the signed-in ChatGPT conversation yourself. The task is never placed in a URL, and the APK cannot send to your Dot in the background. Clear the local draft after sending, or explicitly replace it by voice.
 
 See [Assistant roadmap](ROADMAP.md) for implemented features and the remaining gaps.
 

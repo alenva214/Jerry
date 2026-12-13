@@ -28,3 +28,11 @@ pet = (sources / "PetService.java").read_text()
 assert "Intent.createChooser(share," in pet
 assert "Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI" in pet
 print("Review boundary: calendar editor and share chooser, no direct sending or account access")
+assert by_name[".DotHandoffActivity"].get(android + "exported") == "false"
+handoff = (sources / "DotHandoffActivity.java").read_text()
+assert handoff.count("setPrimaryClip(") == 1
+assert "true,this::copyAndOpen" in handoff
+assert "Intent.ACTION_VIEW,Uri.parse(DotHandoff.destination(" in handoff
+assert "Intent.EXTRA_TEXT" not in handoff
+assert "http://" not in handoff
+print("Dot handoff boundary: explicit copy, private activity, destination URL has no draft")

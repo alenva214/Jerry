@@ -49,6 +49,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout timers=card();timers.addView(label("Timers and reminders",22,white,true));
  timers.addView(label("“Set a pasta timer for five minutes.”\n“Remind me in ten minutes to check the oven.”",13,muted,false));space(timers,9);
  timerReadout=label("",14,white,false);timers.addView(timerReadout);
+ LinearLayout handoff=card();handoff.addView(label("Dot handoff",22,white,true));space(handoff,5);
+ handoff.addView(label("Dictate a task, review it here, then paste and send it in your own ChatGPT Dot.",13,muted,false));
+ action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class)));
  addJournalCard();
  addExpressionGallery();
  root.addView(label("In idle mode Jerry doesn’t listen. Double-tap to ask him something.",12,muted,false));}
