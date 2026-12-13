@@ -10,8 +10,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
- root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A voice-only companion. Hold to talk. Double-tap to lock and tap to stop. Drag Jerry to move him.",15,muted,false));space(root,24);
- LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  TAP-TO-TALK",12,gold,true));space(hero,12);
+ root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("Tap for mini chat or hold to talk. Double-tap to lock and tap to stop. Drag Jerry to move him.",15,muted,false));space(root,24);
+ LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  VOICE + CHAT",12,gold,true));space(hero,12);
  Portrait preview=new Portrait();
  GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff443249,0xff292634,0xff163c3c});
  backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
@@ -21,7 +21,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(hero,"Dismiss Jerry",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  LinearLayout setup=card();
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
- setup.addView(label("Hold Jerry to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
+ setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold Jerry to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
  action(setup,"Import optional offline model (.task)",false,()->{
   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
@@ -37,6 +37,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
  });
+ LinearLayout device=card();device.addView(label("Phone controls",22,white,true));
+ device.addView(label("Type or say “Call [name]” for Android’s dialer, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
+ action(device,"Exact-point tap setup",false,()->startActivity(PointTapSetupActivity.launch(this)));
  LinearLayout model=card();
  model.addView(label("Gemma 4 E2B",22,white,true));space(model,6);
  gemmaStatus=label("",14,gold,true);model.addView(gemmaStatus);refreshGemma();
@@ -76,7 +79,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class)));
  addJournalCard();
  addExpressionGallery();
- root.addView(label("In idle mode Jerry doesn’t listen. Double-tap to ask him something.",12,muted,false));}
+ root.addView(label("Jerry doesn’t listen in idle mode. Tap to type or hold to talk.",12,muted,false));}
  final Handler settingsUi=new Handler(Looper.getMainLooper());
  final Runnable updateStatus=new Runnable(){
   public void run(){

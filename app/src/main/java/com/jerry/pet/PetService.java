@@ -24,8 +24,8 @@ public final class PetService extends Service {
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
     private final Random random=new Random();
     static PetService active;
-    private static final String IDLE_HINT="Hold to talk · Double-tap to lock";
-    private boolean startingMic,micWanted,micLocked,capturingScreen;
+    private static final String IDLE_HINT="Tap to type · Hold to talk";
+    private boolean startingMic,micWanted,micLocked,capturingScreen,pointApproval;
     private int screenRequest;
     private final Runnable screenTimeout=()->finishScreen(screenRequest,null);
     private int micGeneration;
@@ -35,6 +35,8 @@ public final class PetService extends Service {
     private WindowManager.LayoutParams params;
     private Mouse mouse;
     private SpeechCloud cloud;
+    private MiniChat miniChat;
+    private boolean typedCommand;
     private WindowManager.LayoutParams cloudParams;
     private String cloudTitle="",cloudText="";
     private long cloudUntil, replyStart, rangeAt;
@@ -70,6 +72,7 @@ public final class PetService extends Service {
         if(!ready){
             windows=getSystemService(WindowManager.class);
             prefs=getSharedPreferences("pet",0);
+            miniChat=new MiniChat(this,windows,this::safe,this::touch,this::handleTyped);
             try{foreground(IDLE_HINT,true);}
             catch(RuntimeException e){
                 status="Couldn’t show Jerry";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
@@ -89,7 +92,8 @@ public final class PetService extends Service {
         response.send(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,data);
     }
     private boolean requestMic(boolean locked){
-        if(!visible||walking||startingMic||listening||thinking||capturingScreen||targetPicker!=null)return false;
+        if(!visible||walking||startingMic||listening||thinking||capturingScreen||pointApproval||targetPicker!=null)return false;
+        if(miniChat!=null)miniChat.close();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         startingMic=true;micWanted=true;micLocked=locked;
         final int token=++micGeneration;
@@ -159,9 +163,10 @@ public final class PetService extends Service {
         stopService(new Intent(this,MicSessionService.class));
     }
     private void requestScreen(){
-        if(!visible||walking||startingMic||listening||thinking||capturingScreen||targetPicker!=null)return;
+        if(!visible||walking||startingMic||listening||thinking||capturingScreen||pointApproval||targetPicker!=null)return;
         if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jerry before capturing a screenshot.");return;}
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        if(miniChat!=null)miniChat.close();
         capturingScreen=true;touch();clearCloudTask.run();
         final int request=++screenRequest;
         if(mouse!=null)mouse.setVisibility(View.INVISIBLE);
@@ -343,6 +348,7 @@ public final class PetService extends Service {
         else {travelPose=Pose.RUN;nextArrival=Pose.WAVE;walking=true;animate(sx,sy,tx,ty,740,false);}
     }
     private void hide(){
+        if(miniChat!=null)miniChat.close();
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
@@ -386,7 +392,7 @@ public final class PetService extends Service {
     private final Runnable heartbeat=new Runnable(){
         public void run(){
             if(closed)return;
-            if(visible&&targetPicker==null&&!capturingScreen&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
+            if(visible&&targetPicker==null&&(miniChat==null||!miniChat.visible())&&!pointApproval&&!capturingScreen&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
             if(mouse!=null){
                 mouse.setAlpha(petOpacity());
                 if(!captions())dropCloud();
@@ -398,6 +404,44 @@ public final class PetService extends Service {
             ui.postDelayed(this,mouse==null?400:100);
         }
     };
+    private void openMiniChat(){
+        if(!visible||walking||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
+        touch();
+        Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
+        try{miniChat.busy(thinking);miniChat.show(anchor);}
+        catch(RuntimeException e){hint("Couldn’t open the mini chat over this app.");}
+    }
+    private void handleTyped(String raw){
+        if(miniChat==null||!visible)return;
+        miniChat.addUser(raw);
+        if(startingMic||listening||thinking||capturingScreen){
+            miniChat.addReply("Wait for the current recording or reply to finish.");return;
+        }
+        if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        clearCloudTask.run();
+        typedCommand=true;
+        try{handle(raw);}finally{typedCommand=false;}
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
+        super.onConfigurationChanged(configuration);if(miniChat!=null)miniChat.reclamp();
+    }
+    private void requestPointTap(TapPoint point){
+        final boolean asText=typedCommand;
+        PointTapService.request(point,()->{
+            pointApproval=true;touch();
+            if(miniChat!=null)miniChat.close();
+            if(speaking){if(tts!=null)tts.stop();finishVoice();}
+            clearCloudTask.run();
+            if(mouse!=null)mouse.setVisibility(View.INVISIBLE);
+        },status->{
+            boolean hidden=pointApproval;pointApproval=false;
+            if(closed||!visible)return;
+            touch();
+            if(hidden&&mouse!=null)mouse.setVisibility(View.VISIBLE);
+            if(asText&&miniChat!=null)miniChat.addReply(status);
+            if(hidden||!asText)hint(status);
+        });
+    }
     private void handle(String raw){
         listening=false;
         if(!visible||raw.isEmpty())return;
@@ -408,6 +452,23 @@ public final class PetService extends Service {
         if(cmd.equals("pause listening")){
             state("Wake listening paused");
             stopSelf();return;
+        }
+        TapPoint point=TapPoint.parse(raw);
+        if(point!=null){requestPointTap(point);return;}
+        if(cmd.startsWith("tap at ")||cmd.startsWith("click at ")){
+            reply("Give two screen coordinates in pixels, for example Tap at 300 500.");return;
+        }
+        ContactCommand contact=ContactCommand.parse(raw);
+        switch(contact.kind){
+            case INVALID:reply("Give an ordinary phone number or a contact name.");return;
+            case NUMBER:case NAME:
+                try{
+                    startActivity(ContactDialActivity.launch(this,contact));
+                    reply("Review the contact or number in Android. Jerry hasn’t placed a call.");
+                    if(miniChat!=null)miniChat.close();
+                }catch(RuntimeException e){reply("Couldn’t open Android’s contact and dial controls.");}
+                return;
+            default:break;
         }
         if(runDotHandoff(DotHandoff.parse(raw)))return;
         if(runJournal(raw,cmd))return;
@@ -472,24 +533,27 @@ public final class PetService extends Service {
     private boolean hasModel(){return GemmaModel.installed(this)||new java.io.File(getFilesDir(),"jerry.task").isFile();}
     private void askLocal(String question,Bitmap image){
         boolean gemma=GemmaModel.installed(this);
-        thinking=true;cloud("THINKING",gemma?"Gemma 4 E2B · on device":"Using the local model",0);
+        final boolean textOnly=typedCommand;
+        thinking=true;
+        if(miniChat!=null)miniChat.busy(true);
+        if(!textOnly)cloud("THINKING",gemma?"Gemma 4 E2B · on device":"Using the local model",0);
         final String earlier=dialogue.context();
         final long imageVersion=ImageHold.version();
         brain.execute(()->{
             try{
                 String answer=gemma?GemmaBrain.ask(this,question,earlier,image):LocalBrain.ask(this,question,earlier,image,null);
                 post(()->{
-                    thinking=false;
+                    thinking=false;if(miniChat!=null)miniChat.busy(false);
                     if(image!=null&&imageVersion!=ImageHold.version())return;
-                    if(answer==null||answer.trim().isEmpty()){reply("I couldn’t make an offline reply.");return;}
+                    if(answer==null||answer.trim().isEmpty()){routeReply(textOnly,"I couldn’t make an offline reply.");return;}
                     if(image==null)dialogue.addTurn(question,answer.trim());
-                    reply(answer.trim());
+                    routeReply(textOnly,answer.trim());
                 });
             }catch(Exception|LinkageError e){post(()->{
-                thinking=false;
+                thinking=false;if(miniChat!=null)miniChat.busy(false);
                 if(image!=null&&imageVersion!=ImageHold.version())return;
                 react(Pose.CONCERN,1200);
-                reply(gemma?"Gemma couldn’t finish on this device. Try again"+(image==null?".":" after picking the image again."):
+                routeReply(textOnly,gemma?"Gemma couldn’t finish on this device. Try again"+(image==null?".":" after picking the image again."):
                     (image==null?"I couldn’t load that offline model.":"I couldn’t read that image. Import a compatible vision model and pick the image again."));
             });}
             finally{if(image!=null&&!image.isRecycled())image.recycle();}
@@ -502,8 +566,9 @@ public final class PetService extends Service {
                 reply(last.isEmpty()?"I haven’t answered anything in this session yet.":last);
                 return true;
             case CLEAR:
-                reply("Cleared our conversation. Your saved notes are unchanged.");
+                if(miniChat!=null)miniChat.clear();
                 dialogue.clear();
+                reply("Cleared our conversation. Your saved notes are unchanged.");
                 return true;
             case CALCULATE:
                 reply(r.payload);return true;
@@ -731,9 +796,11 @@ public final class PetService extends Service {
             if(!pending.isEmpty()){String message=pending;pending="";reply(message);}
         }));
     }
-    private void reply(String message){
+    private void reply(String message){routeReply(typedCommand,message);}
+    private void routeReply(boolean textOnly,String message){
         touch();
         dialogue.rememberReply(message);
+        if(textOnly){if(miniChat!=null)miniChat.addReply(message);return;}
         if(!chosen){pending=message;return;}
         line=message.substring(0,Math.min(message.length(),850));
         speechPages=CaptionText.split(line,132);speechPage=-1;rangeAt=0;replyStart=SystemClock.uptimeMillis();
@@ -778,7 +845,7 @@ public final class PetService extends Service {
             if(action==PetGesture.Action.TALK_STOP||action==PetGesture.Action.LOCK_STOP){finishCapture();return;}
             if(!visible||closed)return;
             switch(action){
-                case REACT:if(!walking&&!speaking&&!thinking&&!listening&&!startingMic)react(JerryMotion.tap(tapsCount++),840);break;
+                case REACT:if(!walking&&!listening&&!startingMic){react(JerryMotion.tap(tapsCount++),840);openMiniChat();}break;
                 case TALK_START:requestMic(false);break;
                 case LOCK_START:if(requestMic(true))gesture.lock(true);break;
                 case SCREEN:requestScreen();break;
@@ -792,7 +859,7 @@ public final class PetService extends Service {
         }
         Mouse(){
             super(PetService.this);
-            setContentDescription("Jerry. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
+            setContentDescription("Jerry. Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
             setClickable(true);setLongClickable(true);
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
@@ -835,11 +902,12 @@ public final class PetService extends Service {
         }
         @Override public boolean performAccessibilityAction(int action,Bundle args){
             if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){
-                if(micLocked)finishCapture();
-                else if(requestMic(true))gesture.lock(true);
+                if(micLocked)finishCapture();else openMiniChat();
                 return true;
             }
-            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK){requestScreen();return true;}
+            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK){
+                if(requestMic(true))gesture.lock(true);return true;
+            }
             return super.performAccessibilityAction(action,args);
         }
         @Override protected void onDraw(android.graphics.Canvas c){
@@ -853,6 +921,8 @@ public final class PetService extends Service {
         closed=true;ready=false;
         if(active==this)active=null;
         dialogue.clear();
+        if(miniChat!=null){miniChat.clear();miniChat.close();}
+        PointTapService.cancelPending();
         stopService(new Intent(this,ScreenCaptureService.class));
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}

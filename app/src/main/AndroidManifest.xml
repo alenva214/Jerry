@@ -3,6 +3,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
@@ -25,6 +26,8 @@
         <activity android:name=".AttachmentActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.capture" android:theme="@style/JerryWakeTheme"/>
         <activity android:name=".TorchPermissionActivity" android:exported="false"/>
+        <activity android:name=".PointTapSetupActivity" android:exported="false"/>
+        <activity android:name=".ContactDialActivity" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".DotHandoffActivity" android:exported="false"/>
         <service android:name=".WakeJerryTile" android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
@@ -36,6 +39,11 @@
         </service>
         <service android:name=".MicSessionService" android:exported="false" android:foregroundServiceType="microphone"/>
         <service android:name=".ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
+        <service android:name=".PointTapService" android:label="@string/jerry_point_tap_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/jerry_point_tap"/>
+        </service>
         <receiver android:name=".TimerBell" android:exported="false"/>
     </application>
 </manifest>

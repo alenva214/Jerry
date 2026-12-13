@@ -1,5 +1,11 @@
 # Jerry 5.6 for Android
 
+## Mini chat and Android actions (v5.9)
+
+- **Type:** tap Jerry once, then type in the floating mini chat. Drag its title to move it or its bottom handle to resize it. Close with ×. The chat stays in memory only, and typed replies are shown silently.
+- **Dial:** type or say **“Call [contact name]”** or **“Call [ordinary number]”**. Pick one contact through Android without granting the whole address book, or explicitly allow exact-name lookup. Jerry opens the dialer but never places the call; tap Call there if the result is right.
+- **Tap an exact point (optional, Android 11+):** in **Exact-point tap setup**, deliberately select one app and enable Jerry’s Android Accessibility service. Open that app; type or say **“Tap at 300 500”** using screen pixels. Review the target marker for that one tap and approve it. No screenshot or model reply can drive the tap. Android requires a broad Accessibility grant for this capability; Jerry uses only window metadata and bounds, not accessibility text or nodes. No automatic multi-step tapping, typing into other apps, or operating system screens.
+
 ## Gestures and Android controls (v5.8)
 
 - **Hold** Jerry and speak after the recording cloud appears. **Release** to process. **Double-tap** to lock recording, then **tap once** to stop. Recordings are capped at 28 seconds, and the microphone is released before decoding.

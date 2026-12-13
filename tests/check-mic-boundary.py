@@ -38,7 +38,7 @@ assert "Intent.EXTRA_TEXT" not in handoff
 assert "http://" not in handoff
 print("Dot handoff boundary: explicit copy, private activity, destination URL has no draft")
 assert "android.permission.QUERY_ALL_PACKAGES" not in permissions
-assert "android.permission.BIND_ACCESSIBILITY_SERVICE" not in (root / "app/src/main/AndroidManifest.xml").read_text()
+assert "android.permission.BIND_ACCESSIBILITY_SERVICE" not in permissions
 assert "ui.postDelayed(closeTarget,7000)" in pet
 assert "if(cmd.equals(\"move here\")" in pet
 print("Movement boundary: opt-in single-tap picker, no global touch monitoring")
@@ -67,3 +67,18 @@ device = (sources / "DeviceControls.java").read_text()
 assert "openCamera(" not in device and "setWifiEnabled(" not in device
 assert pet.count("DeviceControls.run(this,raw,this::reply)") == 1
 print("Device control boundary: scoped voice commands and Android-owned privacy/radio panels")
+
+assert by_name[".ContactDialActivity"].get(android + "exported") == "false"
+dial = (sources / "ContactDialActivity.java").read_text()
+assert "Intent.ACTION_DIAL" in dial and "Intent.ACTION_CALL" not in dial
+assert by_name[".PointTapSetupActivity"].get(android + "exported") == "false"
+assert by_name[".PointTapService"].get(android + "permission") == "android.permission.BIND_ACCESSIBILITY_SERVICE"
+tap = (sources / "PointTapService.java").read_text()
+assert tap.count("dispatchGesture(") == 1
+assert "if(!valid(request,2))" in tap and "setOnClickListener(v->confirm(request))" in tap
+for forbidden in ("getRootInActiveWindow(",".getSource(", ".getText("):
+    assert forbidden not in tap
+assert pet.count("TapPoint.parse(raw)") == 1
+mini = (sources / "MiniChat.java").read_text()
+assert "getSharedPreferences" not in mini and "FileOutputStream" not in mini
+print("Mini chat actions: temporary history, dialer review, and a single explicitly confirmed tap")
