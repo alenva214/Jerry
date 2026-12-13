@@ -13,6 +13,12 @@ final class PolishTest {
         check(LocalSkills.pick("Start focus timer for zero minutes").seconds<1,"invalid focus");
         check(LocalSkills.pick("Set a timer for one minute").kind==NONE,"let normal timer handle it");
         check(LocalSkills.pick("Add fresh milk to my checklist.").item.equals("fresh milk"),"add item");
+        check(LocalSkills.pick("Please add milk to my checklist.").item.equals("milk"),"polite input");
+        check(LocalSkills.pick("Ad milk to my checklist.").item.equals("milk"),"common add homophone in explicit list syntax");
+        check(LocalSkills.pick("Please put milk on my checklist.").item.equals("milk"),"put alias");
+        check(LocalSkills.pick("please check off milk please check off milk please check off").item.equals("milk"),"collapse repeated short transcript");
+        check(LocalSkills.pick("mark milk has done").item.equals("milk"),"mark as done");
+        check(LocalSkills.pick("Add eggs to the batter").kind==NONE,"don't route unrelated phrasing");
         check(LocalSkills.pick("show my checklist").kind==SHOW_LIST,"read list");
         check(LocalSkills.pick("Check off fresh milk!").item.equals("fresh milk"),"check off exact item");
         check(LocalSkills.itemIndex(List.of("Fresh milk","Cereal"),"fresh milk")==0,"case insensitive");

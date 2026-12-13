@@ -16,8 +16,8 @@ Use an installed offline English Android voice for spoken replies. Import an opt
 
 - **Appearance** shows a live preview. Adjust Jerry’s opacity or size, switch cloud captions off, or reduce motion. The speech cloud has its own opacity, independent of the character.
 - **“Start a focus timer”** starts 25 minutes; **“Start a focus timer for ten minutes”** sets a custom length. There is still one timer slot, shared by the normal and focus timer.
-- **“Add milk to my checklist”**, **“Read my checklist”**, and **“Check off milk”** manage a private local checklist. The settings screen lists all pending items.
-- **“What day is it?”** and **“Battery level”** read the phone’s date and battery state, with no model or internet needed.
+- **“Please add milk to my checklist”**, **“What is on my checklist?”**, and **“Please check off milk”** manage a private local checklist. The settings screen lists all pending items.
+- **“What day is it?”** and **“How much battery do I have?”** read the phone’s date and battery state, with no model or internet needed.
 
 ## Build locally
 

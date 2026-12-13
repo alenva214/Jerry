@@ -38,7 +38,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  toggle(look,"Cloud captions","cloud_captions",true,preview);
  toggle(look,"Reduce motion","reduced_motion",false,preview);
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
- skills.addView(label("“Start a focus timer”  ·  “Battery level”\n“Add milk to my checklist”  ·  “Check off milk”",14,muted,false));
+ skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));
  checklistReadout=label("",14,white,false);skills.addView(checklistReadout);
  addExpressionGallery();
