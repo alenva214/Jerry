@@ -7,7 +7,10 @@ final class JerryMotion {
         TALK("Talking"), HAPPY("Happy"), LAUGH("Laugh"), SURPRISE("Surprised"),
         CURIOUS("Curious"), CONCERN("Concerned"), SLEEP("Sleepy"),
         WAVE("Wave"), DRAG("Being moved"), SHY("Shy"), LOVE("Heart"),
-        PROUD("Proud"), WINK("Wink"), SAD("Sad");
+        PROUD("Proud"), WINK("Wink"), SAD("Sad"),
+        RUN("Dash"), SKID("Skid stop"), HOP("Hop"), SNEAK("Sneak"), CHEER("Cheer"),
+        POINT("Point"), SHRUG("Shrug"), PEEK("Peek"), STRETCH("Stretch"), ANNOYED("Annoyed"),
+        DIZZY("Dizzy"), NOD("Nod");
         final String label;
         Pose(String label) { this.label = label; }
     }
@@ -24,14 +27,17 @@ final class JerryMotion {
         return Pose.IDLE;
     }
 
-    static Pose tap(long count) {
-        switch ((int) (count % 5)) {
-            case 0: return Pose.WAVE;
-            case 1: return Pose.HAPPY;
-            case 2: return Pose.WINK;
-            case 3: return Pose.LOVE;
-            default: return Pose.SHY;
+    private static final Pose[] TAPS={Pose.WAVE,Pose.HAPPY,Pose.WINK,Pose.LOVE,Pose.SHY,Pose.HOP,Pose.NOD,Pose.CHEER,Pose.SHRUG,Pose.PEEK};
+    static Pose tap(long count) { return TAPS[(int)Math.floorMod(count,TAPS.length)]; }
+    static Pose asked(String words){
+        String requested=VoiceIntent.normalize(words);
+        for(Pose pose:Pose.values()) {
+            if(pose==Pose.TALK||pose==Pose.LISTEN||pose==Pose.THINK||pose==Pose.DRAG)continue;
+            if(VoiceIntent.normalize(pose.label).equals(requested)||pose.name().toLowerCase(java.util.Locale.ROOT).equals(requested))return pose;
         }
+        if("jump".equals(requested))return Pose.HOP;
+        if("dance".equals(requested))return Pose.CHEER;
+        return null;
     }
 
     // Mouth silhouettes are illustrative, not phoneme-perfect lip sync.

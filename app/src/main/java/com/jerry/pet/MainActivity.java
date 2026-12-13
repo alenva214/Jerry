@@ -10,7 +10,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
- root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A voice-only companion. Wake him from Quick Settings, then double-tap him to talk.",15,muted,false));space(root,24);
+ root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A voice-only companion. Double-tap to talk. Press and hold, then tap the spot you want him to move to.",15,muted,false));space(root,24);
  LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  TAP-TO-TALK",12,gold,true));space(hero,12);
  Portrait preview=new Portrait();
  GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff443249,0xff292634,0xff163c3c});
@@ -189,7 +189,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   void addExpressionGallery(){
   LinearLayout gallery=card();
   gallery.addView(label("Expression studio",21,white,true));
-  gallery.addView(label("Try a pose. No model or microphone needed.",13,muted,false));
+  gallery.addView(label("Try all 30 poses. No model or microphone needed.",13,muted,false));
   space(gallery,10);
   Portrait stage=new Portrait();
   stage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff342532,0xff1e262d}));

@@ -40,11 +40,14 @@ public final class PetService extends Service {
     private boolean dragging;
     private final Runnable clearCloudTask=()->{cloudTitle="";cloudText="";dropCloud();};
     private ValueAnimator movement;
+    private LandingOverlay targetPicker;
+    private Pose travelPose=Pose.WALK,nextArrival=Pose.WAVE;
+    private final Runnable closeTarget=this::cancelPick;
+    private final LipTrack lipTrack=new LipTrack();
     private SharedPreferences prefs;
     private boolean chosen, ready, closed, visible, speaking, listening, thinking, walking;
-    private long lastActivity, reactionUntil, voiceSeq, lastMouth;
+    private long lastActivity, reactionUntil, voiceSeq;
     private int direction=1;
-    private float mouth=-1;
     private String line="", utterance="", pending="";
     private final LocalDialogue dialogue=new LocalDialogue();
     private Pose reaction;
@@ -83,7 +86,7 @@ public final class PetService extends Service {
         response.send(ok?Activity.RESULT_OK:Activity.RESULT_CANCELED,data);
     }
     private void requestMic(){
-        if(!visible||walking||startingMic||listening||thinking)return;
+        if(!visible||walking||startingMic||listening||thinking||targetPicker!=null)return;
         touch();react(Pose.CURIOUS,450);
         try{startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LISTEN,true));}
         catch(RuntimeException e){hint("Open Jerry and double-tap him there to talk.");}
@@ -220,6 +223,47 @@ public final class PetService extends Service {
             else if(changeText||moved)windows.updateViewLayout(cloud,cloudParams);
         }catch(RuntimeException e){dropCloud();}
     }
+    private void chooseLanding(){
+        if(!visible||walking||targetPicker!=null||listening||startingMic||thinking||speaking)return;
+        touch();react(Pose.POINT,1300);
+        WindowManager.LayoutParams sheet=new WindowManager.LayoutParams(-1,-1,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+        sheet.gravity=Gravity.TOP|Gravity.LEFT;
+        targetPicker=new LandingOverlay(this,safe().top,new LandingOverlay.Events(){
+            public void picked(int x,int y){ui.post(()->landAt(x,y));}
+            public void cancelled(){ui.post(PetService.this::cancelPick);}
+        });
+        try{windows.addView(targetPicker,sheet);ui.postDelayed(closeTarget,7000);}
+        catch(RuntimeException e){cancelPick();hint("This app won’t show the movement picker. Try from the home screen.");}
+    }
+    private void cancelPick(){
+        ui.removeCallbacks(closeTarget);
+        if(targetPicker==null)return;
+        try{windows.removeViewImmediate(targetPicker);}catch(RuntimeException ignored){}
+        targetPicker=null;
+    }
+    private void landAt(int px,int py){
+        if(targetPicker==null)return;
+        cancelPick();
+        if(!visible||mouse==null||params==null)return;
+        Rect area=safe();
+        MoveTarget target=MoveTarget.at(px,py,area.left,area.top,area.right,area.bottom,params.width,params.height);
+        int x=params.x,y=params.y;
+        int[] position=new int[2];mouse.getLocationOnScreen(position);
+        int toX=target.left-(position[0]-x),toY=target.top-(position[1]-y);
+        touch();stopMovement();dragging=false;
+        if(reduced()||(x==toX&&y==toY)){
+            params.x=toX;params.y=toY;
+            try{windows.updateViewLayout(mouse,params);if(cloud!=null)placeCloud(false);}catch(RuntimeException ignored){}
+            react(Pose.NOD,680);return;
+        }
+        if(Math.abs(toX-x)>dp(4))direction=toX<x?-1:1;
+        travelPose=Math.hypot(toX-x,toY-y)>dp(100)?Pose.RUN:Pose.WALK;
+        nextArrival=travelPose==Pose.RUN?Pose.SKID:Pose.HOP;
+        walking=true;animate(x,y,toX,toY,
+            MoveTarget.duration(toX-x,toY-y,getResources().getDisplayMetrics().density),false);
+    }
     private void entrance(){
         if(visible && mouse!=null && (movement==null||walking)){touch();return;}
         stopMovement();
@@ -243,15 +287,15 @@ public final class PetService extends Service {
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
         visible=true;
         if(reduced()){walking=false;react(Pose.WAVE,400);}
-        else {walking=true;animate(sx,sy,tx,ty,740,false);}
+        else {travelPose=Pose.RUN;nextArrival=Pose.WAVE;walking=true;animate(sx,sy,tx,ty,740,false);}
     }
     private void hide(){
-        stopMic();visible=false;dragging=false;clearCloudTask.run();
+        stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
         Rect r=safe();int edge=random.nextInt(3),x=params.x,y=params.y;
         int ex=edge==0?r.left-params.width:edge==1?r.right:x;
-        int ey=edge==2?r.bottom:y;direction=edge==0?-1:1;walking=true;
+        int ey=edge==2?r.bottom:y;direction=edge==0?-1:1;travelPose=Pose.RUN;walking=true;
         animate(x,y,ex,ey,605,true);
         state("Going back to sleep…");
     }
@@ -276,7 +320,10 @@ public final class PetService extends Service {
                 if(leave){
                     dropMouse();
                     stopSelf();
-                }else react(Pose.WAVE,600);
+                }else{
+                    react(nextArrival,nextArrival==Pose.SKID?560:640);
+                    nextArrival=Pose.WAVE;
+                }
             }
         });
         move.start();
@@ -286,7 +333,7 @@ public final class PetService extends Service {
     private final Runnable heartbeat=new Runnable(){
         public void run(){
             if(closed)return;
-            if(visible&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
+            if(visible&&targetPicker==null&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
             if(mouse!=null){
                 mouse.setAlpha(petOpacity());
                 if(!captions())dropCloud();
@@ -323,7 +370,17 @@ public final class PetService extends Service {
         if(cmd.equals("what time is it")||cmd.equals("tell me the time")||cmd.equals("time")){
             reply("It’s "+DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date())+".");return;
         }
-        if(cmd.startsWith("open ")){openApp(cmd.substring(5));return;}
+        if(cmd.equals("move here")||cmd.equals("move to a spot")||cmd.equals("let me pick a spot")){chooseLanding();return;}
+        if(cmd.equals("go home")||cmd.equals("open home screen")){launchSystem(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),"home screen");return;}
+        if(cmd.startsWith("open ")||cmd.startsWith("launch ")||cmd.startsWith("start the app ")){
+            int cut=cmd.startsWith("open ")?5:cmd.startsWith("launch ")?7:14;
+            openApp(cmd.substring(cut));return;
+        }
+        if(cmd.startsWith("do a ")||cmd.startsWith("do the ")||cmd.startsWith("show me the ")){
+            int cut=cmd.startsWith("do a ")?5:cmd.startsWith("do the ")?7:12;
+            Pose preview=JerryMotion.asked(cmd.substring(cut));
+            if(preview!=null){react(preview,1800);return;}
+        }
         if(cmd.equals("help")||cmd.equals("what can you do")){
             reply("I can set timers, keep a checklist, save a note, tell the time or date, check your battery, or open an app. Try Start a focus timer, or Add milk to my checklist.");return;
         }
@@ -543,15 +600,39 @@ public final class PetService extends Service {
             default:return false;
         }
     }
+    private void launchSystem(Intent intent,String label){
+        try{
+            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            reply("Opening "+label+".");
+        }catch(RuntimeException e){reply("I couldn’t open "+label+" on this phone.");}
+    }
     private void openApp(String requested){
+        String key=VoiceJournal.key(requested).replaceFirst("^(?:the )?app ","").replaceFirst("^the ","").replaceFirst(" app$","");
+        switch(key){
+            case "settings":launchSystem(new Intent(Settings.ACTION_SETTINGS),"Settings");return;
+            case "wi fi":case "wifi":case "network settings":launchSystem(new Intent(Settings.ACTION_WIFI_SETTINGS),"Wi-Fi settings");return;
+            case "bluetooth":case "bluetooth settings":launchSystem(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS),"Bluetooth settings");return;
+            case "browser":case "default browser":
+                launchSystem(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN,Intent.CATEGORY_APP_BROWSER),"your browser");return;
+            case "camera":
+                launchSystem(new Intent(android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA),"the camera");return;
+            default:break;
+        }
         Intent filter=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         PackageManager pm=getPackageManager();
+        List<AppMatch.Entry> available=new ArrayList<>();
         for(ResolveInfo app:pm.queryIntentActivities(filter,0)){
-            if(!VoiceIntent.normalize(app.loadLabel(pm).toString()).equals(requested))continue;
-            Intent launch=pm.getLaunchIntentForPackage(app.activityInfo.packageName);
-            if(launch!=null)try{startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));reply("Opening "+app.loadLabel(pm)+".");return;}catch(RuntimeException ignored){}
+            if(app.activityInfo!=null)available.add(new AppMatch.Entry(app.loadLabel(pm).toString(),app.activityInfo.packageName));
         }
-        reply("I couldn’t open that app. Try saying its exact name.");
+        AppMatch.Result match=AppMatch.find(key,available);
+        if(match.kind==AppMatch.Kind.AMBIGUOUS){
+            reply("I found more than one match: "+String.join(", ",match.names)+". Say the full app name.");return;
+        }
+        if(match.kind==AppMatch.Kind.FOUND){
+            Intent launch=pm.getLaunchIntentForPackage(match.entry.pkg);
+            if(launch!=null){launchSystem(launch,match.entry.name);return;}
+        }
+        reply("I couldn’t find that installed app. Try saying its name as it appears on your home screen.");
     }
     private void loadVoice(){
         tts=new TextToSpeech(this,code->post(()->{
@@ -567,16 +648,25 @@ public final class PetService extends Service {
                 if(chosenVoice!=null&&tts.setVoice(chosenVoice)!=TextToSpeech.SUCCESS)chosenVoice=null;
                 tts.setSpeechRate(1.03f);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-                    @Override public void onStart(String id){post(()->{if(id.equals(utterance))touch();});}
+                    @Override public void onStart(String id){
+                        lipTrack.started(id,SystemClock.uptimeMillis());
+                        post(()->{if(id.equals(utterance))touch();});
+                    }
+                    @Override public void onBeginSynthesis(String id,int rate,int format,int channels){
+                        int bytes=format==android.media.AudioFormat.ENCODING_PCM_16BIT?2:format==android.media.AudioFormat.ENCODING_PCM_8BIT?1:format==android.media.AudioFormat.ENCODING_PCM_FLOAT?4:0;
+                        lipTrack.format(id,rate,bytes,channels);
+                    }
+                    @Override public void onAudioAvailable(String id,byte[] audio){lipTrack.append(id,audio);}
                     @Override public void onDone(String id){done(id);}
                     @Override public void onStop(String id,boolean interrupted){done(id);}
                     @Override public void onError(String id){done(id);}
-                    @Override public void onRangeStart(String id,int from,int end,int frame){post(()->{
-                        if(id.equals(utterance)&&from>=0&&from<line.length()){
-                            mouth=JerryMotion.mouthFor(line.charAt(from));lastMouth=SystemClock.uptimeMillis();
-                            rangeAt=lastMouth;showSpeechPage(from);
-                        }
-                    });}
+                    @Override public void onRangeStart(String id,int from,int end,int frame){
+                        long mark=SystemClock.uptimeMillis();
+                        lipTrack.range(id,from,end,frame,mark);
+                        post(()->{
+                            if(id.equals(utterance)&&from>=0&&from<line.length()){rangeAt=mark;showSpeechPage(from);}
+                        });
+                    }
                     void done(String id){post(()->{if(id.equals(utterance))finishVoice();});}
                 });
             }
@@ -594,7 +684,7 @@ public final class PetService extends Service {
             cloud("JERRY  ·  AUDIO UNAVAILABLE",speechPages.isEmpty()?message:speechPages.get(0).text,4700);
             react(Pose.CONCERN,1200);state("Install an offline Android voice for spoken replies");return;
         }
-        utterance="jerry-"+(++voiceSeq);speaking=true;mouth=-1;
+        utterance="jerry-"+(++voiceSeq);speaking=true;lipTrack.begin(utterance,line);
         if(tts.speak(line,TextToSpeech.QUEUE_FLUSH,null,utterance)==TextToSpeech.ERROR)finishVoice();
         else {ui.removeCallbacks(endVoice);ui.postDelayed(endVoice,46_000);}
     }
@@ -606,7 +696,7 @@ public final class PetService extends Service {
         cloud("JERRY"+pageTag,speechPages.get(next).text,0);
     }
     private void finishVoice(){
-        ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";mouth=-1;
+        ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";lipTrack.begin("","");
         if(!cloudText.isEmpty())cloud(cloudTitle,cloudText,2100);
         touch();react(Pose.PROUD,650);
     }
@@ -631,10 +721,12 @@ public final class PetService extends Service {
                 return true;
             }
             @Override public boolean onDoubleTap(MotionEvent e){requestMic();return true;}
+            @Override public void onLongPress(MotionEvent e){chooseLanding();}
         });
         Mouse(){
             super(PetService.this);
-            setContentDescription("Jerry. Double-tap to say one command.");
+            setContentDescription("Jerry. Double-tap to talk. Long press to pick where he goes.");
+            setClickable(true);setLongClickable(true);
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
         @Override public boolean onTouchEvent(MotionEvent event){
@@ -647,13 +739,13 @@ public final class PetService extends Service {
         }
         @Override public boolean performAccessibilityAction(int action,Bundle args){
             if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){requestMic();return true;}
+            if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK){chooseLanding();return true;}
             return super.performAccessibilityAction(action,args);
         }
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
-            Pose current=walking?Pose.WALK:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
-            float cue=now-lastMouth<195?mouth:-1;
-            art.draw(c,getWidth(),getHeight(),now,current,direction,cue,reduced());
+            Pose current=walking?travelPose:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
+            art.draw(c,getWidth(),getHeight(),now,current,direction,lipTrack.at(now),reduced());
             if(isShown()){if(reduced()&&!speaking)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
         }
     }
@@ -663,7 +755,7 @@ public final class PetService extends Service {
         dialogue.clear();
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
-        brain.shutdownNow();ui.removeCallbacksAndMessages(null);stopMovement();dropCloud();dropMouse();
+        brain.shutdownNow();ui.removeCallbacksAndMessages(null);cancelPick();stopMovement();dropCloud();dropMouse();
         status="Jerry is tucked away";
         super.onDestroy();
     }

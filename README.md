@@ -1,4 +1,4 @@
-# Jerry 5.5 for Android
+# Jerry 5.6 for Android
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
 
@@ -36,6 +36,16 @@ Set multiple timers with **“Set a pasta timer for five minutes”**, check **�
 3. Tap **Copy task & open my Dot**, then paste and send in the signed-in ChatGPT conversation yourself. The task is never placed in a URL, and the APK cannot send to your Dot in the background. Clear the local draft after sending, or explicitly replace it by voice.
 
 See [Assistant roadmap](ROADMAP.md) for implemented features and the remaining gaps.
+
+### Classic character controls
+
+Jerry's new hand-drawn, vintage-cel vector rig has 30 poses. In **Expression studio**, tap a pose to preview it. One tap on the floating Jerry cycles through reactions. Try **“Do a jump”**, **“Do a cheer”**, or **“Show me the skid stop.”**
+
+**Press and hold Jerry**, then tap a spot. His feet land at that screen coordinate when it is safely reachable. Near a system bar or screen edge he stops as close as he can while staying visible. The one-tap picker closes after selection, cancellation, or seven seconds. Outside the picker Jerry does not intercept other apps’ taps. No Accessibility Service is needed.
+
+**“Open WhatsApp”**, **“Launch YouTube”**, **“Open Wi-Fi settings”**, and **“Go home”** open Android activities, without reading or controlling other apps. Installed app names and common aliases are matched locally. Ambiguous names get a prompt instead of an arbitrary app launch.
+
+Speech uses seven mouth shapes and smooth jaw motion. Android TTS playback timing and synthesized audio levels drive the mouth when the voice engine supplies them. Timing is approximate: Android generally supplies text ranges, not exact phoneme timestamps. The app does not turn the microphone on to animate speech.
 
 ## Build locally
 

@@ -1,35 +1,24 @@
 package com.jerry.pet;
 
 import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import androidx.core.graphics.PathParser;
 import static com.jerry.pet.JerryMotion.Pose;
 
 /** Resolution-independent illustration, shared by the overlay and expression gallery. */
 final class JerryArt {
-    private static final int INK = 0xff492839, SOFT_INK = 0xff733f43;
-    private static final int CREAM = 0xffffdcac, LIT_CREAM = 0xffffeccb, ROSE = 0xffee8f99;
-    private static final int FUR = 0xffbd6c43, SHADE = 0xff88483e, TEAL = 0xff60b7a6;
-    private static final Path BODY = path("M79,109 C68,119 66,138 69,150 C71,166 88,177 105,176 C124,174 135,162 135,147 C136,129 127,118 116,111 Z");
-    private static final Path BIB = path("M99,133 C86,129 77,142 81,153 C84,167 99,174 111,167 C129,164 128,148 118,138 C112,133 106,131 99,133 Z");
-    private static final Path HEAD = path("M64,65 C70,54 82,47 97,46 C93,41 85,37 83,30 C92,33 99,34 104,43 C107,37 113,33 120,33 C116,38 133,47 146,61 C158,73 159,89 154,99 C164,107 166,118 157,125 C149,133 133,134 120,133 C111,140 96,140 83,134 C67,137 54,132 48,122 C42,114 51,108 53,101 C50,88 54,75 64,65 Z");
-    private static final Path MUZZLE = path("M97,101 C108,96 117,102 123,105 C131,96 149,98 156,106 C165,116 149,130 133,130 C126,130 122,133 113,135 C98,138 80,132 77,122 C74,115 83,105 97,101 Z");
-    private static final Path NECKERCHIEF = path("M78,128 C91,139 112,141 130,130 L132,137 C118,150 94,148 78,135 Z");
-    private static final Path SCARF_END = path("M108,141 C115,140 125,137 131,135 C130,145 122,153 115,158 C111,155 108,148 108,141 Z");
-    private static final Path EAR = path("M68,81 C45,86 23,72 23,49 C23,29 39,18 57,21 C79,22 89,39 85,56 C83,67 78,76 68,81 Z");
-    private static final Path INNER_EAR = path("M61,73 C43,75 30,64 31,50 C30,36 42,27 55,29 C71,29 79,42 76,54 C74,64 68,70 61,73 Z");
-    private static final Shader HEAD_LIT = new RadialGradient(91,66,89,new int[]{0xfff8bc77,0xffcc7b49,0xff8d483d},new float[]{0,.56f,1},Shader.TileMode.CLAMP);
-    private static final Shader BODY_LIT = new LinearGradient(75,116,131,174,0xffe59c62,SHADE,Shader.TileMode.CLAMP);
-    private static final Shader EAR_LIT = new RadialGradient(46,37,49,0xfff0aa68,0xffa55948,Shader.TileMode.CLAMP);
-    private static final Shader PEACH = new RadialGradient(47,40,38,0xffffc6af,0xffc66280,Shader.TileMode.CLAMP);
-    private static final Shader TAN = new LinearGradient(98,102,107,140,LIT_CREAM,0xffe8a16e,Shader.TileMode.CLAMP);
-    private static final Shader SCARF = new LinearGradient(81,128,129,155,0xff9bdebe,0xff377b79,Shader.TileMode.CLAMP);
+    private static final int INK=0xff281b1b,SOFT_INK=0xff502718;
+    private static final int CREAM=0xffffd99a,LIT_CREAM=0xffffe5b4,ROSE=0xffed899d;
+    private static final int FUR=0xffb97942,SHADE=0xffa76332,TEAL=0xff60b7a6;
+    // Flat vintage-cel shapes: oversized ears, swept hair, tiny feet, and a lean tail.
+    private static final Path BODY=path("M90,116 C75,123 72,138 73,151 C73,168 86,178 103,177 C122,178 135,165 133,150 C134,133 125,121 113,116 Z");
+    private static final Path BIB=path("M98,131 C85,129 80,141 81,153 C83,167 94,176 106,172 C122,169 129,156 123,143 C121,135 110,130 98,131 Z");
+    private static final Path HEAD=path("M52,83 C53,65 66,53 82,48 C85,41 80,35 75,31 C84,32 92,37 96,44 C98,39 103,35 110,34 C107,39 108,43 111,47 C128,48 144,58 149,75 C153,84 150,92 150,96 C164,96 177,102 174,111 C172,120 157,124 144,121 C137,134 124,142 103,140 C83,139 66,132 60,119 L50,121 L54,114 L46,111 L53,105 C49,99 49,90 52,83 Z");
+    private static final Path MUZZLE=path("M93,110 C102,103 116,103 127,106 C138,98 157,98 168,102 C178,108 169,118 156,120 C151,121 146,121 142,119 C136,132 123,141 105,138 C90,137 81,130 81,123 C80,117 86,112 93,110 Z");
+    private static final Path EAR=path("M64,83 C44,86 20,73 17,50 C13,26 27,11 47,10 C69,9 85,26 87,46 C89,65 80,79 64,83 Z");
+    private static final Path INNER_EAR=path("M61,72 C44,76 26,64 25,47 C23,28 32,19 48,19 C66,19 77,33 78,49 C78,60 72,69 61,72 Z");
     private static final Path STAR = path("M0,-8 Q2,-2 8,0 Q2,2 0,8 Q-2,2 -8,0 Q-2,-2 0,-8 Z");
     private static final Path HEART = path("M0,7 C-4,3 -9,0 -7,-5 C-5,-8 -1,-7 0,-4 C2,-8 6,-8 8,-4 C10,0 3,5 0,7 Z");
 
@@ -38,7 +27,9 @@ final class JerryArt {
     private final RectF rect=new RectF();
     private Pose pose=Pose.IDLE;
     private long poseSince=0;
-    private float smoothMouth=.05f, smoothTilt, smoothStride, smoothLeft, smoothRight;
+    private float smoothMouth=.05f, smoothTilt, smoothStride, smoothLeft, smoothRight, smoothSpread=1f;
+    private LipTrack.Shape mouthShape=LipTrack.Shape.REST;
+    private static final LipTrack.Frame SILENT=new LipTrack.Frame(LipTrack.Shape.REST,0);
     private long lastFrame;
     private long turnAt=0;
     private int facing=1;
@@ -48,30 +39,42 @@ final class JerryArt {
     }
 
     void draw(Canvas c,int width,int height,long ms,Pose next,int dir,float mouth,boolean reduced) {
+        draw(c,width,height,ms,next,dir,next==Pose.TALK
+            ?new LipTrack.Frame(LipTrack.Shape.OPEN,mouth>=0?mouth:.55f+sin(ms*.023f)*.32f):SILENT,reduced);
+    }
+    void draw(Canvas c,int width,int height,long ms,Pose next,int dir,LipTrack.Frame lip,boolean reduced) {
         float dt=lastFrame==0?.016f:Math.min(.06f,Math.max(.001f,(ms-lastFrame)/1000f));
         lastFrame=ms;
         float flow=reduced?0:1;
         if(poseSince==0||pose!=next){pose=next;poseSince=ms;}
         if(facing!=dir){facing=dir;turnAt=ms;}
         float age=(ms-poseSince)/1000f,t=ms/1000f;
-        boolean walking=pose==Pose.WALK;
+        boolean fast=pose==Pose.RUN, sneak=pose==Pose.SNEAK, skidding=pose==Pose.SKID;
+        boolean walking=pose==Pose.WALK||fast||sneak;
         boolean asleep=pose==Pose.SLEEP;
         boolean laugh=pose==Pose.LAUGH;
         boolean dragging=pose==Pose.DRAG;
         smoothStride=blend(smoothStride,walking?1:0,dt,11);
-        float stride=sin(t*15)*smoothStride*flow;
-        float bounce=Math.abs(stride)*5.7f;
+        float stride=sin(t*(fast?28:sneak?8:15))*smoothStride*flow;
+        float bounce=Math.abs(stride)*(fast?9:sneak?2:5.7f);
+        if(pose==Pose.HOP||pose==Pose.CHEER)bounce+=Math.abs(sin(age*6.4f))*(pose==Pose.HOP?27:16);
+        if(pose==Pose.PEEK)bounce-=7+sin(age*5)*4;
+        if(skidding)bounce-=8*Math.max(0,1-age/.55f);
         if(pose==Pose.HAPPY||pose==Pose.SURPRISE||pose==Pose.WAVE||pose==Pose.LOVE)
             bounce+=Math.max(0,sin(age*11))*11*Math.max(0,1-age/.9f);
         if(laugh)bounce+=Math.abs(sin(age*18))*4;
         bounce*=flow;
         float breath=sin(t*(asleep?2f:3.2f))*1.65f*flow;
         float tilt=asleep?16:pose==Pose.LISTEN?-11:pose==Pose.CURIOUS?-14:
-             pose==Pose.CONCERN?8:pose==Pose.SHY?9:pose==Pose.THINK?-6:pose==Pose.SAD?7:0;
+             pose==Pose.CONCERN?8:pose==Pose.SHY?9:pose==Pose.THINK?-6:pose==Pose.SAD?7:
+             fast?-14:sneak?-11:skidding?16:pose==Pose.DIZZY?sin(age*18)*15:pose==Pose.NOD?sin(age*12)*12:0;
         smoothTilt=blend(smoothTilt,tilt+sin(t*2.7f)*2.4f*flow,dt,10);
-        float desired=pose==Pose.TALK?(mouth>=0?mouth:.45f+sin(age*21)*.34f):
-             laugh?.85f+sin(age*20)*.10f:pose==Pose.SURPRISE?.86f:0;
-        smoothMouth=blend(smoothMouth,desired,dt,22);
+        mouthShape=pose==Pose.TALK?lip.shape:pose==Pose.SURPRISE?LipTrack.Shape.ROUND:LipTrack.Shape.OPEN;
+        float desired=pose==Pose.TALK?(mouthShape==LipTrack.Shape.REST||mouthShape==LipTrack.Shape.CLOSED?0:lip.energy):
+             laugh?.85f+sin(age*20)*.10f:pose==Pose.SURPRISE?.86f:pose==Pose.CHEER?.7f:0;
+        float spread=mouthShape==LipTrack.Shape.ROUND?.62f:mouthShape==LipTrack.Shape.WIDE?1.17f:1;
+        smoothMouth=blend(smoothMouth,desired,dt,mouthShape==LipTrack.Shape.CLOSED?36:23);
+        smoothSpread=blend(smoothSpread,spread,dt,24);
 
         c.save();
         float scale=Math.min(width,height)/196f;
@@ -81,54 +84,43 @@ final class JerryArt {
         oval(c,65,178,142,185,0x24402531);
         if(dir<0){c.translate(196,0);c.scale(-1,1);}
         c.translate(0,-bounce+(dragging?-8:0));
+        if(fast||sneak)c.rotate((fast?13:8)*flow,104,166);
+        if(pose==Pose.STRETCH)c.scale(.94f,1.08f,104,176);
+        if(skidding)c.scale(1.13f,.89f,104,176);
         float turn=Math.max(0,1-(ms-turnAt)/160f)*flow;
         c.translate(102,0);c.scale(1-.15f*turn,1);c.translate(-102,0);
 
         // Animate from the root outward: tail, legs, torso, arms, then the face.
         float wag=(asleep?3:walking?14:8)*sin(t*4.1f)*flow;
-        work.rewind();work.moveTo(78,154);work.cubicTo(51,171,21,171,19,151);
-        work.cubicTo(16,143,25,133-wag,34,138-wag);
-        stroke(c,work,INK,8.5f);stroke(c,work,0xffb46c61,5.9f);
-        work.rewind();work.moveTo(75,153);work.cubicTo(51,167,24,167,22,152);
-        stroke(c,work,0xffe79b82,1.45f);
-
-        foot(c,82,167,stride*14,dragging,asleep);foot(c,119,166,-stride*14,dragging,asleep);
-        c.save();c.scale(1,1+breath*.005f,100,167);
-        painted(c,BODY,BODY_LIT,INK,2.1f);
-        fill(c,BIB,CREAM);stroke(c,BIB,0xffd1855e,1.1f);c.restore();
+        work.rewind();work.moveTo(83,159);work.cubicTo(66,170,36,181,24,168);
+        work.cubicTo(16,159,21,144-wag,11,147-wag);
+        stroke(c,work,INK,4.8f);stroke(c,work,FUR,2.9f);
+        foot(c,83,167,stride*(fast?27:17),dragging,asleep);foot(c,119,166,-stride*(fast?27:17),dragging,asleep);
+        c.save();c.scale(1,1+breath*.006f,100,167);
+        fill(c,BODY,FUR);stroke(c,BODY,INK,2.1f);
+        fill(c,BIB,CREAM);stroke(c,BIB,0xffa46a40,.9f);c.restore();
         boolean wave=pose==Pose.WAVE||pose==Pose.PROUD;
-        float lf=dragging?45:walking?stride*27:pose==Pose.SHY?-23:asleep?16:breath*2;
-        float rf=wave?-137+sin(age*14)*24*flow:dragging?-53:walking?-stride*26:pose==Pose.THINK?-54:pose==Pose.SHY?-18:pose==Pose.LOVE?-48:breath*2;
+        float lf=dragging?45:walking?stride*(fast?55:31):pose==Pose.SHY?-23:asleep?16:breath*2;
+        float rf=wave?-138+sin(age*14)*23*flow:dragging?-53:walking?-stride*(fast?54:31):pose==Pose.THINK?-54:pose==Pose.SHY?-18:pose==Pose.LOVE?-48:breath*2;
+        if(pose==Pose.CHEER){lf=122+sin(age*9)*12*flow;rf=-147-sin(age*9)*13*flow;}
+        if(pose==Pose.POINT){lf=18;rf=-93;}
+        if(pose==Pose.SHRUG){lf=79;rf=-83;}
+        if(pose==Pose.STRETCH){lf=137;rf=-136;}
+        if(pose==Pose.PEEK){lf=76;rf=-72;}
+        if(pose==Pose.ANNOYED){lf=-38;rf=37;}
+        if(skidding){lf=90;rf=-96;}
         smoothLeft=blend(smoothLeft,lf,dt,walking?25:12);
         smoothRight=blend(smoothRight,rf,dt,walking?25:12);
         arm(c,77,130,smoothLeft,false);arm(c,126,132,smoothRight,true);
-        painted(c,SCARF_END,SCARF,0xff366667,1.35f);
-        painted(c,NECKERCHIEF,SCARF,0xff386966,1.2f);
-        oval(c,120,137,126,142,0xff246568);oval(c,121,137,124,139,0xffdff3bc);
-        for(int stitch=0;stitch<6;stitch++){
-            float x=84+stitch*4.8f,y=136+sin(stitch*.43f)*5;
-            drawLine(c,x,y,x+2.05f,y+.55f,0xaed4f2cb,.65f);
-        }
-        oval(c,113.5f,144.5f,117.6f,148.6f,0xffd9a35c);
-        oval(c,114.5f,144.8f,116.4f,146.25f,0xffffe5a1);
-
         c.save();
         c.rotate(smoothTilt,103,116);
         c.translate(0,breath+(dragging?3:0));
-        c.save();c.translate(82,-4);c.scale(.87f,.91f,23,32);c.rotate(-11+sin(t*3)*4*flow,58,69);
+        c.save();c.translate(85,1);c.scale(.80f,.82f,23,32);c.rotate(-11+sin(t*3)*4*flow,58,69);
         ear(c);c.restore();
         c.save();c.rotate(6+sin(t*3.3f+2)*5*flow+(pose==Pose.LISTEN?8:0),68,74);ear(c);c.restore();
-        painted(c,HEAD,HEAD_LIT,INK,2.35f);
-        // Rims, cheek tufts, and hair retain a drawn line instead of a plastic outline.
-        drawLine(c,62,75,70,67,0xffffc48d,1.3f);
-        work.rewind();work.moveTo(83,51);work.quadTo(94,49,99,46);
-        work.moveTo(101,45);work.quadTo(108,42,111,41);stroke(c,work,0xff7c4542,1.2f);
-        work.rewind();work.moveTo(63,103);work.lineTo(58,108);work.quadTo(63,110,67,109);
-        work.moveTo(62,114);work.quadTo(66,117,69,117);stroke(c,work,0xffefab79,1.3f);
-        painted(c,MUZZLE,TAN,0xffa8634e,1.1f);
-        oval(c,76,106,94,114,0x71ef8f87);
-        oval(c,139,106,153,113,0x64ef8d87);
-        if(pose==Pose.SHY||pose==Pose.LOVE){oval(c,65,102,88,115,0x9df48b92);oval(c,143,103,161,112,0x9df48b92);}
+        fill(c,HEAD,FUR);stroke(c,HEAD,INK,2.4f);
+        fill(c,MUZZLE,LIT_CREAM);stroke(c,MUZZLE,0xff663d25,1.25f);
+        if(pose==Pose.SHY||pose==Pose.LOVE){oval(c,66,104,87,114,0x89ed9798);oval(c,151,106,166,114,0x75ed9798);}
         face(c,age,t);
         c.restore();
         c.restore();
@@ -145,36 +137,57 @@ final class JerryArt {
         }
         if(pose==Pose.CURIOUS||pose==Pose.SURPRISE)text(c,pose==Pose.CURIOUS?"?":"!",155,35,23,0xffffcd83);
         if(pose==Pose.LISTEN){dot(c,151,43,3.5f,TEAL);dot(c,159,37,2.5f,0xff9ce0c2);}
+        if(pose==Pose.CHEER||pose==Pose.HOP||pose==Pose.DIZZY)
+            for(int i=0;i<3;i++){c.save();c.translate(47+i*52,34-13*sin(age*7+i));c.rotate((age*105+i*45)*flow);fill(c,STAR,i==1?0xfff8bb64:0xffffe3a4);c.restore();}
+        if(skidding||fast){
+            float a=Math.max(0,1-age/1.2f);
+            for(int i=0;i<3;i++)dot(c,35-i*9,169+i*3,4+i,((int)(84*a)<<24)|0x00eac1a2);
+        }
         c.restore();
     }
 
     private void face(Canvas c,float age,float t) {
-        boolean smile=pose==Pose.HAPPY||pose==Pose.WAVE||pose==Pose.PROUD||pose==Pose.LOVE;
+        boolean smile=pose==Pose.HAPPY||pose==Pose.WAVE||pose==Pose.PROUD||pose==Pose.LOVE||pose==Pose.CHEER||pose==Pose.HOP||pose==Pose.RUN;
         boolean sad=pose==Pose.SAD||pose==Pose.CONCERN;
+        boolean annoyed=pose==Pose.ANNOYED||pose==Pose.SNEAK;
         boolean wide=pose==Pose.SURPRISE||pose==Pose.LISTEN||pose==Pose.DRAG;
         int phase=(int)(t*1000)%4700;
         float blink=phase<145?Math.abs(phase-72)/72f:1;
         if(pose==Pose.SLEEP||pose==Pose.LAUGH||pose==Pose.LOVE)blink=.02f;
         if(pose==Pose.SHY)blink=Math.min(blink,.64f);
+        if(annoyed)blink=Math.min(blink,.65f);
         float gx=pose==Pose.SHY?-4:pose==Pose.THINK?1:pose==Pose.CURIOUS?-2:sin(t*1.8f)*2;
         float gy=pose==Pose.THINK?-4:pose==Pose.SAD?4:pose==Pose.LISTEN?-1:0;
-        eye(c,89,85,14,wide?22:19,gx,gy,pose==Pose.WINK?.03f:blink,smile,sad);
-        eye(c,131,83,12,wide?21:18,gx,gy,blink,smile,sad);
-        brow(c,77,62,sad?-5:pose==Pose.CURIOUS?-7:wide?-4:2,pose==Pose.THINK);
-        brow(c,121,60,sad?4:wide?-5:1,pose==Pose.CURIOUS);
-        oval(c,126,98,146,111,INK);oval(c,128,98,143,107,0xff5b3645);
-        oval(c,130,99,137,102,0xffd98791);
-        if(smoothMouth>.20f){
-            float open=4+smoothMouth*12, w=pose==Pose.SURPRISE?9:pose==Pose.TALK&&smoothMouth>.68f?12:17;
-            oval(c,123-w,113,123+w,113+open,INK);
-            if(pose!=Pose.SURPRISE){oval(c,122-w*.66f,112+open*.67f,125+w*.5f,112+open*.9f,ROSE);
-             if(smoothMouth>.51f)oval(c,120,113,128,116,0xfffff3dd);}
+        eye(c,90,85,14,wide?23:20,gx+2,gy,pose==Pose.WINK?.03f:blink,smile,sad);
+        eye(c,124,83,13,wide?22:19,gx+2,gy,blink,smile,sad);
+        brow(c,78,62,annoyed?-5:sad?-5:pose==Pose.CURIOUS?-7:wide?-4:2,pose==Pose.THINK);
+        brow(c,115,60,annoyed?6:sad?4:wide?-5:1,pose==Pose.CURIOUS);
+        work.rewind();work.moveTo(144,96);work.cubicTo(151,93,163,95,163,101);
+        work.cubicTo(161,109,152,112,148,108);work.cubicTo(141,104,140,99,144,96);work.close();fill(c,work,INK);
+        oval(c,149,96,157,100,0xffd4a88b);
+        if(smoothMouth>.115f){
+            float open=3+smoothMouth*18,w=(mouthShape==LipTrack.Shape.ROUND?13:17)*smoothSpread;
+            if(mouthShape==LipTrack.Shape.TEETH)open=Math.min(open,11);
+            work.rewind();work.moveTo(119-w,114);
+            work.quadTo(124,119-smoothMouth*8,124+w,113);
+            work.cubicTo(127+w,119,126+w*.65f,115+open,123,117+open);
+            work.cubicTo(112,118+open,107-w*.85f,117+open*.3f,119-w,114);work.close();
+            fill(c,work,INK);
+            if(mouthShape!=LipTrack.Shape.ROUND||pose==Pose.TALK){
+                oval(c,119-w*.56f,113+open*.67f,125+w*.46f,114+open*.94f,ROSE);
+                if(mouthShape==LipTrack.Shape.TEETH||mouthShape==LipTrack.Shape.WIDE||smile)
+                    oval(c,111,113,134,116.5f,0xfffff8e8);
+                if(mouthShape==LipTrack.Shape.TONGUE)oval(c,118,116+open*.25f,130,115+open*.82f,ROSE);
+            }
         } else {
-            work.rewind();work.moveTo(106,118);
-            if(sad)work.quadTo(118,111,131,119);
-            else if(pose==Pose.THINK||pose==Pose.CURIOUS)work.quadTo(117,121,129,116);
-            else work.quadTo(119,smile?131:125,133,116);
+            work.rewind();work.moveTo(104,119);
+            if(sad||annoyed)work.quadTo(117,111,132,119);
+            else if(pose==Pose.THINK||pose==Pose.CURIOUS||mouthShape==LipTrack.Shape.CLOSED)work.quadTo(119,122,134,117);
+            else work.cubicTo(113,128,128,130,140,114);
             stroke(c,work,INK,1.8f);
+            if(smile||pose==Pose.IDLE){
+                work.rewind();work.moveTo(103,120);work.quadTo(101,117,106,116);stroke(c,work,INK,1.35f);
+            }
         }
         for(int i=0;i<3;i++){
             dot(c,140+i*3,113+(i%2)*3,1.0f,0xff98614c);
@@ -184,8 +197,7 @@ final class JerryArt {
         work.moveTo(147,116);work.quadTo(158,114,167,118);stroke(c,work,0xff784f4a,1.25f);
     }
 
-    private void ear(Canvas c){painted(c,EAR,EAR_LIT,INK,2f);painted(c,INNER_EAR,PEACH,0xffb16877,1.2f);
-        work.rewind();work.moveTo(36,46);work.quadTo(37,34,49,33);stroke(c,work,0x80fff1d7,2.1f);}
+    private void ear(Canvas c){fill(c,EAR,FUR);stroke(c,EAR,INK,2.25f);fill(c,INNER_EAR,ROSE);stroke(c,INNER_EAR,0xffba5f68,1.0f);}
     private void foot(Canvas c,float x,float y,float angle,boolean lift,boolean rest){
         c.save();c.translate(x,y+(lift?3:0));c.rotate(angle+(rest?9:0));
         oval(c,-17,-8,19,11,INK);oval(c,-16,-8,18,9,0xffd59361);
@@ -205,17 +217,13 @@ final class JerryArt {
         c.save();c.scale(1,Math.max(.16f,open),x,y);
         oval(c,x-rx-1,y-ry-1,x+rx+1,y+ry+1,INK);
         oval(c,x-rx+.4f,y-ry+.1f,x+rx-.4f,y+ry-.3f,0xfffff6de);
-        oval(c,x-7+gx,y-9+gy,x+8+gx,y+13+gy,0xff9c5b3d);
-        oval(c,x-4.8f+gx,y-7+gy,x+6.2f+gx,y+11+gy,0xff432b2a);
-        dot(c,x-1+gx,y-4+gy,2.8f,0xfffffff1);dot(c,x+3.8f+gx,y+5+gy,1.15f,0xfffae4b6);
+        oval(c,x-4.8f+gx,y-7+gy,x+6.8f+gx,y+11+gy,INK);
+        dot(c,x-1+gx,y-4+gy,2.45f,0xfffffff1);
         c.restore();
         if(sad)drawLine(c,x-7,y-ry+4,x-2,y-ry+1,0xffd49665,1f);
     }
     private void brow(Canvas c,float x,float y,float slant,boolean up){
         work.rewind();work.moveTo(x,y+slant);work.quadTo(x+8,y-5-(up?3:0),x+16,y-slant*.4f);stroke(c,work,SOFT_INK,2.65f);
-    }
-    private void painted(Canvas c,Path path,Shader shader,int color,float width){
-        setPaint(Color.WHITE);p.setShader(shader);c.drawPath(path,p);p.setShader(null);stroke(c,path,color,width);
     }
     private static Path path(String data){return PathParser.createPathFromPathData(data);}
     private static float blend(float previous,float target,float dt,float hz){

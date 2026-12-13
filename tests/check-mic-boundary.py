@@ -36,3 +36,8 @@ assert "Intent.ACTION_VIEW,Uri.parse(DotHandoff.destination(" in handoff
 assert "Intent.EXTRA_TEXT" not in handoff
 assert "http://" not in handoff
 print("Dot handoff boundary: explicit copy, private activity, destination URL has no draft")
+assert "android.permission.QUERY_ALL_PACKAGES" not in permissions
+assert "android.permission.BIND_ACCESSIBILITY_SERVICE" not in (root / "app/src/main/AndroidManifest.xml").read_text()
+assert "ui.postDelayed(closeTarget,7000)" in pet
+assert "void onLongPress(MotionEvent e){chooseLanding();}" in pet
+print("Movement boundary: opt-in single-tap picker, no global touch monitoring")

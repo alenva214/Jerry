@@ -15,10 +15,14 @@ public final class JerryMotionTest {
         check(JerryMotion.select(false,false,false,false,true,true,Pose.LOVE,20,20),Pose.WALK);
         check(JerryMotion.select(false,false,false,false,false,true,null,0,10),Pose.SLEEP);
         check(JerryMotion.select(false,false,false,false,false,false,null,0,10),Pose.IDLE);
-        if(Pose.values().length!=18||JerryMotion.tap(0)!=Pose.WAVE||JerryMotion.tap(5)!=Pose.WAVE)
+        if(Pose.values().length!=30||JerryMotion.tap(0)!=Pose.WAVE||JerryMotion.tap(5)!=Pose.HOP||JerryMotion.tap(10)!=Pose.WAVE)
             throw new AssertionError("Wrong gallery or tap cycle");
         if(JerryMotion.mouthFor('m')>=JerryMotion.mouthFor('i')||JerryMotion.mouthFor('o')<=JerryMotion.mouthFor('i'))
             throw new AssertionError("Closed, narrow, and rounded speech shapes should differ");
-        System.out.println("JerryMotion: 10 cases passed");
+        check(JerryMotion.asked("aNNoYeD"),Pose.ANNOYED);
+        check(JerryMotion.asked("jump"),Pose.HOP);
+        check(JerryMotion.asked("skid stop"),Pose.SKID);
+        check(JerryMotion.asked("listening"),null);
+        System.out.println("JerryMotion: 30 poses, action precedence, tap cycle and voice cues passed");
     }
 }
