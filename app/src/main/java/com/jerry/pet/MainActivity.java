@@ -41,6 +41,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));
  checklistReadout=label("",14,white,false);skills.addView(checklistReadout);
+ addJournalCard();
  addExpressionGallery();
  root.addView(label("In idle mode Jerry doesn’t listen. Double-tap to ask him something.",12,muted,false));}
  final Handler settingsUi=new Handler(Looper.getMainLooper());
@@ -61,6 +62,27 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  };
  @Override protected void onResume(){super.onResume();settingsUi.removeCallbacks(updateStatus);settingsUi.post(updateStatus);}
  @Override protected void onPause(){settingsUi.removeCallbacks(updateStatus);super.onPause();}
+ void addJournalCard(){
+  LinearLayout journal=card();
+  journal.addView(label("Voice journal",22,white,true));space(journal,5);
+  journal.addView(label("“Take a note: pick up the printed report.” To find it, say “Find my notes about report.”",13,muted,false));
+  action(journal,"View saved notes",false,this::showNotes);
+ }
+ void showNotes(){
+  java.util.List<VoiceJournal.Note> notes=JournalStore.read(this);
+  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Double-tap Jerry and say Take a note.").setPositiveButton("Close",null).show();return;}
+  String[] choices=new String[notes.size()];
+  for(int i=0;i<notes.size();i++)choices[i]=VoiceJournal.cap(notes.get(i).text,90);
+  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Saved notes").setItems(choices,(d,which)->{
+   VoiceJournal.Note entry=notes.get(which);
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(entry.saved==0?"Saved note":java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(entry.saved)))
+     .setMessage(entry.text).setPositiveButton("Close",null).setNeutralButton("Delete…",(x,y)->
+        new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Delete this note?").setNegativeButton("Keep",null)
+          .setPositiveButton("Delete",(a,b)->{
+            if(!JournalStore.remove(this,entry))Toast.makeText(this,"Couldn’t delete that note.",Toast.LENGTH_SHORT).show();
+          }).show()).show();
+  }).setNegativeButton("Close",null).show();
+ }
  void slider(LinearLayout box,String title,String key,int min,int max,int def,Portrait preview){
   SharedPreferences prefs=getSharedPreferences("pet",0);
   int initial=Math.max(min,Math.min(max,prefs.getInt(key,def)));

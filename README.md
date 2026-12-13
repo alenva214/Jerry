@@ -1,4 +1,4 @@
-# Jerry 5.1 for Android
+# Jerry 5.2 for Android
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
 
@@ -18,6 +18,8 @@ Use an installed offline English Android voice for spoken replies. Import an opt
 - **“Start a focus timer”** starts 25 minutes; **“Start a focus timer for ten minutes”** sets a custom length. There is still one timer slot, shared by the normal and focus timer.
 - **“Please add milk to my checklist”**, **“What is on my checklist?”**, and **“Please check off milk”** manage a private local checklist. The settings screen lists all pending items.
 - **“What day is it?”** and **“How much battery do I have?”** read the phone’s date and battery state, with no model or internet needed.
+
+Use **“Take a note: check the report”**, **“Find my notes about report”**, or **“Read my latest note”**. Open **Voice journal** in settings to read or delete saved entries. Only explicitly saved notes persist; the previous one-note entry is preserved.
 
 ## Build locally
 

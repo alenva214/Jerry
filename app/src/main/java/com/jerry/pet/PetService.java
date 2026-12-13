@@ -311,6 +311,7 @@ public final class PetService extends Service {
         if(cmd.equals("cancel timer")||cmd.equals("cancel the timer")){
             ui.removeCallbacks(localTimer);reply(TimerBell.cancel(this)?"Timer canceled.":"There’s no timer running.");return;
         }
+        if(runJournal(raw,cmd))return;
         if(runSkill(LocalSkills.pick(raw)))return;
         if(cmd.contains("timer")||cmd.contains("countdown")){
             int secs=VoiceIntent.timerSeconds(cmd);
@@ -321,15 +322,6 @@ public final class PetService extends Service {
         }
         if(cmd.equals("what time is it")||cmd.equals("tell me the time")||cmd.equals("time")){
             reply("It’s "+DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date())+".");return;
-        }
-        String lower=raw.toLowerCase(Locale.US);
-        if(lower.startsWith("note ")||lower.startsWith("remember that ")||lower.startsWith("take a note ")){
-            int cut=lower.startsWith("note ")?5:lower.startsWith("remember that ")?14:12;
-            prefs.edit().putString("last_voice_note",raw.substring(cut).trim()).apply();
-            reply("Saved your note on this phone.");return;
-        }
-        if(cmd.equals("read my note")||cmd.equals("what is my note")||cmd.equals("read my last note")){
-            reply(prefs.getString("last_voice_note","You haven’t saved a note yet."));return;
         }
         if(cmd.startsWith("open ")){openApp(cmd.substring(5));return;}
         if(cmd.equals("help")||cmd.equals("what can you do")){
@@ -355,6 +347,35 @@ public final class PetService extends Service {
                 });
             }catch(Exception|LinkageError e){post(()->{thinking=false;react(Pose.CONCERN,1200);reply("I couldn’t load that offline model.");});}
         });
+    }
+    private boolean runJournal(String raw,String cmd){
+        String query=VoiceJournal.query(raw);
+        if(query!=null){
+            List<VoiceJournal.Note> hits=VoiceJournal.find(JournalStore.read(this),query);
+            if(hits.isEmpty())reply("I couldn’t find a saved note about "+query+".");
+            else if(hits.size()==1)reply(hits.get(0).text);
+            else reply("I found "+hits.size()+" notes. The newest says: "+hits.get(0).text);
+            return true;
+        }
+        String note=VoiceJournal.saveText(raw);
+        if(note!=null){
+            if(note.isEmpty())reply("Try saying Take a note, followed by what you want to save.");
+            else if(JournalStore.add(this,note))reply("Saved to your voice notes.");
+            else reply("I couldn’t save that note. If your journal is full, remove an old note in Jerry’s app.");
+            return true;
+        }
+        if(cmd.equals("read my note")||cmd.equals("what is my note")||cmd.equals("read my last note")||cmd.equals("read my latest note")){
+            List<VoiceJournal.Note> notes=JournalStore.read(this);
+            reply(notes.isEmpty()?"You haven’t saved a note yet.":notes.get(0).text);
+            return true;
+        }
+        if(cmd.equals("show my notes")||cmd.equals("read my notes")||cmd.equals("list my notes")){
+            List<VoiceJournal.Note> notes=JournalStore.read(this);
+            if(notes.isEmpty())reply("You haven’t saved any notes.");
+            else reply("You have "+notes.size()+" saved "+(notes.size()==1?"note":"notes")+". The latest says: "+notes.get(0).text);
+            return true;
+        }
+        return false;
     }
     private void startTimer(int seconds,boolean focus){
         boolean replacing=TimerBell.active(this);
