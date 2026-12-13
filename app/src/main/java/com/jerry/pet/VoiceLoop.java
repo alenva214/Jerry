@@ -1,6 +1,6 @@
 package com.jerry.pet;
 
-import android.content.res.AssetManager;
+import android.content.Context;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -17,13 +17,14 @@ final class VoiceLoop implements Runnable {
         void failed(String message);
     }
 
-    private final AssetManager assets;
+    private final Context context;
+    private final boolean gemma;
     private final Events events;
     private boolean closing;
     private AudioRecord recorder;
 
-    VoiceLoop(AssetManager assets, Events events) {
-        this.assets=assets; this.events=events;
+    VoiceLoop(Context context, boolean gemma, Events events) {
+        this.context=context; this.gemma=gemma; this.events=events;
     }
 
     private synchronized boolean cancelled() { return closing; }
@@ -45,15 +46,6 @@ final class VoiceLoop implements Runnable {
         OfflineRecognizer recognizer=null;
         try {
             int rate=TapCapture.RATE;
-            OfflineWhisperModelConfig whisper=new OfflineWhisperModelConfig();
-            whisper.setEncoder("voice/asr/encoder.onnx");
-            whisper.setDecoder("voice/asr/decoder.onnx");
-            OfflineModelConfig config=new OfflineModelConfig();
-            config.setWhisper(whisper); config.setTokens("voice/asr/tokens.txt");
-            config.setModelType("whisper"); config.setNumThreads(2);
-            OfflineRecognizerConfig settings=new OfflineRecognizerConfig();
-            settings.setModelConfig(config);
-            recognizer=new OfflineRecognizer(assets, settings);
             synchronized(this){
                 if(closing)return;
                 int min=AudioRecord.getMinBufferSize(rate,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
@@ -98,6 +90,20 @@ final class VoiceLoop implements Runnable {
             if(cancelled())return;
             if(used==0){events.phrase("");return;}
             events.decoding();
+            if(gemma){
+                String text=GemmaBrain.transcribe(context,command,used);
+                if(!cancelled())events.phrase(text);
+                return;
+            }
+            OfflineWhisperModelConfig whisper=new OfflineWhisperModelConfig();
+            whisper.setEncoder("voice/asr/encoder.onnx");
+            whisper.setDecoder("voice/asr/decoder.onnx");
+            OfflineModelConfig config=new OfflineModelConfig();
+            config.setWhisper(whisper); config.setTokens("voice/asr/tokens.txt");
+            config.setModelType("whisper"); config.setNumThreads(2);
+            OfflineRecognizerConfig settings=new OfflineRecognizerConfig();
+            settings.setModelConfig(config);
+            recognizer=new OfflineRecognizer(context.getAssets(), settings);
             OfflineStream stream=recognizer.createStream();
             String text;
             try{
@@ -106,8 +112,11 @@ final class VoiceLoop implements Runnable {
                 text=VoiceIntent.command(recognizer.getResult(stream).getText(),false);
             }finally{stream.release();}
             if(!cancelled())events.phrase(text);
+        }catch(java.io.IOException failure){
+            if(!cancelled())events.failed("Gemma couldn’t process the audio. Try again or switch to lightweight voice in Jerry’s settings.");
         }catch(RuntimeException|LinkageError failure){
-            if(!cancelled())events.failed("Couldn’t use the microphone. Check Jerry’s mic permission and Android’s mic switch.");
+            if(!cancelled())events.failed("Couldn’t capture or decode audio. Check Jerry’s microphone permission.");
+
         }finally{
             releaseRecording();
             if(recognizer!=null)recognizer.release();

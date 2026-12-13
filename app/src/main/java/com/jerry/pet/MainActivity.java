@@ -2,7 +2,7 @@ package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
- final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status, checklistReadout,timerReadout;
+ final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status, checklistReadout,timerReadout,gemmaStatus;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
@@ -35,6 +35,23 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(setup,"Android voice settings",false,()->{
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
+ });
+ LinearLayout model=card();
+ model.addView(label("Gemma 4 E2B",22,white,true));space(model,6);
+ gemmaStatus=label("",14,gold,true);model.addView(gemmaStatus);refreshGemma();
+ model.addView(label("One 2.59 GB model for voice, replies, and selected screenshots. Use Wi-Fi to download it. Import needs another 2.8 GB free while the download is still on your phone.",13,muted,false));space(model,8);
+ action(model,"Download Gemma model",false,()->{
+  try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(GemmaModel.URL)));}
+  catch(ActivityNotFoundException e){Toast.makeText(this,"No browser found. Use the download link in the README.",Toast.LENGTH_LONG).show();}
+ });
+ action(model,"Import Gemma (.litertlm)",true,()->{
+  if(GemmaModel.importing.get()){Toast.makeText(this,"A Gemma import is already running.",Toast.LENGTH_SHORT).show();return;}
+  try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),93);}
+  catch(ActivityNotFoundException e){Toast.makeText(this,"No file picker was found.",Toast.LENGTH_SHORT).show();}
+ });
+ action(model,"Switch voice engine",false,()->{
+  if(!GemmaModel.installed(this)){Toast.makeText(this,"Import Gemma first. Lightweight voice is ready now.",Toast.LENGTH_LONG).show();return;}
+  GemmaModel.enabled(this,!GemmaModel.enabled(this));refreshGemma();
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
  look.addView(label("These settings apply to the floating mouse. The reply cloud stays readable.",13,muted,false));space(look,8);
@@ -78,10 +95,10 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     String line=timers.length()==0?"No active timers.":timers.toString();
     if(!line.contentEquals(timerReadout.getText()))timerReadout.setText(line);
    }
-   settingsUi.postDelayed(this,850);
+   refreshGemma();settingsUi.postDelayed(this,850);
   }
  };
- @Override protected void onResume(){super.onResume();settingsUi.removeCallbacks(updateStatus);settingsUi.post(updateStatus);}
+ @Override protected void onResume(){super.onResume();refreshGemma();settingsUi.removeCallbacks(updateStatus);settingsUi.post(updateStatus);}
  @Override protected void onPause(){settingsUi.removeCallbacks(updateStatus);super.onPause();}
  void addJournalCard(){
   LinearLayout journal=card();
@@ -160,6 +177,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    getWindow().getDecorView().postDelayed(this::showJerry,200);
   }
  }
+ private void refreshGemma(){
+  if(gemmaStatus==null)return;
+  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep Jerry open");
+  else gemmaStatus.setText(GemmaModel.enabled(this)?"Active · Gemma voice and vision":
+    GemmaModel.installed(this)?"Active · lightweight voice (Gemma installed)":"Active · lightweight voice");
+ }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
   if(result!=RESULT_OK||data==null||data.getData()==null)return;
@@ -171,6 +194,23 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
       runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Double-tap Jerry and say Describe this image.",Toast.LENGTH_LONG).show();});
     }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn’t open that image.",Toast.LENGTH_LONG).show());}
    },"Jerry image selection").start();
+   return;
+  }
+  if(request==93){
+   if(!GemmaModel.importing.compareAndSet(false,true))return;
+   refreshGemma();
+   Context app=getApplicationContext();
+   new Thread(()->{
+    String resultText;
+    try{GemmaModel.install(app,uri);resultText="Gemma is ready. Double-tap Jerry to talk.";}
+    catch(java.io.IOException e){
+     String detail=e.getMessage();
+     resultText=detail!=null&&(detail.startsWith("Free ")||detail.startsWith("Choose ")||detail.startsWith("That isn’t")||detail.startsWith("This file "))?detail:"Couldn’t import Gemma. Check free space and try again.";
+    }catch(Exception e){resultText="Couldn’t verify the model.";}
+    finally{GemmaModel.importing.set(false);}
+    String message=resultText;
+    runOnUiThread(()->{refreshGemma();Toast.makeText(app,message,Toast.LENGTH_LONG).show();});
+   },"Jerry Gemma import").start();
    return;
   }
   if(request!=91)return;

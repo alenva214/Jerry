@@ -415,13 +415,14 @@ public final class PetService extends Service {
         }catch(RuntimeException e){reply("Open Dot handoff in Jerry’s app to review it. Nothing was sent.");}
         return true;
     }
-    private boolean hasModel(){return new java.io.File(getFilesDir(),"jerry.task").isFile();}
+    private boolean hasModel(){return GemmaModel.enabled(this)||new java.io.File(getFilesDir(),"jerry.task").isFile();}
     private void askLocal(String question,Bitmap image){
-        thinking=true;cloud("THINKING","Using the local model",0);
+        boolean gemma=GemmaModel.enabled(this);
+        thinking=true;cloud("THINKING",gemma?"Gemma 4 E2B · on device":"Using the local model",0);
         final String earlier=dialogue.context();
         brain.execute(()->{
             try{
-                String answer=LocalBrain.ask(this,question,earlier,image,null);
+                String answer=gemma?GemmaBrain.ask(this,question,earlier,image):LocalBrain.ask(this,question,earlier,image,null);
                 post(()->{
                     thinking=false;
                     if(answer==null||answer.trim().isEmpty()){reply("I couldn’t make an offline reply.");return;}
@@ -430,7 +431,8 @@ public final class PetService extends Service {
                 });
             }catch(Exception|LinkageError e){post(()->{
                 thinking=false;react(Pose.CONCERN,1200);
-                reply(image==null?"I couldn’t load that offline model.":"I couldn’t read that image. Import a compatible vision model and pick the image again.");
+                reply(gemma?"Gemma couldn’t finish on this device. Try again"+(image==null?".":" after picking the image again."):
+                    (image==null?"I couldn’t load that offline model.":"I couldn’t read that image. Import a compatible vision model and pick the image again."));
             });}
             finally{if(image!=null&&!image.isRecycled())image.recycle();}
         });

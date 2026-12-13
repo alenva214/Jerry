@@ -19,7 +19,8 @@ assert "AudioRecord" not in (sources / "MainActivity.java").read_text()
 assert not (root / "app/src/main/assets/voice/keywords.txt").exists()
 assert "kws.tar.bz2" not in (root / "tools/prepare_voice_assets.py").read_text()
 print("Mic boundary: tile summons without capture; private one-shot mic service")
-permissions = {el.get(android + "name") for el in manifest.findall("uses-permission")}
+permissions = {el.get(android + "name") for el in manifest.findall("uses-permission")
+               if el.get("{http://schemas.android.com/tools}node") != "remove"}
 for unexpected in ("android.permission.INTERNET", "android.permission.SEND_SMS",
                    "android.permission.CALL_PHONE", "android.permission.READ_CALENDAR",
                    "android.permission.WRITE_CALENDAR"):
@@ -41,3 +42,9 @@ assert "android.permission.BIND_ACCESSIBILITY_SERVICE" not in (root / "app/src/m
 assert "ui.postDelayed(closeTarget,7000)" in pet
 assert "void onLongPress(MotionEvent e){chooseLanding();}" in pet
 print("Movement boundary: opt-in single-tap picker, no global touch monitoring")
+
+voice = (sources / "VoiceLoop.java").read_text()
+assert voice.index("releaseRecording();", voice.index("while(!cancelled())")) < voice.index("GemmaBrain.transcribe") < voice.index("new OfflineRecognizer")
+assert 'GemmaBrain.ask(this,question,earlier,image)' in pet
+assert 'ImageHold.consume()' in pet
+print("Gemma boundary: mic released before native decode; no Whisper in Gemma mode")

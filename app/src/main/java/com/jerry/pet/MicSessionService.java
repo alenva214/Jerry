@@ -34,12 +34,16 @@ public final class MicSessionService extends Service {
             end(ERROR,"Android couldn’t start the microphone. Double-tap again.");
             return START_NOT_STICKY;
         }
-        loop=new VoiceLoop(getAssets(),new VoiceLoop.Events(){
+        boolean gemma=GemmaModel.enabled(this);
+        loop=new VoiceLoop(this,gemma,new VoiceLoop.Events(){
             public void ready(){ui.post(()->emit(READY,null));}
             public void hearing(){ui.post(()->emit(HEARING,null));}
             public void decoding(){ui.post(()->{
+                if(finished)return;
                 emit(DECODING,null);
-                // No microphone access after capture, even while Whisper is decoding.
+                ui.removeCallbacks(timeout);
+                ui.postDelayed(timeout,gemma?120_000:28_000);
+                // AudioRecord has been released, regardless of the selected decoder.
                 nm.notify(42,new Notification.Builder(MicSessionService.this,"jerry-mic")
                     .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Jerry is processing")
                     .setContentText("Microphone off").setOngoing(true).build());
