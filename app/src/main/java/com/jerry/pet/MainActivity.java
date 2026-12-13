@@ -27,6 +27,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
   startActivityForResult(i,91);
  });
+ action(setup,"Choose screenshot or image",false,()->{
+  try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),92);}
+  catch(ActivityNotFoundException e){Toast.makeText(this,"No image picker is available.",Toast.LENGTH_SHORT).show();}
+ });
+ action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
  action(setup,"Android voice settings",false,()->{
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
@@ -154,8 +159,18 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
-  if(request!=91||result!=RESULT_OK||data==null||data.getData()==null)return;
+  if(result!=RESULT_OK||data==null||data.getData()==null)return;
   android.net.Uri uri=data.getData();
+  if(request==92){
+   new Thread(()->{
+    try{
+      Bitmap bitmap=ImageHold.decode(this,uri);
+      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Double-tap Jerry and say Describe this image.",Toast.LENGTH_LONG).show();});
+    }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn’t open that image.",Toast.LENGTH_LONG).show());}
+   },"Jerry image selection").start();
+   return;
+  }
+  if(request!=91)return;
   Toast.makeText(this,"Importing model…",Toast.LENGTH_SHORT).show();
   new Thread(()->{
    java.io.File tmp=new java.io.File(getFilesDir(),"jerry.tmp");

@@ -45,7 +45,8 @@ public final class PetService extends Service {
     private long lastActivity, reactionUntil, voiceSeq, lastMouth;
     private int direction=1;
     private float mouth=-1;
-    private String line="", utterance="", pending="", context="";
+    private String line="", utterance="", pending="";
+    private final LocalDialogue dialogue=new LocalDialogue();
     private Pose reaction;
     private final Runnable localTimer=this::refreshTimers;
     private final Runnable endVoice=()->{
@@ -309,6 +310,7 @@ public final class PetService extends Service {
             stopSelf();return;
         }
         if(runJournal(raw,cmd))return;
+        if(runExtra(AssistantExtras.parse(raw)))return;
         if(runTimer(TimerBook.parse(raw)))return;
         if(runSkill(LocalSkills.pick(raw)))return;
         if(cmd.startsWith("timer ")||cmd.startsWith("countdown ")){
@@ -327,23 +329,63 @@ public final class PetService extends Service {
         if(cmd.startsWith("ask my dot")||cmd.startsWith("send to my dot")||cmd.startsWith("tell my dot")){
             reply("I can’t send tasks to your ChatGPT Dot yet. Ask your Dot in ChatGPT.");return;
         }
-        if(!new java.io.File(getFilesDir(),"jerry.task").isFile()){
+        if(!hasModel()){
             reply("That needs an offline model. You can import one in Jerry’s settings, or ask me for a timer, a note, or the time.");return;
         }
-        thinking=true;
-        final String earlier=context;
+        askLocal(raw,null);
+    }
+    private boolean hasModel(){return new java.io.File(getFilesDir(),"jerry.task").isFile();}
+    private void askLocal(String question,Bitmap image){
+        thinking=true;cloud("THINKING","Using the local model",0);
+        final String earlier=dialogue.context();
         brain.execute(()->{
             try{
-                String answer=LocalBrain.ask(this,raw,earlier);
+                String answer=LocalBrain.ask(this,question,earlier,image,null);
                 post(()->{
                     thinking=false;
                     if(answer==null||answer.trim().isEmpty()){reply("I couldn’t make an offline reply.");return;}
-                    String more=earlier+"\nYou: "+raw+"\nJerry: "+answer;
-                    context=more.substring(Math.max(0,more.length()-1700));
+                    if(image==null)dialogue.addTurn(question,answer.trim());
                     reply(answer.trim());
                 });
-            }catch(Exception|LinkageError e){post(()->{thinking=false;react(Pose.CONCERN,1200);reply("I couldn’t load that offline model.");});}
+            }catch(Exception|LinkageError e){post(()->{
+                thinking=false;react(Pose.CONCERN,1200);
+                reply(image==null?"I couldn’t load that offline model.":"I couldn’t read that image. Import a compatible vision model and pick the image again.");
+            });}
+            finally{if(image!=null&&!image.isRecycled())image.recycle();}
         });
+    }
+    private boolean runExtra(AssistantExtras.Request r){
+        switch(r.kind){
+            case REPEAT:
+                String last=dialogue.lastReply();
+                reply(last.isEmpty()?"I haven’t answered anything in this session yet.":last);
+                return true;
+            case CLEAR:
+                reply("Cleared our conversation. Your saved notes are unchanged.");
+                dialogue.clear();
+                return true;
+            case CALCULATE:
+                reply(r.payload);return true;
+            case CALENDAR:
+                Intent event=new Intent(Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
+                    .putExtra(android.provider.CalendarContract.Events.TITLE,r.payload);
+                openReview(event,"Calendar draft opened. Nothing sent or saved by Jerry.","No calendar app could open the draft.");
+                return true;
+            case DRAFT:
+                Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,r.payload);
+                openReview(Intent.createChooser(share,"Review or share this draft"),"Draft ready. You choose what to do with it.","This phone couldn’t open the share screen.");
+                return true;
+            case IMAGE:
+                if(!hasModel()){reply("Import an offline vision model before asking about an image.");return true;}
+                Bitmap image=ImageHold.consume();
+                if(image==null){reply("Choose a screenshot in Jerry’s app, then double-tap me and ask again.");return true;}
+                askLocal(r.payload,image);return true;
+            default:return false;
+        }
+    }
+    private void openReview(Intent intent,String opened,String failed){
+        try{startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));reply(opened);}
+        catch(RuntimeException e){reply(failed);}
     }
     private boolean runJournal(String raw,String cmd){
         String query=VoiceJournal.query(raw);
@@ -519,6 +561,7 @@ public final class PetService extends Service {
     }
     private void reply(String message){
         touch();
+        dialogue.rememberReply(message);
         if(!chosen){pending=message;return;}
         line=message.substring(0,Math.min(message.length(),850));
         speechPages=CaptionText.split(line,132);speechPage=-1;rangeAt=0;replyStart=SystemClock.uptimeMillis();
@@ -593,6 +636,7 @@ public final class PetService extends Service {
     @Override public void onDestroy(){
         closed=true;ready=false;
         if(active==this)active=null;
+        dialogue.clear();
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);stopMovement();dropCloud();dropMouse();

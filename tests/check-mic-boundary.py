@@ -19,3 +19,12 @@ assert "AudioRecord" not in (sources / "MainActivity.java").read_text()
 assert not (root / "app/src/main/assets/voice/keywords.txt").exists()
 assert "kws.tar.bz2" not in (root / "tools/prepare_voice_assets.py").read_text()
 print("Mic boundary: tile summons without capture; private one-shot mic service")
+permissions = {el.get(android + "name") for el in manifest.findall("uses-permission")}
+for unexpected in ("android.permission.INTERNET", "android.permission.SEND_SMS",
+                   "android.permission.CALL_PHONE", "android.permission.READ_CALENDAR",
+                   "android.permission.WRITE_CALENDAR"):
+    assert unexpected not in permissions, f"Unexpected permission: {unexpected}"
+pet = (sources / "PetService.java").read_text()
+assert "Intent.createChooser(share," in pet
+assert "Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI" in pet
+print("Review boundary: calendar editor and share chooser, no direct sending or account access")

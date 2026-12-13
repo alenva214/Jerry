@@ -1,4 +1,4 @@
-# Jerry 5.3 for Android
+# Jerry 5.4 for Android
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
 
@@ -22,6 +22,14 @@ Use an installed offline English Android voice for spoken replies. Import an opt
 Use **“Take a note: check the report”**, **“Find my notes about report”**, or **“Read my latest note”**. Open **Voice journal** in settings to read or delete saved entries. Only explicitly saved notes persist; the previous one-note entry is preserved.
 
 Set multiple timers with **“Set a pasta timer for five minutes”**, check **“How much time is left on my pasta timer?”**, or say **“List my timers”**. Say **“Remind me in ten minutes to check the oven”** for a local notification. Up to 12 live entries are supported. Existing entries are never overwritten by a duplicate name.
+
+### More assistant features
+
+- Double-tap and say **“Calculate 25 times 4”** or **“Repeat that.”** Model conversations can use recent turns while Jerry is out. Say **“Forget this conversation”** to clear that context; your saved journal is separate.
+- **“Prepare a calendar event called Design review”** opens your calendar’s editor with the title filled in. Choose the time and save it yourself. **“Prepare a draft saying I’ll be there”** opens Android’s share chooser. Jerry doesn’t choose a recipient or send it.
+- For a screenshot question, import a compatible **vision** `.task` model, then choose a screenshot using Jerry’s image picker. Summon Jerry, double-tap, and say **“Describe this image.”** The selected image is held in memory for one question or five minutes, whichever comes first. Jerry doesn’t take screenshots in the background.
+
+See [Assistant roadmap](ROADMAP.md) for implemented features and the remaining gaps.
 
 ## Build locally
 
