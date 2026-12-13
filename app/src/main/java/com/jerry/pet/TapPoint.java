@@ -5,7 +5,7 @@ import java.util.regex.Matcher;
 
 /** Explicit pixel coordinates only; no target labels or sequences. */
 final class TapPoint {
-    private static final Pattern FORM=Pattern.compile("(?i)^\\s*(?:tap|click)\\s+(?:(?:at\\s+)?x\\s*[:=]?\\s*(\\d{1,5})\\s*,?\\s*y\\s*[:=]?\\s*(\\d{1,5})|at\\s+(\\d{1,5})\\s*,\\s*(\\d{1,5}))\\s*[.!?]?\\s*$");
+    private static final Pattern FORM=Pattern.compile("(?i)^\\s*(?:tap|click)\\s+(?:(?:at\\s+)?x\\s*[:=]?\\s*(\\d{1,5})\\s*,?\\s*y\\s*[:=]?\\s*(\\d{1,5})|at\\s+(\\d{1,5})(?:\\s*,\\s*|\\s+)(\\d{1,5}))\\s*[.!?]?\\s*$");
     final int x,y;
     private TapPoint(int x,int y){this.x=x;this.y=y;}
     static TapPoint parse(String text){
