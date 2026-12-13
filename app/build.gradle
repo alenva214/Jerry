@@ -4,3 +4,5 @@ android { namespace 'com.jerry.pet'; compileSdk 35
 }
 
 dependencies { implementation 'com.google.android.material:material:1.12.0'; implementation 'androidx.appcompat:appcompat:1.7.0' }
+
+dependencies { implementation 'com.google.mediapipe:tasks-genai:0.10.27' }
