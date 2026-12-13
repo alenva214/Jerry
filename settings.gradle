@@ -3,17 +3,8 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
-        // The primary Maven Central endpoint rate-limited these CI downloads.
-        exclusiveContent {
-            forRepository {
-                maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
-            }
-            filter {
-                includeGroup('com.google.flogger')
-                includeGroup('org.jetbrains.kotlin')
-                includeModule('org.jetbrains', 'annotations')
-            }
-        }
+        // Same Maven Central artifacts through Google's mirror; avoids runner-side 429s.
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
         mavenCentral()
     }
 }
