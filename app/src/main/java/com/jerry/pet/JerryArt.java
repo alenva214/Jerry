@@ -38,31 +38,40 @@ final class JerryArt {
     private final RectF rect=new RectF();
     private Pose pose=Pose.IDLE;
     private long poseSince=0;
-    private float smoothMouth=.05f, smoothTilt;
+    private float smoothMouth=.05f, smoothTilt, smoothStride, smoothLeft, smoothRight;
+    private long lastFrame;
     private long turnAt=0;
     private int facing=1;
 
     void draw(Canvas c,int width,int height,long ms,Pose next,int dir,float mouth) {
+        draw(c,width,height,ms,next,dir,mouth,false);
+    }
+
+    void draw(Canvas c,int width,int height,long ms,Pose next,int dir,float mouth,boolean reduced) {
+        float dt=lastFrame==0?.016f:Math.min(.06f,Math.max(.001f,(ms-lastFrame)/1000f));
+        lastFrame=ms;
+        float flow=reduced?0:1;
         if(poseSince==0||pose!=next){pose=next;poseSince=ms;}
         if(facing!=dir){facing=dir;turnAt=ms;}
         float age=(ms-poseSince)/1000f,t=ms/1000f;
-        float enter=Math.min(1,age*7);enter=1-(1-enter)*(1-enter);
         boolean walking=pose==Pose.WALK;
         boolean asleep=pose==Pose.SLEEP;
         boolean laugh=pose==Pose.LAUGH;
         boolean dragging=pose==Pose.DRAG;
-        float stride=walking?sin(age*15):0;
-        float bounce=walking?Math.abs(stride)*6:0;
+        smoothStride=blend(smoothStride,walking?1:0,dt,11);
+        float stride=sin(t*15)*smoothStride*flow;
+        float bounce=Math.abs(stride)*5.7f;
         if(pose==Pose.HAPPY||pose==Pose.SURPRISE||pose==Pose.WAVE||pose==Pose.LOVE)
             bounce+=Math.max(0,sin(age*11))*11*Math.max(0,1-age/.9f);
         if(laugh)bounce+=Math.abs(sin(age*18))*4;
-        float breath=sin(t*(asleep?2f:3.4f))*1.5f;
+        bounce*=flow;
+        float breath=sin(t*(asleep?2f:3.2f))*1.65f*flow;
         float tilt=asleep?16:pose==Pose.LISTEN?-11:pose==Pose.CURIOUS?-14:
              pose==Pose.CONCERN?8:pose==Pose.SHY?9:pose==Pose.THINK?-6:pose==Pose.SAD?7:0;
-        smoothTilt+=(tilt+sin(t*2.7f)*2.4f-smoothTilt)*.18f;
+        smoothTilt=blend(smoothTilt,tilt+sin(t*2.7f)*2.4f*flow,dt,10);
         float desired=pose==Pose.TALK?(mouth>=0?mouth:.45f+sin(age*21)*.34f):
              laugh?.85f+sin(age*20)*.10f:pose==Pose.SURPRISE?.86f:0;
-        smoothMouth+=(desired-smoothMouth)*.34f;
+        smoothMouth=blend(smoothMouth,desired,dt,22);
 
         c.save();
         float scale=Math.min(width,height)/196f;
@@ -72,11 +81,11 @@ final class JerryArt {
         oval(c,65,178,142,185,0x24402531);
         if(dir<0){c.translate(196,0);c.scale(-1,1);}
         c.translate(0,-bounce+(dragging?-8:0));
-        float turn=Math.max(0,1-(ms-turnAt)/160f);
+        float turn=Math.max(0,1-(ms-turnAt)/160f)*flow;
         c.translate(102,0);c.scale(1-.15f*turn,1);c.translate(-102,0);
 
         // Animate from the root outward: tail, legs, torso, arms, then the face.
-        float wag=(asleep?3:walking?14:8)*sin(t*4.1f);
+        float wag=(asleep?3:walking?14:8)*sin(t*4.1f)*flow;
         work.rewind();work.moveTo(78,154);work.cubicTo(51,171,21,171,19,151);
         work.cubicTo(16,143,25,133-wag,34,138-wag);
         stroke(c,work,INK,8.5f);stroke(c,work,0xffb46c61,5.9f);
@@ -89,18 +98,26 @@ final class JerryArt {
         fill(c,BIB,CREAM);stroke(c,BIB,0xffd1855e,1.1f);c.restore();
         boolean wave=pose==Pose.WAVE||pose==Pose.PROUD;
         float lf=dragging?45:walking?stride*27:pose==Pose.SHY?-23:asleep?16:breath*2;
-        float rf=wave?-137+sin(age*14)*24:dragging?-53:walking?-stride*26:pose==Pose.THINK?-54:pose==Pose.SHY?-18:pose==Pose.LOVE?-48:breath*2;
-        arm(c,77,130,lf,false);arm(c,126,132,rf,true);
+        float rf=wave?-137+sin(age*14)*24*flow:dragging?-53:walking?-stride*26:pose==Pose.THINK?-54:pose==Pose.SHY?-18:pose==Pose.LOVE?-48:breath*2;
+        smoothLeft=blend(smoothLeft,lf,dt,walking?25:12);
+        smoothRight=blend(smoothRight,rf,dt,walking?25:12);
+        arm(c,77,130,smoothLeft,false);arm(c,126,132,smoothRight,true);
         painted(c,SCARF_END,SCARF,0xff366667,1.35f);
         painted(c,NECKERCHIEF,SCARF,0xff386966,1.2f);
         oval(c,120,137,126,142,0xff246568);oval(c,121,137,124,139,0xffdff3bc);
+        for(int stitch=0;stitch<6;stitch++){
+            float x=84+stitch*4.8f,y=136+sin(stitch*.43f)*5;
+            drawLine(c,x,y,x+2.05f,y+.55f,0xaed4f2cb,.65f);
+        }
+        oval(c,113.5f,144.5f,117.6f,148.6f,0xffd9a35c);
+        oval(c,114.5f,144.8f,116.4f,146.25f,0xffffe5a1);
 
         c.save();
-        c.rotate(smoothTilt*enter,103,116);
+        c.rotate(smoothTilt,103,116);
         c.translate(0,breath+(dragging?3:0));
-        c.save();c.translate(82,-4);c.scale(.87f,.91f,23,32);c.rotate(-11+sin(t*3)*4,58,69);
+        c.save();c.translate(82,-4);c.scale(.87f,.91f,23,32);c.rotate(-11+sin(t*3)*4*flow,58,69);
         ear(c);c.restore();
-        c.save();c.rotate(6+sin(t*3.3f+2)*5+(pose==Pose.LISTEN?8:0),68,74);ear(c);c.restore();
+        c.save();c.rotate(6+sin(t*3.3f+2)*5*flow+(pose==Pose.LISTEN?8:0),68,74);ear(c);c.restore();
         painted(c,HEAD,HEAD_LIT,INK,2.35f);
         // Rims, cheek tufts, and hair retain a drawn line instead of a plastic outline.
         drawLine(c,62,75,70,67,0xffffc48d,1.3f);
@@ -201,6 +218,9 @@ final class JerryArt {
         setPaint(Color.WHITE);p.setShader(shader);c.drawPath(path,p);p.setShader(null);stroke(c,path,color,width);
     }
     private static Path path(String data){return PathParser.createPathFromPathData(data);}
+    private static float blend(float previous,float target,float dt,float hz){
+        return previous+(target-previous)*(float)(1-Math.exp(-dt*hz));
+    }
     private static float sin(float t){return (float)Math.sin(t);}
     private void setPaint(int color){p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);}
     private void fill(Canvas c,Path path,int color){setPaint(color);c.drawPath(path,p);}

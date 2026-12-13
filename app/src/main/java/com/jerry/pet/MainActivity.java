@@ -2,7 +2,7 @@ package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
- final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status;
+ final int ink=0xff151419, surface=0xff24232b, gold=0xffffc47d, white=0xfffaf5ef, muted=0xffb8b1bc; LinearLayout root; TextView status, checklistReadout;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
@@ -11,7 +11,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
  root.addView(label("J E R R Y   /   C O M P A N I O N",11,gold,true));space(root,12);root.addView(label("Your little\nsidekick.",36,white,true));space(root,8);root.addView(label("A voice-only companion. Wake him from Quick Settings, then double-tap him to talk.",15,muted,false));space(root,24);
- LinearLayout hero=card();hero.addView(label("●  OFFLINE VOICE",12,gold,true));space(hero,12);hero.addView(new Portrait(),new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);
+ LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  TAP-TO-TALK",12,gold,true));space(hero,12);
+ Portrait preview=new Portrait();
+ GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff443249,0xff292634,0xff163c3c});
+ backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
+ hero.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);
  action(hero,"Wake Jerry now",true,this::showJerry);
  action(hero,"Add Wake Jerry tile",false,this::addWakeTile);
  action(hero,"Dismiss Jerry",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
@@ -27,15 +31,56 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
  });
-  addExpressionGallery();
- LinearLayout size=card();size.addView(label("Companion size",20,white,true));space(size,10);com.google.android.material.slider.Slider s=new com.google.android.material.slider.Slider(this);s.setValueFrom(0);s.setValueTo(100);s.setValue(getSharedPreferences("pet",0).getInt("size",45));s.setThumbTintList(android.content.res.ColorStateList.valueOf(gold));s.setTrackActiveTintList(android.content.res.ColorStateList.valueOf(gold));size.addView(s);s.addOnChangeListener((slider,value,user)->getSharedPreferences("pet",0).edit().putInt("size",(int)value).apply());
- root.addView(label("Double-tap Jerry and try: ‘Set a timer for five minutes’",12,muted,false));}
+ LinearLayout look=card();look.addView(label("Appearance",22,white,true));
+ look.addView(label("These settings apply to the floating mouse. The reply cloud stays readable.",13,muted,false));space(look,8);
+ slider(look,"Opacity","pet_opacity",25,100,88,preview);
+ slider(look,"Size","size",0,100,45,preview);
+ toggle(look,"Cloud captions","cloud_captions",true,preview);
+ toggle(look,"Reduce motion","reduced_motion",false,preview);
+ LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
+ skills.addView(label("“Start a focus timer”  ·  “Battery level”\n“Add milk to my checklist”  ·  “Check off milk”",14,muted,false));
+ space(skills,12);skills.addView(label("Your checklist",16,gold,true));
+ checklistReadout=label("",14,white,false);skills.addView(checklistReadout);
+ addExpressionGallery();
+ root.addView(label("In idle mode Jerry doesn’t listen. Double-tap to ask him something.",12,muted,false));}
  final Handler settingsUi=new Handler(Looper.getMainLooper());
  final Runnable updateStatus=new Runnable(){
-  public void run(){if(status!=null)status.setText(PetService.status);settingsUi.postDelayed(this,700);}
+  public void run(){
+   if(status!=null)status.setText(PetService.status);
+   if(checklistReadout!=null){
+    StringBuilder items=new StringBuilder();
+    try{
+     org.json.JSONArray checklist=new org.json.JSONArray(getSharedPreferences("pet",0).getString("checklist","[]"));
+     for(int i=0;i<checklist.length()&&i<25;i++){if(i>0)items.append('\n');items.append("•  ").append(checklist.optString(i));}
+    }catch(org.json.JSONException ignored){}
+    String text=items.length()==0?"Nothing on your list yet.":items.toString();
+    if(!text.contentEquals(checklistReadout.getText()))checklistReadout.setText(text);
+   }
+   settingsUi.postDelayed(this,850);
+  }
  };
  @Override protected void onResume(){super.onResume();settingsUi.removeCallbacks(updateStatus);settingsUi.post(updateStatus);}
  @Override protected void onPause(){settingsUi.removeCallbacks(updateStatus);super.onPause();}
+ void slider(LinearLayout box,String title,String key,int min,int max,int def,Portrait preview){
+  SharedPreferences prefs=getSharedPreferences("pet",0);
+  int initial=Math.max(min,Math.min(max,prefs.getInt(key,def)));
+  TextView value=label(title+"  ·  "+initial+"%",14,white,true);box.addView(value);
+  com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(this);
+  slider.setContentDescription(title);slider.setValueFrom(min);slider.setValueTo(max);slider.setStepSize(1);slider.setValue(initial);
+  slider.setThumbTintList(android.content.res.ColorStateList.valueOf(gold));
+  slider.setTrackActiveTintList(android.content.res.ColorStateList.valueOf(0xff8ad9c2));
+  box.addView(slider);
+  slider.addOnChangeListener((control,amount,user)->{
+   value.setText(title+"  ·  "+(int)amount+"%");
+   prefs.edit().putInt(key,(int)amount).apply();preview.invalidate();
+  });
+ }
+ void toggle(LinearLayout box,String label,String key,boolean initial,Portrait preview){
+  SharedPreferences prefs=getSharedPreferences("pet",0);
+  com.google.android.material.materialswitch.MaterialSwitch v=new com.google.android.material.materialswitch.MaterialSwitch(this);
+  v.setText(label);v.setTextColor(white);v.setChecked(prefs.getBoolean(key,initial));box.addView(v);
+  v.setOnCheckedChangeListener((button,checked)->{prefs.edit().putBoolean(key,checked).apply();preview.invalidate();});
+ }
  void addWakeTile(){
   if(Build.VERSION.SDK_INT>=33){
    try{
@@ -125,8 +170,16 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
    long now=SystemClock.uptimeMillis();
-   art.draw(c,getWidth(),getHeight(),now,pose,1,-1);
-   if(isShown()&&getWindowVisibility()==View.VISIBLE)postInvalidateDelayed(33);
+   SharedPreferences prefs=getSharedPreferences("pet",0);
+   boolean reduced=prefs.getBoolean("reduced_motion",false);
+   if(getBackground()!=null&&pose==Pose.IDLE){
+    int w=getWidth(),h=getHeight();
+    float factor=.66f+prefs.getInt("size",45)*.0034f;
+    int step=c.saveLayerAlpha(0,0,w,h,Math.max(64,Math.min(255,Math.round(prefs.getInt("pet_opacity",88)*2.55f))));
+    c.scale(factor,factor,w/2f,h/2f);
+    art.draw(c,w,h,now,pose,1,-1,reduced);c.restoreToCount(step);
+   }else art.draw(c,getWidth(),getHeight(),now,pose,1,-1,reduced);
+   if(isShown()&&getWindowVisibility()==View.VISIBLE){if(reduced)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
   }
  }
 }

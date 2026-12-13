@@ -1,4 +1,4 @@
-# Jerry 5.0 for Android
+# Jerry 5.1 for Android
 
 Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
 
@@ -6,11 +6,18 @@ Jerry is a floating, offline mouse companion. The Quick Settings tile summons hi
 
 1. Install the debug APK from [GitHub Actions](https://github.com/alenva214/Jerry/actions). This build supports 64-bit Android devices.
 2. In Jerry, tap **Wake Jerry now** to set up floating display and notification permissions. Return to Jerry after granting overlay permission and tap again.
-3. Tap **Add Wake Jerry tile** or add it through Android’s Quick Settings **Edit** panel. The tile shows Jerry from another app without opening a mic session. One tap on the mouse just makes him wave.
+3. Tap **Add Wake Jerry tile** or add it through Android’s Quick Settings **Edit** panel. The tile shows Jerry from another app without opening a mic session. One tap makes him react without listening, and you can drag him to a better spot.
 4. Double-tap Jerry to talk. Grant microphone permission the first time. Wait for his listening pose, then say **“Set a timer for five minutes”**, **“What time is it?”**, **“Take a note buy milk”**, **“Read my note”**, or **“Open Chrome”**. Double-tap again for a follow-up.
 5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jerry** in his notification closes him directly. The mic shuts off at the end of speech, after seven seconds without speech, or on dismissal. Commands are captured in memory, not saved or uploaded.
 
 Use an installed offline English Android voice for spoken replies. Import an optional trusted MediaPipe `.task` model in settings for open-ended replies. Android may delay a timer in deep idle or clear it on reboot. No automatic ChatGPT or Dot handoff is included.
+
+### Appearance and offline skills
+
+- **Appearance** shows a live preview. Adjust Jerry’s opacity or size, switch cloud captions off, or reduce motion. The speech cloud has its own opacity, independent of the character.
+- **“Start a focus timer”** starts 25 minutes; **“Start a focus timer for ten minutes”** sets a custom length. There is still one timer slot, shared by the normal and focus timer.
+- **“Add milk to my checklist”**, **“Read my checklist”**, and **“Check off milk”** manage a private local checklist. The settings screen lists all pending items.
+- **“What day is it?”** and **“Battery level”** read the phone’s date and battery state, with no model or internet needed.
 
 ## Build locally
 

@@ -11,15 +11,14 @@ import android.provider.Settings;
 import android.speech.tts.*;
 import android.view.*;
 import android.widget.Toast;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.AccelerateInterpolator;
+
 import com.jerry.pet.JerryMotion.Pose;
 import java.text.DateFormat;
 import java.util.*;
 import java.util.concurrent.*;
 
 public final class PetService extends Service {
-    static volatile String status="Paused";
+    static volatile String status="Jerry is tucked away";
     private static final long IDLE_MS=60_000;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
@@ -32,6 +31,14 @@ public final class PetService extends Service {
     private WindowManager windows;
     private WindowManager.LayoutParams params;
     private Mouse mouse;
+    private SpeechCloud cloud;
+    private WindowManager.LayoutParams cloudParams;
+    private String cloudTitle="",cloudText="";
+    private long cloudUntil, replyStart, rangeAt;
+    private List<CaptionText.Page> speechPages=Collections.emptyList();
+    private int speechPage=-1;
+    private boolean dragging;
+    private final Runnable clearCloudTask=()->{cloudTitle="";cloudText="";dropCloud();};
     private ValueAnimator movement;
     private SharedPreferences prefs;
     private boolean chosen, ready, closed, visible, speaking, listening, thinking, walking;
@@ -87,6 +94,7 @@ public final class PetService extends Service {
         }
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         startingMic=true;touch();state("Getting ready to listen");
+        cloud("VOICE","Getting the mic ready…",0);
         final int token=++micGeneration;
         ResultReceiver session=new ResultReceiver(ui){
             private boolean announced;
@@ -95,13 +103,16 @@ public final class PetService extends Service {
                 String text=data==null?"":data.getString("text","");
                 if(code==MicSessionService.READY){
                     startingMic=false;listening=true;touch();state("Listening for one command");
+                    cloud("LISTENING","Say one command",0);
                     announced=true;sendWakeResult(bridge,true,null);
                 }else if(code==MicSessionService.HEARING){
                     touch();
                 }else if(code==MicSessionService.DECODING){
                     startingMic=false;listening=false;thinking=true;touch();state("Thinking · microphone off");
+                    cloud("THINKING","Microphone off",0);
                 }else if(code==MicSessionService.DONE||code==MicSessionService.ERROR){
                     startingMic=false;listening=false;thinking=false;
+                    clearCloudTask.run();
                     if(!announced)sendWakeResult(bridge,false,text.isEmpty()?"Couldn’t start listening.":text);
                     if(!visible)return;
                     touch();state("Double-tap Jerry to talk");
@@ -114,6 +125,7 @@ public final class PetService extends Service {
         try{activity.startForegroundService(new Intent(this,MicSessionService.class).putExtra(MicSessionService.EXTRA,session));}
         catch(RuntimeException e){
             startingMic=false;state("Double-tap Jerry to talk");
+            clearCloudTask.run();
             sendWakeResult(bridge,false,"Android couldn’t open the microphone.");
         }
     }
@@ -123,7 +135,8 @@ public final class PetService extends Service {
     }
     private void hint(String message){
         if(message==null||message.isEmpty())return;
-        Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
+        if(visible&&captions())cloud("JERRY",message,3200);
+        else Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
         react(Pose.CONCERN,1000);
     }
     private void post(Runnable r){ui.post(()->{if(!closed)r.run();});}
@@ -158,6 +171,54 @@ public final class PetService extends Service {
         return new Rect(0,dp(30),m.widthPixels,m.heightPixels-dp(30));
     }
     private int between(int l,int r){return r<=l?l:l+random.nextInt(r-l+1);}
+    private boolean reduced(){return prefs!=null&&prefs.getBoolean("reduced_motion",false);}
+    private boolean captions(){return prefs!=null&&prefs.getBoolean("cloud_captions",true);}
+    private float petOpacity(){return prefs==null?.88f:Math.max(.25f,Math.min(1,prefs.getInt("pet_opacity",88)/100f));}
+    private void cloud(String label,String speech,long millis){
+        ui.removeCallbacks(clearCloudTask);
+        cloudTitle=label;cloudText=speech;cloudUntil=millis==0?0:SystemClock.uptimeMillis()+millis;
+        if(captions()&&visible){placeCloud(true);}
+        if(millis>0)ui.postDelayed(clearCloudTask,millis);
+    }
+    private void dropCloud(){
+        if(cloud==null)return;
+        try{windows.removeViewImmediate(cloud);}catch(RuntimeException ignored){}
+        cloud=null;cloudParams=null;
+    }
+    private void placeCloud(boolean changeText){
+        if(!captions()||!visible||mouse==null||cloudText.isEmpty())return;
+        Rect box=safe();
+        int width=Math.min(dp(275),box.width()-dp(12));
+        int maxHeight=Math.min(dp(210),box.height()-dp(20));
+        if(width<dp(100)||maxHeight<dp(85))return;
+        boolean fresh=cloud==null;
+        if(fresh)cloud=new SpeechCloud(this);
+        if(fresh||changeText||cloudParams.width!=width){
+            int height=cloud.show(cloudTitle,cloudText,width,maxHeight);
+            if(fresh){
+                cloudParams=new WindowManager.LayoutParams(width,height,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+                    PixelFormat.TRANSLUCENT);
+                cloudParams.gravity=Gravity.TOP|Gravity.LEFT;
+                // Android's pass-through overlay opacity limit starts at 0.8 on supported versions.
+                cloudParams.alpha=.79f;
+            }else{
+                cloudParams.width=width;cloudParams.height=height;
+            }
+        }
+        int px=params.x+params.width/2;
+        int x=Math.max(box.left+dp(3),Math.min(px-width/2,box.right-width-dp(3)));
+        int above=params.y-cloudParams.height-dp(4), below=params.y+params.height+dp(4);
+        boolean tailBelow=above>=box.top||below+cloudParams.height>box.bottom;
+        int y=Math.max(box.top,Math.min(tailBelow?above:below,box.bottom-cloudParams.height));
+        cloud.point(tailBelow,px-x);
+        boolean moved=cloudParams.x!=x||cloudParams.y!=y;
+        cloudParams.x=x;cloudParams.y=y;
+        try{
+            if(fresh)windows.addView(cloud,cloudParams);
+            else if(changeText||moved)windows.updateViewLayout(cloud,cloudParams);
+        }catch(RuntimeException e){dropCloud();}
+    }
     private void entrance(){
         if(visible && mouse!=null && (movement==null||walking)){touch();return;}
         stopMovement();
@@ -171,36 +232,39 @@ public final class PetService extends Service {
         int sx=edge==0?box.left-size:edge==1?box.right:tx;
         int sy=edge==2?box.bottom:ty;
         mouse=new Mouse();
+        mouse.setAlpha(petOpacity());
+        if(reduced()){sx=tx;sy=ty;}
         params=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.LEFT;params.x=sx;params.y=sy;
         direction=edge==1?-1:1;
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
-        visible=true;walking=true;
-        animate(sx,sy,tx,ty,620,false);
+        visible=true;
+        if(reduced()){walking=false;react(Pose.WAVE,400);}
+        else {walking=true;animate(sx,sy,tx,ty,740,false);}
     }
     private void hide(){
-        stopMic();visible=false;
-        if(mouse==null){stopSelf();return;}
+        stopMic();visible=false;dragging=false;clearCloudTask.run();
+        if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
         Rect r=safe();int edge=random.nextInt(3),x=params.x,y=params.y;
         int ex=edge==0?r.left-params.width:edge==1?r.right:x;
         int ey=edge==2?r.bottom:y;direction=edge==0?-1:1;walking=true;
-        animate(x,y,ex,ey,500,true);
+        animate(x,y,ex,ey,605,true);
         state("Going back to sleep…");
     }
     private void animate(int x,int y,int endX,int endY,long ms,boolean leave){
         ValueAnimator move=ValueAnimator.ofFloat(0,1);
         movement=move;move.setDuration(ms);
-        move.setInterpolator(leave?new AccelerateInterpolator():new DecelerateInterpolator());
+        move.setInterpolator(t->leave?t*t*(1.4f-.4f*t):1-(1-t)*(1-t)*(1+.35f*t));
         move.addUpdateListener(a->{
             if(mouse==null||movement!=move)return;
             float p=(float)a.getAnimatedValue();
             params.x=x+Math.round((endX-x)*p);
             params.y=y+Math.round((endY-y)*p);
-            try{windows.updateViewLayout(mouse,params);}catch(RuntimeException e){
-                stopMovement();dropMouse();visible=false;
+            try{windows.updateViewLayout(mouse,params);if(cloud!=null)placeCloud(false);}catch(RuntimeException e){
+                stopMovement();dropMouse();dropCloud();visible=false;
                 stopSelf();
             }
         });
@@ -222,8 +286,15 @@ public final class PetService extends Service {
         public void run(){
             if(closed)return;
             if(visible&&!thinking&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
-            if(mouse!=null)mouse.invalidate();
-            ui.postDelayed(this,mouse==null?400:25);
+            if(mouse!=null){
+                mouse.setAlpha(petOpacity());
+                if(!captions())dropCloud();
+                else if(visible&&cloud==null&&!cloudText.isEmpty()&&(cloudUntil==0||SystemClock.uptimeMillis()<cloudUntil))placeCloud(true);
+                if(speaking&&rangeAt==0&&speechPages.size()>1)
+                    showSpeechPage((int)Math.max(0,(SystemClock.uptimeMillis()-replyStart-550)*.012f));
+                if(reduced())mouse.invalidate();
+            }
+            ui.postDelayed(this,mouse==null?400:100);
         }
     };
     private void handle(String raw){
@@ -240,11 +311,11 @@ public final class PetService extends Service {
         if(cmd.equals("cancel timer")||cmd.equals("cancel the timer")){
             ui.removeCallbacks(localTimer);reply(TimerBell.cancel(this)?"Timer canceled.":"There’s no timer running.");return;
         }
+        if(runSkill(LocalSkills.pick(raw)))return;
         if(cmd.contains("timer")||cmd.contains("countdown")){
             int secs=VoiceIntent.timerSeconds(cmd);
             if(secs>0){
-                TimerBell.set(this,secs);ui.removeCallbacks(localTimer);
-                ui.postDelayed(localTimer,secs*1000L);reply("Timer set.");return;
+                startTimer(secs,false);return;
             }
             reply("Try saying, set a timer for five minutes.");return;
         }
@@ -262,7 +333,7 @@ public final class PetService extends Service {
         }
         if(cmd.startsWith("open ")){openApp(cmd.substring(5));return;}
         if(cmd.equals("help")||cmd.equals("what can you do")){
-            reply("I can set a timer, tell the time, save a note, or open an app. With a local model, you can ask me a question.");return;
+            reply("I can set timers, keep a checklist, save a note, tell the time or date, check your battery, or open an app. Try Start a focus timer, or Add milk to my checklist.");return;
         }
         if(cmd.startsWith("ask my dot")||cmd.startsWith("send to my dot")||cmd.startsWith("tell my dot")){
             reply("I can’t send tasks to your ChatGPT Dot yet. Ask your Dot in ChatGPT.");return;
@@ -284,6 +355,65 @@ public final class PetService extends Service {
                 });
             }catch(Exception|LinkageError e){post(()->{thinking=false;react(Pose.CONCERN,1200);reply("I couldn’t load that offline model.");});}
         });
+    }
+    private void startTimer(int seconds,boolean focus){
+        boolean replacing=TimerBell.active(this);
+        TimerBell.set(this,seconds,focus);
+        ui.removeCallbacks(localTimer);ui.postDelayed(localTimer,seconds*1000L);
+        String length=seconds%60==0?seconds/60+(seconds==60?" minute":" minutes"):seconds+(seconds==1?" second":" seconds");
+        reply((focus?"Focus timer":"Timer")+" set for "+length+(replacing?". It replaces your previous timer.":"."));
+    }
+    private List<String> checklist(){
+        ArrayList<String> items=new ArrayList<>();
+        try{
+            org.json.JSONArray json=new org.json.JSONArray(prefs.getString("checklist","[]"));
+            for(int i=0;i<Math.min(json.length(),25);i++){
+                String value=json.optString(i,"");if(!value.isEmpty())items.add(value);
+            }
+        }catch(org.json.JSONException ignored){}
+        return items;
+    }
+    private void writeChecklist(List<String> items){
+        prefs.edit().putString("checklist",new org.json.JSONArray(items).toString()).apply();
+    }
+    private boolean runSkill(LocalSkills.Choice skill){
+        switch(skill.kind){
+            case DATE:
+                reply("Today is "+DateFormat.getDateInstance(DateFormat.FULL).format(new Date())+".");return true;
+            case BATTERY:
+                BatteryManager battery=getSystemService(BatteryManager.class);
+                int percentage=battery==null?-1:battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+                reply(percentage>=0&&percentage<=100?"Your battery is at "+percentage+" percent.":"I couldn’t read your battery level.");return true;
+            case FOCUS:
+                if(skill.seconds<1)reply("Try saying Start a focus timer for twenty five minutes.");
+                else startTimer(skill.seconds,true);
+                return true;
+            case ADD_ITEM:{
+                List<String> items=checklist();
+                if(VoiceIntent.normalize(skill.item).isEmpty())reply("What should I add? Try Add milk to my checklist.");
+                else if(LocalSkills.itemIndex(items,skill.item)>=0)reply(skill.item+" is already on your checklist.");
+                else if(items.size()>=25)reply("Your checklist is full. Check off an item first.");
+                else {items.add(skill.item);writeChecklist(items);reply("Added "+skill.item+" to your checklist.");}
+                return true;
+            }
+            case SHOW_LIST:{
+                List<String> items=checklist();
+                if(items.isEmpty())reply("Your checklist is empty.");
+                else{
+                    List<String> first=items.subList(0,Math.min(7,items.size()));
+                    String other=items.size()>first.size()?". And "+(items.size()-first.size())+" more; the full list is in Jerry’s settings.":".";
+                    reply("On your checklist: "+String.join(", ",first)+other);
+                }
+                return true;
+            }
+            case CHECK_OFF:{
+                List<String> items=checklist();int index=LocalSkills.itemIndex(items,skill.item);
+                if(index<0)reply("I couldn’t find "+skill.item+" on your checklist.");
+                else {String removed=items.remove(index);writeChecklist(items);reply("Checked off "+removed+".");}
+                return true;
+            }
+            default:return false;
+        }
     }
     private void openApp(String requested){
         Intent filter=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -316,6 +446,7 @@ public final class PetService extends Service {
                     @Override public void onRangeStart(String id,int from,int end,int frame){post(()->{
                         if(id.equals(utterance)&&from>=0&&from<line.length()){
                             mouth=JerryMotion.mouthFor(line.charAt(from));lastMouth=SystemClock.uptimeMillis();
+                            rangeAt=lastMouth;showSpeechPage(from);
                         }
                     });}
                     void done(String id){post(()->{if(id.equals(utterance))finishVoice();});}
@@ -327,23 +458,47 @@ public final class PetService extends Service {
     private void reply(String message){
         touch();
         if(!chosen){pending=message;return;}
-        if(chosenVoice==null){react(Pose.CONCERN,1200);state("Install an offline Android voice for spoken replies");return;}
-        line=message.substring(0,Math.min(message.length(),850));utterance="jerry-"+(++voiceSeq);
-        speaking=true;
-        mouth=-1;
+        line=message.substring(0,Math.min(message.length(),850));
+        speechPages=CaptionText.split(line,132);speechPage=-1;rangeAt=0;replyStart=SystemClock.uptimeMillis();
+        showSpeechPage(0);
+        if(chosenVoice==null){
+            cloud("JERRY  ·  AUDIO UNAVAILABLE",speechPages.isEmpty()?message:speechPages.get(0).text,4700);
+            react(Pose.CONCERN,1200);state("Install an offline Android voice for spoken replies");return;
+        }
+        utterance="jerry-"+(++voiceSeq);speaking=true;mouth=-1;
         if(tts.speak(line,TextToSpeech.QUEUE_FLUSH,null,utterance)==TextToSpeech.ERROR)finishVoice();
         else {ui.removeCallbacks(endVoice);ui.postDelayed(endVoice,46_000);}
     }
+    private void showSpeechPage(int charOffset){
+        int next=CaptionText.index(speechPages,charOffset);
+        if(next<0||next==speechPage)return;
+        speechPage=next;
+        String pageTag=speechPages.size()>1?"  ·  "+(next+1)+"/"+speechPages.size():"";
+        cloud("JERRY"+pageTag,speechPages.get(next).text,0);
+    }
     private void finishVoice(){
         ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";mouth=-1;
+        if(!cloudText.isEmpty())cloud(cloudTitle,cloudText,2100);
         touch();react(Pose.PROUD,650);
     }
     private class Mouse extends View{
         final JerryArt art=new JerryArt();
+        private int dragX,dragY;
+        private long tapsCount;
         private final GestureDetector taps=new GestureDetector(PetService.this,new GestureDetector.SimpleOnGestureListener(){
-            @Override public boolean onDown(MotionEvent e){return true;}
+            @Override public boolean onDown(MotionEvent e){if(visible)touch();return true;}
+            @Override public boolean onScroll(MotionEvent first,MotionEvent current,float distanceX,float distanceY){
+                if(!visible||walking||params==null||first==null||current==null)return false;
+                if(!dragging){dragging=true;dragX=params.x;dragY=params.y;}
+                Rect area=safe();
+                params.x=Math.max(area.left,Math.min(area.right-params.width,dragX+Math.round(current.getRawX()-first.getRawX())));
+                params.y=Math.max(area.top,Math.min(area.bottom-params.height,dragY+Math.round(current.getRawY()-first.getRawY())));
+                try{windows.updateViewLayout(Mouse.this,params);if(cloud!=null)placeCloud(false);}
+                catch(RuntimeException ignored){}
+                touch();return true;
+            }
             @Override public boolean onSingleTapConfirmed(MotionEvent e){
-                if(visible&&!walking&&!speaking&&!thinking&&!listening&&!startingMic){touch();react(Pose.WAVE,800);}
+                if(visible&&!walking&&!speaking&&!thinking&&!listening&&!startingMic){touch();react(JerryMotion.tap(tapsCount++),840);}
                 return true;
             }
             @Override public boolean onDoubleTap(MotionEvent e){requestMic();return true;}
@@ -353,16 +508,24 @@ public final class PetService extends Service {
             setContentDescription("Jerry. Double-tap to say one command.");
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
-        @Override public boolean onTouchEvent(MotionEvent event){return taps.onTouchEvent(event)||event.getActionMasked()!=MotionEvent.ACTION_OUTSIDE;}
+        @Override public boolean onTouchEvent(MotionEvent event){
+            boolean used=taps.onTouchEvent(event);
+            int action=event.getActionMasked();
+            if((action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)&&dragging){
+                dragging=false;if(!listening&&!speaking)react(Pose.WAVE,420);
+            }
+            return used||action!=MotionEvent.ACTION_OUTSIDE;
+        }
         @Override public boolean performAccessibilityAction(int action,Bundle args){
             if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK){requestMic();return true;}
             return super.performAccessibilityAction(action,args);
         }
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
-            Pose current=walking?Pose.WALK:JerryMotion.select(false,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
+            Pose current=walking?Pose.WALK:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
             float cue=now-lastMouth<195?mouth:-1;
-            art.draw(c,getWidth(),getHeight(),now,current,direction,cue);
+            art.draw(c,getWidth(),getHeight(),now,current,direction,cue,reduced());
+            if(isShown()){if(reduced()&&!speaking)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
         }
     }
     @Override public void onDestroy(){
@@ -370,7 +533,7 @@ public final class PetService extends Service {
         if(active==this)active=null;
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
-        brain.shutdownNow();ui.removeCallbacksAndMessages(null);stopMovement();dropMouse();
+        brain.shutdownNow();ui.removeCallbacksAndMessages(null);stopMovement();dropCloud();dropMouse();
         status="Jerry is tucked away";
         super.onDestroy();
     }
