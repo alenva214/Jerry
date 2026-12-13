@@ -792,13 +792,18 @@ public final class PetService extends Service {
         chosenVoice=null;chosen=false;
         loadVoice();
     }
-    private void loadVoice(){
+    private void loadVoice(){loadVoice(VoiceEngineChoice.selected(this));}
+    private void loadVoice(String engine){
         final int setup=++voiceSetup;
         tts=new TextToSpeech(this,code->post(()->{
             if(setup!=voiceSetup)return;
+            if(code==TextToSpeech.SUCCESS&&tts!=null)refreshVoice();
+            if(engine!=null&&(code!=TextToSpeech.SUCCESS||chosenVoice==null)){
+                if(tts!=null)tts.shutdown();
+                loadVoice(null);return;
+            }
             chosen=true;
             if(code==TextToSpeech.SUCCESS&&tts!=null){
-                refreshVoice();
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
                     @Override public void onStart(String id){
                         lipTrack.started(id,SystemClock.uptimeMillis());
@@ -823,7 +828,7 @@ public final class PetService extends Service {
                 });
             }
             if(!pending.isEmpty()){String message=pending;pending="";if(visible)speakReply(message);}
-        }),VoiceEngineChoice.selected(this));
+        }),engine);
     }
     private void reply(String message){routeReply(typedCommand,message);}
     private void routeReply(boolean textOnly,String message){

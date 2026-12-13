@@ -98,6 +98,6 @@ print("Chat archive: separate sessions, local text-only records, and manual chat
 voice_choice=(sources / "VoiceEngineChoice.java").read_text()
 assert "com.k2fsa.sherpa.onnx.tts.engine" in voice_choice
 assert "TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE" in voice_choice
-assert "VoiceEngineChoice.selected(this)" in pet and "reloadVoiceEngine()" in pet
+assert "VoiceEngineChoice.selected(this)" in pet and "reloadVoiceEngine()" in pet and "loadVoice(null);return;" in pet
 assert "isNetworkConnectionRequired()" in (sources / "DeviceVoice.java").read_text()
 print("Reusable voice engine: installed Android service selection, offline voices and default fallback")
