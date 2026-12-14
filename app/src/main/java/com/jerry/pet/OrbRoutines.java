@@ -16,10 +16,11 @@ final class OrbRoutines {
     private final RoutineStore store;
     private final Runnable touch,screenshot,chooseImage,markScreen,markCurrent;
     private final Consumer<String> result;
+    private final java.util.function.BooleanSupplier clearImage;
     private LinearLayout page,content;
 
-    OrbRoutines(Context c,MiniChat chat,Runnable touch,Runnable screenshot,Runnable chooseImage,Runnable markScreen,Runnable markCurrent,Consumer<String> result){
-        this.c=c;this.chat=chat;this.touch=touch;this.screenshot=screenshot;this.chooseImage=chooseImage;this.markScreen=markScreen;this.markCurrent=markCurrent;this.result=result;store=new RoutineStore(c);
+    OrbRoutines(Context c,MiniChat chat,Runnable touch,Runnable screenshot,Runnable chooseImage,Runnable markScreen,Runnable markCurrent,java.util.function.BooleanSupplier clearImage,Consumer<String> result){
+        this.c=c;this.chat=chat;this.touch=touch;this.screenshot=screenshot;this.chooseImage=chooseImage;this.markScreen=markScreen;this.markCurrent=markCurrent;this.clearImage=clearImage;this.result=result;store=new RoutineStore(c);
     }
     private void page(String title,Runnable back){
         page=new LinearLayout(c);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(2),dp(4),dp(2),dp(8));content=page;
@@ -31,7 +32,11 @@ final class OrbRoutines {
         button("Teach or run a routine",this::library);
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
-        button("Mark current screenshot",markCurrent);
+        if(ImageHold.hasImage()){
+            label("Image in this chat · included with follow-up questions",13);
+            button("Mark current screenshot",markCurrent);
+            button("Remove current image",()->{if(clearImage.getAsBoolean())tools();});
+        }else label("No image in this chat",13);
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
         chat.showInline(page);

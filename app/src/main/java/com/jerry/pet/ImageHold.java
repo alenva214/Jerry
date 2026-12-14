@@ -26,6 +26,7 @@ final class ImageHold {
         }
     }
     static void supply(Bitmap image){clear();pending=image;}
+    static boolean hasImage(){return pending!=null&&!pending.isRecycled();}
     static long version(){return version;}
     static Bitmap snapshot(){
         if(pending==null||pending.isRecycled())return null;

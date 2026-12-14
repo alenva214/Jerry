@@ -14,3 +14,8 @@ assert 'button(this,"Save a copy",this::saveCopy)' in markup and 'IS_PENDING,1' 
 assert 'ACTION_VIEW' not in markup and 'http' not in markup.split('package com.jerry.pet;',1)[1]
 assert 'android.permission.WRITE_EXTERNAL_STORAGE' not in manifest.read_text()
 print('Floating markup: same-chat action, transient capture, explicit local PNG export')
+
+assert 'if(ImageHold.hasImage())' in orbit and 'Remove current image' in orbit
+clear=pet[pet.index('private boolean clearCurrentImage()'):pet.index('private void markCurrentScreenshot()')]
+assert 'ImageHold.clear()' in clear and 'thinking' in clear and 'capturingScreen' in clear
+assert 'LocalChatMedia' not in clear and 'ChatArchive' not in clear

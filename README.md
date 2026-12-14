@@ -1,5 +1,9 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.0.6
+
+- Floating Friday → **≡** shows whether an image is attached to the current chat. Use **Remove current image** before asking an unrelated question. This clears temporary image context, not anything already saved to Pictures or chat history.
+
 ## Friday 8.0.5
 
 The Android app is now **Friday**. The pearl-white robot, icon, expressions, screenshot editor, chats, and app package are unchanged. The manual tile is now **Wake Friday**. Older notes below use the name EMO for their original versions; look for Friday in the current app.

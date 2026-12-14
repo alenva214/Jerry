@@ -710,6 +710,13 @@ public final class PetService extends Service {
         pickerChat=null;
         if(chat.equals(overlayChat))touch();
     }
+    private boolean clearCurrentImage(){
+        if(!visible||overlayChat==null||thinking||fullChatBusy()||capturingScreen){
+            hint("Wait for the current reply or capture first.");return false;
+        }
+        ImageHold.clear();touch();
+        return true;
+    }
     private void markCurrentScreenshot(){
         Bitmap screenshot=ImageHold.snapshot();
         if(screenshot==null){hint("No screenshot in this chat. Try Capture & mark screen.");return;}
@@ -748,7 +755,7 @@ public final class PetService extends Service {
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
         try{
             miniChat.show(anchor,false);
-            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,this::chooseFloatingImage,this::requestMarkedScreen,this::markCurrentScreenshot,message->{
+            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,this::chooseFloatingImage,this::requestMarkedScreen,this::markCurrentScreenshot,this::clearCurrentImage,message->{
                 archive(overlayChat,false,message);
                 hint(message);
             });
