@@ -20,3 +20,6 @@ assert 'ToolKt.tool(proposal)' in gemma and 'getToolCalls()' in gemma
 assert 'new SamplerConfig(1,1.0,0.1,42),false' in gemma
 assert 'execute(String ignored){throw new UnsupportedOperationException' in gemma
 assert 'runConfirmed' not in gemma
+assert 'CompanionPrompts.chat(ProfileScope.of(c))' in gemma
+assert 'CompanionPrompts.planner(ProfileScope.of(c))' in gemma
+assert 'new ConversationConfig(instructions,Collections.emptyList(),tools' in gemma

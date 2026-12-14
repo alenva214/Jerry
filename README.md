@@ -1,5 +1,9 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.1.2: Character instructions and agent guidance
+
+Every fresh Gemma chat starts with instructions for the selected profile. Jarvis stays precise and understated; Friday is warmer and more playful. Both identify the goal, ask when a detail matters, and distinguish a plan from what actually ran. Workflow drafting uses a separate bounded prompt. Transcription and pointer detection retain their narrow machine prompts. Read the prompts in [CompanionPrompts.java](app/src/main/java/com/jerry/pet/CompanionPrompts.java).
+
 ## Friday 8.1.1: Open-source local workflow drafting
 
 Workflow drafting now uses [LiteRT-LM manual tool calling](https://developers.google.com/edge/litert-lm/android#manual-tool-calling). Gemma proposes a typed list of steps offline. Friday validates and shows the editable draft; only your **Run reviewed workflow** tap can dispatch approved steps. No new Android permissions, model download, or cloud account.

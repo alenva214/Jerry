@@ -54,3 +54,5 @@ java -cp "$out" com.jerry.pet.BoundedWorkflowTest
 python3 tests/check-profile-workflows.py
 javac -cp "$out" -d "$out" app/src/main/java/com/jerry/pet/WorkflowProposal.java tests/WorkflowProposalTest.java
 java -cp "$out" com.jerry.pet.WorkflowProposalTest
+javac -cp "$out" -d "$out" app/src/main/java/com/jerry/pet/CompanionPrompts.java tests/CompanionPromptsTest.java
+java -cp "$out" com.jerry.pet.CompanionPromptsTest
