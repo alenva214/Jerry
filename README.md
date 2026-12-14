@@ -1,5 +1,11 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.2.5: Gemma supervises free cloud consultation
+
+For eligible chat turns with automatic OpenRouter enabled, on-device Gemma decides whether to answer alone or get a draft from OpenRouter. The draft returns to Gemma for the final answer. Only current eligible text goes to OpenRouter. A failed consultation falls back to a local answer. Explicit **Ask OpenRouter:** still requests a direct cloud reply. Reviewed phone actions are a separate path and cannot be run by OpenRouter.
+
+Implements the [LangGraph supervisor pattern](https://github.com/langchain-ai/langgraph-supervisor-py) with the Android app’s existing [LangGraph4j](https://github.com/langgraph4j/langgraph4j) runtime. This is a bounded Android implementation, not the Python package: at most one advisory stage with the existing free-model fallback policy, no external tools or browsing, no recursive re-delegation.
+
 ## Friday 8.2.4: Manage saved routines in the floating companion
 
 Open **Tools → Teach or run a routine → Review routine** to preview, edit, or remove it without opening Dashboard. Removal requires a separate confirmation, disables the pinned shortcut, and leaves running timers alone.

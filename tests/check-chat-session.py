@@ -40,7 +40,7 @@ assert "miniChat.sync(ChatArchive.read(this,overlayChat))" in floating
 assert "openFull.run()" in mini and "ChatActivity.launch(this,overlayChat)" in floating
 assert "requested=PetService.activeChatId()" in full
 assert "ChatArchive.append(app,thread,false,answer.trim(),turn)" in full
-assert "if(!picked&&isLive())attached=ImageHold.snapshot(this);" in full
+assert "if(hasActiveImage)attached=ImageHold.snapshot(this);" in full
 assert "ImageHold.clear(PetService.this);try{ChatArchive.end(this,id);}" in floating
 assert "ChatArchive.revision" in full and "fullChatBusy()" in floating
 assert 'ALTER TABLE messages ADD COLUMN turn TEXT' in archive
