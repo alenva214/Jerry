@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.vosk.Model;
@@ -28,7 +29,10 @@ final class FridayWakeword implements AutoCloseable {
         model = new Model(prepare(context, alive));
         boolean ready = false;
         try {
-            recognizer = new Recognizer(model, 16000f, FridayPhrase.GRAMMAR);
+            Recognizer candidate = new Recognizer(model, 16000f, FridayPhrase.GRAMMAR);
+            try { candidate.setWords(true); }
+            catch (RuntimeException | LinkageError e) { candidate.close(); throw e; }
+            recognizer = candidate;
             ready = true;
         } finally {
             if (!ready) model.close();
@@ -36,8 +40,13 @@ final class FridayWakeword implements AutoCloseable {
     }
 
     boolean accept(short[] pcm) throws JSONException {
-        return recognizer.acceptWaveForm(pcm, pcm.length)
-            && FridayPhrase.matches(new JSONObject(recognizer.getResult()).optString("text"));
+        if (!recognizer.acceptWaveForm(pcm, pcm.length)) return false;
+        JSONObject result = new JSONObject(recognizer.getResult());
+        JSONArray words = result.optJSONArray("result");
+        if (words == null || words.length() != 2) return false;
+        JSONObject first = words.optJSONObject(0), second = words.optJSONObject(1);
+        return first != null && second != null && FridayPhrase.matches(result.optString("text"),
+            first.optString("word"), first.optDouble("conf"), second.optString("word"), second.optDouble("conf"));
     }
 
     @Override public void close() {

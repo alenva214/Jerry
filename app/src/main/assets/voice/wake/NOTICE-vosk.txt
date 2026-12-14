@@ -2,4 +2,5 @@ Vosk Android 0.3.47, Apache 2.0 (Alpha Cephei / Vosk contributors).
 https://github.com/alphacep/vosk-api
 Unmodified vosk-model-small-en-us-0.15, Apache 2.0.
 https://alphacephei.com/vosk/models
-JNA is distributed with Vosk Android as a Maven dependency and carries its own license.
+JNA 5.13.0 (JNA contributors), distributed under the Apache 2.0 option.
+https://github.com/java-native-access/jna/tree/5.13.0
