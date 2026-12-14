@@ -99,11 +99,11 @@ final class OrbRoutines {
         String original=String.join("\n",steps);
         reviewWorkflow(plan(original),original);
     }
-    void offerCloud(GeminiChoice model,String text,Runnable approved,Runnable local){
+    void offerCloud(String text,Runnable approved,Runnable local){
         page("Review cloud message",chat::endInline);
-        label("Send only the text below to "+model.label+". No files, audio or chat history go with it.",13);
+        label("Send only the text below to "+OpenRouterCloud.LABEL+". No files, audio or chat history go with it.",13);
         label(text,14);
-        button("Send to "+model.provider(),()->{chat.endInline();approved.run();});
+        button("Send to OpenRouter",()->{chat.endInline();approved.run();});
         button("Keep it local",()->{chat.endInline();local.run();});
         chat.showInline(page);
     }

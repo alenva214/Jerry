@@ -32,19 +32,22 @@ assert 'org.bsc.langgraph4j:langgraph4j-core:1.8.24' in Path("app/build.gradle")
 router=body("GraphMessageRouter")
 pet=body("PetService")
 full=body("ChatActivity")
-network=body("CloudGemini")
+network=body("OpenRouterCloud")
 vault=body("CloudKeyVault")
 assert '.addConditionalEdges(' in router and 'if(hasImage)' in router
 assert 'GraphMessageRouter.pick(raw' in pet and 'GraphMessageRouter.pick(raw' in full
 assert 'handle(text);' in pet and 'try{handle(raw);}' in pet
 assert 'panel.offerCloud(' in pet and 'setPositiveButton("Send to provider"' in full
-assert 'CloudGemini.send(CloudKeyVault.load(scope,model),model,exactText,false)' in pet
+assert 'OpenRouterCloud.send(CloudKeyVault.load(scope),exactText,false)' in pet
 assert 'setInstanceFollowRedirects(false)' in network and 'x-goog-api-key' in network
-assert 'generativelanguage.googleapis.com/v1beta/models/' in network and ':generateContent' in network
+assert 'openrouter.ai/api/v1/chat/completions' in network
 assert 'getNoBackupFilesDir()' in vault and 'AES/GCM/NoPadding' in vault
 assert 'setSaveEnabled(false)' in body("MainActivity") and 'FLAG_SECURE' in body("MainActivity")
 print("Cloud boundary: opt-in current text, confirm tap, fixed TLS endpoint, encrypted local vault")
-assert 'https://api.groq.com/openai/v1/chat/completions' in network
-assert 'if(model.groq())connection.setRequestProperty("Authorization","Bearer "+key)' in network
-assert 'cloud-groq-key-' in vault and 'cloud-key-' in vault
-assert 'openai/gpt-oss-120b' in body('GeminiChoice')
+assert 'connection.setRequestProperty("Authorization","Bearer "+key)' in network
+assert 'openrouter-key-' in vault and 'openrouter/free' in network
+assert 'put("prompt",0).put("completion",0).put("request",0)' in network
+assert 'put("allow_fallbacks",false)' in network
+assert "api.groq.com" not in network and "generativelanguage.googleapis.com" not in network
+assert not (src/"CloudGemini.java").exists()
+print("Only OpenRouter Free; zero-price limits, no cloud fallback")

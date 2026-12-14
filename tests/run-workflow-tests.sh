@@ -20,3 +20,7 @@ java -cp "$cp" com.jerry.pet.WorkflowProposalTest
 java -cp "$cp" com.jerry.pet.MessageRouteTest
 java -cp "$cp" com.jerry.pet.GraphMessageRouterTest
 python3 tests/check-profile-workflows.py
+
+fetch org/json/json/20240303/json-20240303.jar json.jar 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
+javac -cp "$out/json.jar" -d "$out" app/src/main/java/com/jerry/pet/OpenRouterCloud.java tests/OpenRouterCloudTest.java
+java -cp "$out/json.jar:$out" com.jerry.pet.OpenRouterCloudTest

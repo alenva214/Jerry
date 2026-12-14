@@ -231,7 +231,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
 
     private void send(){
         String raw=composer.getText().toString().trim();
-        if(CloudGemini.looksCredential(raw)){notice("That looks like a secret. Use Dashboard → Cloud models.");return;}
+        if(OpenRouterCloud.looksCredential(raw)){notice("That looks like a secret. Use Dashboard → Cloud models.");return;}
+        if(MessageRoute.unavailableProvider(raw)){notice("Only OpenRouter Free is available for cloud replies. Nothing was sent.");return;}
         boolean attached=image!=null||(isLive()&&ImageHold.hasImage(this));
         MessageRoute.Decision decision=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),attached);
         if(decision.kind==MessageRoute.Kind.WORKFLOW_REVIEW){offerWorkflow(raw,decision);return;}
@@ -263,9 +264,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void offerCloud(String raw,String text){
         String thread=id;
-        GeminiChoice model=CloudKeyVault.pick(this,raw);
-        new AlertDialog.Builder(this).setTitle("Send to "+model.label+"?")
-            .setMessage("Only this text goes to "+model.provider()+". No audio, attachments, or chat history:\n\n"+text)
+        new AlertDialog.Builder(this).setTitle("Send to "+OpenRouterCloud.LABEL+"?")
+            .setMessage("Only this text goes to OpenRouter. No audio, attachments, or chat history:\n\n"+text)
             .setNeutralButton("Keep local",(dlg,which)->{if(reviewMatches(thread,raw))sendLocal();})
             .setNegativeButton("Cancel",null)
             .setPositiveButton("Send to provider",(dlg,which)->{
@@ -277,8 +277,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 BRAIN.execute(()->{
                     try{
                         if(!hasThread(scope,thread))return;
-                        CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope,model),model,text,false);
-                        if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+model.label+"] "+result.text);
+                        OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),text,false);
+                        if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+OpenRouterCloud.LABEL+"] "+result.text);
                         else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
                     }finally{BUSY.remove(thread);}
                 });

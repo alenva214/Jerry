@@ -1,10 +1,14 @@
 # Friday · offline Android desk-robot companion
 
-## Friday 8.2.1: Personal Groq keys and GPT-OSS
+## Friday 8.2.2: Free-only cloud option
+
+Local Gemma stays the default. The only cloud option is [OpenRouter Free](https://openrouter.ai/docs/guides/routing/routers/free-router), with zero price limits on prompt, completion and request and no paid fallback. In **Dashboard → OpenRouter Free**, save your own key and use **Test OpenRouter connection**. Use **Ask OpenRouter: …** to request a cloud reply or turn on suggestions for longer, complex requests. Approve the exact text before sending; audio, screenshots and history stay on device. Groq and Gemini cloud are no longer available in this build. Older stored keys can be removed from the current profile in Dashboard.
+
+## Friday 8.2.1: Personal Groq keys and GPT-OSS (historical)
 
 **Dashboard → Cloud models** now has distinct Gemini and [Groq](https://console.groq.com/docs/models) key and connection-test controls. Choose **Groq · GPT-OSS 120B** (or **Groq · Llama 3.1 8B**) as the preferred cloud route, or ask **“Ask Groq: …”**. The approval names the exact cloud model and shows what text it will receive. No key is included in the app, no provider fallback sends a request to a second service, and local voice transcription stays local.
 
-## Friday 8.2.0: Local-first message routing and personal Gemini keys
+## Friday 8.2.0: Local-first message routing and personal Gemini keys (historical)
 
 - In either profile's **Dashboard → Cloud models**, save a fresh personal Gemini key, choose a cloud model and tap **Test Gemini connection**. The test sends only “Reply exactly OK”. Keys are encrypted with Android Keystore, kept out of Android backups and not included in source or APKs. Personal BYOK only; shared production credentials belong on a server.
 - Normal typed requests and locally transcribed speech use the same LangGraph4j route. Regular questions stay on-device; a supported multi-action request opens a review; an explicit **Ask Gemini: ...** or an eligible difficult question can offer cloud review. Keep Local, cancel, or approve the **exact current text** before any upload. No attachments, audio, history, tool calls or silent fallback are sent. Suggested cloud routing starts off.

@@ -15,7 +15,7 @@ final class MessageRoute {
         }
     }
     private static final Decision LOCAL=new Decision(Kind.LOCAL,Collections.emptyList(),null);
-    private static final Pattern EXPLICIT=Pattern.compile("(?i)^(?:ask (?:gemini|groq|the cloud)|use (?:gemini|groq|the cloud))(?:\\s*:\\s*|\\s+(?:to\\s+)?)(.+)$");
+    private static final Pattern EXPLICIT=Pattern.compile("(?i)^(?:ask (?:openrouter|the cloud)|use (?:openrouter|the cloud))(?:\\s*:\\s*|\\s+(?:to\\s+)?)(.+)$");
     private static final Pattern SPLIT=Pattern.compile("\\s*,\\s*(?=(?:show|open|set|start|change|call|send|tap|click)\\b)|\\s*,?\\s+and then\\s+|\\s*,\\s*then\\s+|\\s+then\\s+|\\s*,?\\s+and\\s+",Pattern.CASE_INSENSITIVE);
     private static final Pattern TIMER=Pattern.compile("(?:(?:start|set) (?:a |an )?)?timer(?: for)? ([0-9]{1,3})(?:\\s*(?:minutes?|mins?))?");
     private static final Pattern DURATION=Pattern.compile("(?:start|set) (?:a |an )?([0-9]{1,3})[ -]minutes? timer");
@@ -29,12 +29,8 @@ final class MessageRoute {
             &&s.indexOf('"')<0&&s.indexOf('“')<0&&s.indexOf('”')<0&&s.indexOf('‘')<0
             &&s.indexOf((char)96)<0&&!s.startsWith("'")&&!s.endsWith("'");
     }
-    static String namedProvider(String raw){
-        if(!explicit(raw))return "";
-        String lower=raw.trim().toLowerCase(Locale.ROOT);
-        if(lower.startsWith("ask groq")||lower.startsWith("use groq"))return "groq";
-        if(lower.startsWith("ask gemini")||lower.startsWith("use gemini"))return "gemini";
-        return "";
+    static boolean unavailableProvider(String raw){
+        return raw!=null&&raw.trim().matches("(?is)^(?:ask|use) (?:groq|gemini)\\b.*");
     }
     static boolean explicit(String raw){return raw!=null&&raw.length()<=1500&&EXPLICIT.matcher(raw.trim()).matches();}
     static boolean looksMixed(String raw){
