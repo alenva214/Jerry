@@ -17,11 +17,13 @@ javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/BoundedWorkflow.java a
  app/src/main/java/com/jerry/pet/WorkflowProposal.java tests/BoundedWorkflowTest.java tests/WorkflowProposalTest.java \
  app/src/main/java/com/jerry/pet/MessageRoute.java app/src/main/java/com/jerry/pet/GraphMessageRouter.java \
  app/src/main/java/com/jerry/pet/OpenRouterCatalog.java app/src/main/java/com/jerry/pet/OpenRouterCloud.java \
- tests/MessageRouteTest.java tests/GraphMessageRouterTest.java tests/OpenRouterCloudTest.java tests/OpenRouterCatalogTest.java
+ tests/MessageRouteTest.java tests/GraphMessageRouterTest.java tests/OpenRouterCloudTest.java tests/OpenRouterCatalogTest.java \
+ app/src/main/java/com/jerry/pet/GraphConsultation.java tests/GraphConsultationTest.java
 java -cp "$cp" com.jerry.pet.BoundedWorkflowTest
 java -cp "$cp" com.jerry.pet.WorkflowProposalTest
 java -cp "$cp" com.jerry.pet.MessageRouteTest
 java -cp "$cp" com.jerry.pet.GraphMessageRouterTest
+java -cp "$cp" com.jerry.pet.GraphConsultationTest
 python3 tests/check-profile-workflows.py
 
 java -cp "$cp" com.jerry.pet.OpenRouterCloudTest

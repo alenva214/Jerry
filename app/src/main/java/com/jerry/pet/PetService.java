@@ -44,7 +44,8 @@ public final class PetService extends Service implements ProfileScope.Owner {
     private SpeechCloud cloud;
     private MiniChat miniChat;
     private boolean typedCommand,archiveError;
-    private String overlayChat,pickerChat;
+    private volatile String overlayChat;
+    private String pickerChat;
     private long pickerOpened;
     static String activeChatId(){
         PetService service=active;
@@ -880,6 +881,11 @@ public final class PetService extends Service implements ProfileScope.Owner {
             }
             return;
         }
+        if(MessageRoute.explicit(raw)){
+            nextArchiveTurn=null;
+            hint("OpenRouter couldn’t use that request. Check your key and remove images or private details. Nothing was sent.");
+            return;
+        }
         if(route.kind==MessageRoute.Kind.WORKFLOW_REVIEW){
             archiveRequest(raw);
             openOrbTools(null,false,false,route,raw);
@@ -1035,10 +1041,12 @@ public final class PetService extends Service implements ProfileScope.Owner {
         if(miniChat!=null)miniChat.busy(true);
         if(!textOnly)cloud("THINKING","Gemma 4 E2B · on device",0);
         final String earlier=savedEarlier;
+        final Context scope=ProfileScope.pin(this);
         final long imageVersion=ImageHold.version(PetService.this);
         brain.execute(()->{
             try{
-                String answer=GemmaBrain.ask(this,question,earlier,image);
+                String answer=CompanionConsultation.reply(scope,question,earlier,image,
+                    ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!ImageHold.hasImage(scope));
                 post(()->{
                     thinking=false;if(miniChat!=null)miniChat.busy(false);
                     if(image!=null&&imageVersion!=ImageHold.version(PetService.this))return;

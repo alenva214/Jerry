@@ -53,7 +53,7 @@ assert all(x not in build for x in ("prepareVoiceAssets", "sherpa", "mediapipe",
 assert "litertlm-android" in build
 assert "GemmaModel.voiceEnabled" not in (sources / "MicSessionService.java").read_text()
 assert "GemmaModel.installed(this)" in (sources / "MicSessionService.java").read_text()
-assert 'GemmaBrain.ask(this,question,earlier,image)' in pet
+assert 'CompanionConsultation.reply(scope,question,earlier,image,' in pet
 assert 'ImageHold.snapshot(PetService.this)' in pet
 print("Gemma boundary: mic released before Gemma-only decoding; no bundled Whisper or legacy model")
 
