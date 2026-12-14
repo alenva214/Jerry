@@ -70,7 +70,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  tiles.addView(first);space(tiles,8);
  LinearLayout second=new LinearLayout(this);second.setOrientation(0);
  dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
- wakeTile=dashboardTile(second,"WAKE WORD","Hey Friday","Off",()->focusSetting("wake_test"));
+ wakeTile=dashboardTile(second,"WAKE WORD","Friday & Jarvis","Off",()->focusSetting("wake_test"));
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
  sleep.addView(label("How long Friday stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
@@ -80,11 +80,13 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(shortcuts,"Dismiss Friday",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  status=label("",13,muted,false);shortcuts.addView(status);
  LinearLayout wake=card();wake.setTag("wake_test");
- wake.addView(label("Hey Friday · Experimental",21,white,true));space(wake,6);
- wake.addView(label("Try “Hey Friday” for up to five minutes. Wait for the listening notification before speaking. A match only summons the robot. If it misses, use the Wake Friday tile.",13,muted,false));space(wake,7);
+ wake.addView(label("Hey Friday & Hey Jarvis",21,white,true));space(wake,6);
+ wake.addView(label("“Hey Friday” brings up the white robot. “Hey Jarvis” brings up the amber orb. Your Appearance setting is still the default when you summon manually.",13,muted,false));space(wake,7);
  wakeStatus=label("Off",13,gold,true);wake.addView(wakeStatus);
- action(wake,"Test “Hey Friday” for 5 minutes",true,()->Toast.makeText(this,HeyJarvisService.activateFriday(this,false),Toast.LENGTH_LONG).show());
- wake.addView(label("Background mode keeps the mic on for offline wake, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent, and listening pauses while the robot is open. Android may ask you to unlock after a match.",13,muted,false));
+ action(wake,"Test both wake phrases for 5 minutes",true,()->Toast.makeText(this,HeyJarvisService.activateBoth(this,false),Toast.LENGTH_LONG).show());
+ wake.addView(label("Both detectors share one mic. Background listening is opt-in, works offline, and pauses while the assistant is open. It can use more battery and may require unlocking your phone. Friday wake detection is experimental.",13,muted,false));
+ action(wake,"Start background listening for both",false,()->Toast.makeText(this,HeyJarvisService.activateBoth(this,true),Toast.LENGTH_LONG).show());
+ action(wake,"Test “Hey Friday” for 5 minutes",false,()->Toast.makeText(this,HeyJarvisService.activateFriday(this,false),Toast.LENGTH_LONG).show());
  action(wake,"Start background “Hey Friday”",false,()->Toast.makeText(this,HeyJarvisService.activateFriday(this,true),Toast.LENGTH_LONG).show());
  action(wake,"Test legacy “Hey Jarvis”",false,()->Toast.makeText(this,HeyJarvisService.activate(this),Toast.LENGTH_LONG).show());
  action(wake,"Start legacy wake listening",false,()->Toast.makeText(this,HeyJarvisService.activate(this,true),Toast.LENGTH_LONG).show());

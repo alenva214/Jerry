@@ -20,6 +20,7 @@ public final class WakeJerryActivity extends Activity {
     static final String ACTION_WAKE = "com.jerry.pet.WAKE_NOW";
     static final String EXTRA_LISTEN="com.jerry.pet.LISTEN_NOW";
     static final String EXTRA_SESSION="com.jerry.pet.MIC_REQUEST";
+    static final String EXTRA_LOOK = "com.jerry.pet.WAKE_LOOK";
     static final String EXTRA_REPLY = "com.jerry.pet.WAKE_REPLY";
     static Intent launch(Context context) {
         return new Intent(context, WakeJerryActivity.class)
@@ -38,7 +39,8 @@ public final class WakeJerryActivity extends Activity {
             setContentView(new android.view.View(this));return;
         }
         TextView loading = new TextView(this);
-        loading.setText(wantsMic()?"Preparing the microphone…":"Here comes Friday…");
+        CompanionLook look=WakeMode.overrideLook(getIntent().getStringExtra(EXTRA_LOOK));
+        loading.setText(look==CompanionLook.JARVIS?"Here comes Jarvis…":"Here comes Friday…");
         loading.setTextColor(0xfffaf5ef);
         loading.setTextSize(17);
         loading.setGravity(Gravity.CENTER);
@@ -78,7 +80,8 @@ public final class WakeJerryActivity extends Activity {
                 overlay.beginListening(this,response,getIntent().getIntExtra(EXTRA_SESSION,0));
             }else{
                 startForegroundService(new Intent(this, PetService.class)
-                    .setAction(ACTION_WAKE).putExtra(EXTRA_REPLY, response));
+                    .setAction(ACTION_WAKE).putExtra(EXTRA_REPLY, response)
+                    .putExtra(EXTRA_LOOK,getIntent().getStringExtra(EXTRA_LOOK)));
             }
             ui.postDelayed(timeout, 30_000);
         } catch (RuntimeException e) {

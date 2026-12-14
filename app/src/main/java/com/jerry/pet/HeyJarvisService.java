@@ -20,7 +20,7 @@ public final class HeyJarvisService extends Service {
     private static final String CHANNEL = "jarvis_wake_trial";
     private static final String ACTION_ARM = "com.jerry.pet.arm_livekit_trial";
     private static final String ACTION_ARM_BACKGROUND = "com.jerry.pet.arm_background_wake";
-    private static final String EXTRA_FRIDAY = "friday_phrase";
+    private static final String EXTRA_MODE = "wake_phrase_mode";
     private static final String ACTION_STOP = "com.jerry.pet.stop_livekit_trial";
     private static final String MODEL = "voice/wake/hey_jarvis.onnx";
     private static final int MODEL_BYTES = 7406177;
@@ -29,7 +29,9 @@ public final class HeyJarvisService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Object micLock = new Object();
     private volatile boolean cancelled, listening;
-    private boolean receiverRegistered, handoff, background, worker, friday;
+    private boolean receiverRegistered, handoff, background, worker;
+    private WakeMode mode=WakeMode.JARVIS;
+    private CompanionLook pendingLook;
     private volatile int generation;
     private final WakeLatch lockedHit = new WakeLatch();
     private final Runnable resume = this::maybeListen;
@@ -49,7 +51,8 @@ public final class HeyJarvisService extends Service {
     private PowerManager.WakeLock cpu;
     private long deadline;
     private final Runnable expire = this::terminate;
-    private final Runnable handoffTimeout = () -> finishHandoff(false);
+    private CompanionLook handoffLook;
+    private final Runnable handoffTimeout = () -> finishHandoff(false,handoffLook);
     private final BroadcastReceiver screenOff = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if(Intent.ACTION_SCREEN_OFF.equals(intent.getAction())&&!background)terminate();
@@ -59,9 +62,10 @@ public final class HeyJarvisService extends Service {
 
     /** Only call this after a visible, explicit Activity click. Permission grants don't arm the mic. */
     static String activate(Activity activity) {return activate(activity,false);}
-    static String activate(Activity activity,boolean background) {return activate(activity,background,false);}
-    static String activateFriday(Activity activity,boolean background) {return activate(activity,background,true);}
-    private static String activate(Activity activity,boolean background,boolean friday) {
+    static String activate(Activity activity,boolean background) {return activate(activity,background,WakeMode.JARVIS);}
+    static String activateFriday(Activity activity,boolean background) {return activate(activity,background,WakeMode.FRIDAY);}
+    static String activateBoth(Activity activity,boolean background) {return activate(activity,background,WakeMode.BOTH);}
+    private static String activate(Activity activity,boolean background,WakeMode mode) {
         if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus())
             return "Open Friday and tap Start while the app is visible.";
         if(active!=null)return "Wake listening is already on. Stop it first to switch modes.";
@@ -81,7 +85,7 @@ public final class HeyJarvisService extends Service {
         try {
             createChannel(nm);
             if (!notifAllowed(nm)) return "Allow Friday’s wake notifications in Android settings first.";
-            activity.startForegroundService(new Intent(activity,HeyJarvisService.class).setAction(background?ACTION_ARM_BACKGROUND:ACTION_ARM).putExtra(EXTRA_FRIDAY,friday));
+            activity.startForegroundService(new Intent(activity,HeyJarvisService.class).setAction(background?ACTION_ARM_BACKGROUND:ACTION_ARM).putExtra(EXTRA_MODE,mode.name()));
             return background?"Background wake is starting. Look for the listening notification.":"Starting the five-minute wake trial. Wait for the Listening notification.";
         } catch (RuntimeException ex) {
             return "Android blocked wake listening. Keep Friday open and tap Start again.";
@@ -97,7 +101,7 @@ public final class HeyJarvisService extends Service {
         HeyJarvisService service=active;
         if(service==null)return "Off · No wake microphone";
         if(service.lockedHit.pending())return "Wake detected · Unlock your phone";
-        if(service.listening)return (service.background?"Background · ":"Test mode · ")+service.phrase();
+        if(service.listening)return (service.background?"Background · ":"Test mode · ")+service.mode.label;
         return service.background?"Background · Mic paused":"Test mode · Starting";
     }
 
@@ -123,7 +127,7 @@ public final class HeyJarvisService extends Service {
     private void pauseForOrb(){
         if(cancelled)return;
         generation++;listening=false;
-        lockedHit.clear();main.removeCallbacks(unlockExpired);
+        lockedHit.clear();pendingLook=null;main.removeCallbacks(unlockExpired);
         main.removeCallbacks(resume);releaseMic();releaseCpu();
         showStatus("Paused while the orb is open • wake mic off");
     }
@@ -157,7 +161,8 @@ public final class HeyJarvisService extends Service {
             createChannel(nm);
             if (!notifAllowed(nm)) { terminate(); return START_NOT_STICKY; }
             background=ACTION_ARM_BACKGROUND.equals(intent.getAction());
-            friday=intent.getBooleanExtra(EXTRA_FRIDAY,false);
+            String requested=intent.getStringExtra(EXTRA_MODE);
+            mode=requested==null?WakeMode.JARVIS:WakeMode.valueOf(requested);
             Notification start = ongoing("Starting the offline wake detector…");
             if (Build.VERSION.SDK_INT >= 30)
                 startForeground(LISTENING_NOTICE, start, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -202,19 +207,18 @@ public final class HeyJarvisService extends Service {
 
     private boolean current(int token){return !cancelled&&generation==token;}
 
-    private String phrase(){return friday?"“Hey Friday”":"“Hey Jarvis”";}
-
     private void listen(int token){
-        boolean hit=false,failed=false;
-        short[] pcm=new short[friday?1600:LiveKitWakeword.SAMPLES];
-        try(FridayWakeword keyword=friday?new FridayWakeword(this,()->current(token)):null;
-            LiveKitWakeword legacy=friday?null:new LiveKitWakeword(readModel())){
+        CompanionLook hit=null;
+        boolean failed=false;
+        short[] pcm=new short[mode.jarvis?LiveKitWakeword.SAMPLES:1600];
+        try(FridayWakeword keyword=mode.friday?new FridayWakeword(this,()->current(token)):null;
+            LiveKitWakeword legacy=mode.jarvis?new LiveKitWakeword(readModel()):null){
             if(!current(token)||(!background&&!unlocked())||SystemClock.elapsedRealtime()>=deadline)return;
             AudioRecord recorder=openMic(token);
             if(recorder==null)return;
             main.post(()->{
                 if(current(token)){
-                    showStatus(background?"Listening offline for "+phrase():phrase()+" • 5-minute limit");
+                    showStatus(background?"Listening offline for "+mode.label:mode.label+" • 5-minute limit");
                     if(!cancelled)listening=true;
                 }
             });
@@ -226,7 +230,10 @@ public final class HeyJarvisService extends Service {
                 if(n<0)throw new IOException("Cannot read microphone");
                 have+=n;
                 if(have==pcm.length){
-                    if(friday?keyword.accept(pcm):gate.add(legacy.accept(pcm))){hit=true;break;}
+                    boolean jarvisHit=legacy!=null&&gate.add(legacy.accept(pcm));
+                    boolean fridayHit=keyword!=null&&keyword.accept(pcm);
+                    hit=mode.match(jarvisHit,fridayHit);
+                    if(hit!=null)break;
                     have=0;
                 }
             }
@@ -234,7 +241,8 @@ public final class HeyJarvisService extends Service {
         finally{
             java.util.Arrays.fill(pcm,(short)0);
             releaseMic();
-            final boolean detected=hit,error=failed;
+            final CompanionLook detected=hit;
+            final boolean error=failed;
             main.post(()->{
                 worker=false;
                 if(cancelled)return;
@@ -243,9 +251,10 @@ public final class HeyJarvisService extends Service {
                     return;
                 }
                 listening=false;
-                if(detected&&SystemClock.elapsedRealtime()<=deadline){
-                    if(unlocked()){summon();return;}
+                if(detected!=null&&SystemClock.elapsedRealtime()<=deadline){
+                    if(unlocked()){summon(detected);return;}
                     if(background){
+                        pendingLook=detected;
                         lockedHit.set(SystemClock.elapsedRealtime());
                         showStatus("Wake detected • unlock within 30 seconds to show the orb");
                         if(!cancelled)main.postDelayed(unlockExpired,WakeLatch.WAIT_MS);
@@ -263,7 +272,8 @@ public final class HeyJarvisService extends Service {
         WakeLatch.Result result=lockedHit.check(SystemClock.elapsedRealtime(),unlocked());
         if(result==WakeLatch.Result.WAIT)return;
         main.removeCallbacks(unlockExpired);
-        if(result==WakeLatch.Result.SUMMON)summon();else maybeListen();
+        CompanionLook look=pendingLook;pendingLook=null;
+        if(result==WakeLatch.Result.SUMMON&&look!=null)summon(look);else maybeListen();
     }
 
     private boolean holdCpu(){
@@ -326,33 +336,34 @@ public final class HeyJarvisService extends Service {
     }
 
     /** The normal tile path only summons the orb. No secondary recorder/voice session is requested. */
-    private void summon() {
+    private void summon(CompanionLook look) {
         listening = false;
         main.removeCallbacks(expire);
-        handoff = true;
+        handoff = true;handoffLook=look;
         try {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null)
                 nm.notify(LISTENING_NOTICE, ongoing("Wake phrase detected • microphone off"));
             if (!Settings.canDrawOverlays(this) || !unlocked()) {
-                finishHandoff(false);
+                finishHandoff(false,look);
                 return;
             }
             ResultReceiver reply = new ResultReceiver(main) {
                 @Override protected void onReceiveResult(int resultCode, Bundle data) {
-                    finishHandoff(resultCode == Activity.RESULT_OK);
+                    finishHandoff(resultCode == Activity.RESULT_OK,look);
                 }
             };
             startForegroundService(new Intent(this,PetService.class)
-                .setAction(WakeJerryActivity.ACTION_WAKE).putExtra(WakeJerryActivity.EXTRA_REPLY,reply));
+                .setAction(WakeJerryActivity.ACTION_WAKE).putExtra(WakeJerryActivity.EXTRA_REPLY,reply)
+                .putExtra(WakeJerryActivity.EXTRA_LOOK,look.value));
             main.postDelayed(handoffTimeout,3000);
-        } catch (RuntimeException ex) { finishHandoff(false); }
+        } catch (RuntimeException ex) { finishHandoff(false,look); }
     }
 
-    private void finishHandoff(boolean shown) {
+    private void finishHandoff(boolean shown,CompanionLook look) {
         if (!handoff || cancelled) return;
-        handoff=false;main.removeCallbacks(handoffTimeout);
-        if(!shown)report(phrase()+" detected","Android didn’t open the orb automatically. Tap here to open Friday.");
+        handoff=false;handoffLook=null;main.removeCallbacks(handoffTimeout);
+        if(!shown&&look!=null)report(look.label+" wake detected","Android didn’t open it automatically. Tap here to show the matching appearance.",look);
         if(!background){terminate();return;}
         if(shown)pauseForOrb();
         else showStatus("Orb didn’t open • restarting wake listening");
@@ -362,7 +373,7 @@ public final class HeyJarvisService extends Service {
     private void terminate() {
         cancelled = true;
         listening = false;
-        handoff = false;
+        handoff = false;handoffLook=null;pendingLook=null;
         lockedHit.clear();
         releaseMic();releaseCpu();
         main.removeCallbacksAndMessages(null);
@@ -389,11 +400,14 @@ public final class HeyJarvisService extends Service {
             .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,background?"Stop listening":"Stop trial",stop).build())
             .build();
     }
-    private void report(String title, String detail) {
+    private void report(String title,String detail){report(title,detail,null);}
+    private void report(String title, String detail,CompanionLook look) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm == null || !notifAllowed(nm)) return;
         try {
-            PendingIntent open = PendingIntent.getActivity(this,825,WakeJerryActivity.launch(this),
+            Intent openIntent=WakeJerryActivity.launch(this);
+            if(look!=null)openIntent.putExtra(WakeJerryActivity.EXTRA_LOOK,look.value);
+            PendingIntent open = PendingIntent.getActivity(this,825,openIntent,
                 PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
             nm.notify(RESULT_NOTICE,new Notification.Builder(this,CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(title)

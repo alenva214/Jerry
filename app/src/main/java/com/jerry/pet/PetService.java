@@ -89,6 +89,7 @@ public final class PetService extends Service {
     private final Runnable closeTarget=this::cancelPick;
     private final LipTrack lipTrack=new LipTrack();
     private SharedPreferences prefs;
+    private CompanionLook wakeLook;
     private boolean chosen, ready, closed, visible, speaking, listening, thinking, walking;
     private long lastActivity, reactionUntil, voiceSeq;
     private int direction=1;
@@ -119,6 +120,8 @@ public final class PetService extends Service {
             active=this;ready=true;loadVoice();ui.post(heartbeat);refreshTimers();
         }
         boolean newAppearance=!visible;
+        if(newAppearance)wakeLook=intent!=null&&WakeJerryActivity.ACTION_WAKE.equals(intent.getAction())
+            ?WakeMode.overrideLook(intent.getStringExtra(WakeJerryActivity.EXTRA_LOOK)):null;
         entrance();
         if(visible&&newAppearance)startOverlayChat();
         if(visible){HeyJarvisService.orbOpened();touch();if(!listening&&!startingMic&&!thinking&&!speaking)state(IDLE_HINT);}
@@ -434,7 +437,7 @@ public final class PetService extends Service {
         return new Rect(0,dp(30),m.widthPixels,m.heightPixels-dp(30));
     }
     private int between(int l,int r){return r<=l?l:l+random.nextInt(r-l+1);}
-    private CompanionLook selectedLook(){return CompanionLook.parse(prefs==null?null:prefs.getString(CompanionLook.KEY,null));}
+    private CompanionLook selectedLook(){return wakeLook!=null?wakeLook:CompanionLook.parse(prefs==null?null:prefs.getString(CompanionLook.KEY,null));}
     private boolean reduced(){return prefs!=null&&prefs.getBoolean("reduced_motion",false);}
     private boolean captions(){return prefs!=null&&prefs.getBoolean("cloud_captions",true);}
     private float petOpacity(){return prefs==null?.88f:Math.max(.25f,Math.min(1,prefs.getInt("pet_opacity",88)/100f));}

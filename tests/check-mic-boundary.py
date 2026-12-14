@@ -126,7 +126,7 @@ assert "com.microsoft.onnxruntime:onnxruntime-android:1.23.2" in (root / "app/bu
 dashboard = (sources / "MainActivity.java").read_text()
 assert "Start legacy wake listening" in dashboard and "HeyJarvisService.activate(this,true)" in dashboard
 assert "ACTION_SCREEN_OFF.equals(intent.getAction())&&!background" in wake
-assert "ACTION_USER_PRESENT" in wake and "lockedHit.check" in wake and "if(unlocked()){summon();return;}" in wake
+assert "ACTION_USER_PRESENT" in wake and "lockedHit.check" in wake and "if(unlocked()){summon(detected);return;}" in wake
 assert "if(background&&!holdCpu())" in wake and wake.count("releaseCpu();") >= 3
 overlay_source = (sources / "PetService.java").read_text()
 assert "HeyJarvisService.orbOpened()" in overlay_source and "HeyJarvisService.orbClosed()" in overlay_source
@@ -135,9 +135,18 @@ assert 'java.util.Arrays.fill(pcm,(short)0)' in wake and '"Stop listening"' in w
 print("Wake boundary: explicit trial or background mode, lock gating, private microphone, Stop and orb arbitration")
 assert "HeyJarvisService.activateFriday(this,false)" in dashboard
 assert "HeyJarvisService.activateFriday(this,true)" in dashboard
-assert "putExtra(EXTRA_FRIDAY,friday)" in wake and "keyword.accept(pcm)" in wake
+assert "putExtra(EXTRA_MODE,mode.name())" in wake and "keyword.accept(pcm)" in wake
 assert "getNoBackupFilesDir()" in (sources / "FridayWakeword.java").read_text()
 decoder = (sources / "FridayWakeword.java").read_text()
 assert "acceptWaveForm(pcm, pcm.length)" in decoder and "getPartialResult" not in decoder
 assert "getResult()" in decoder and "getFinalResult()" not in decoder
 assert "SpeechRecognizer" not in decoder and "AudioRecord" not in decoder
+
+assert "HeyJarvisService.activateBoth(this,false)" in dashboard
+assert "HeyJarvisService.activateBoth(this,true)" in dashboard
+assert wake.count("new AudioRecord(") == 1
+assert "mode.match(jarvisHit,fridayHit)" in wake and "pendingLook=detected" in wake
+assert "putExtra(WakeJerryActivity.EXTRA_LOOK,look.value)" in wake
+assert "WakeMode.overrideLook(intent.getStringExtra(WakeJerryActivity.EXTRA_LOOK))" in pet
+assert "putString(CompanionLook.KEY" not in wake and "putString(CompanionLook.KEY" not in pet
+print("Dual wake routes the matched phrase to a temporary appearance using one private mic")

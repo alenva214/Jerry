@@ -1,5 +1,11 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.0.9: Two wake phrases, two looks
+
+In **Dashboard → Wake Word**, choose **Test both wake phrases for 5 minutes** first. This ends after one match; dismiss the assistant and re-arm to test the other phrase. Once you are happy with both, **Start background listening for both** arms both detectors with one local microphone stream. **“Hey Jarvis”** opens the amber orb; **“Hey Friday”** opens the white robot. Voice wake overrides the look only for that appearance. The **Appearance** setting still controls the Home preview and manual summoning.
+
+The notification provides Stop. Listening pauses while the assistant is open; it resumes after dismissal or auto-sleep. Android may require unlocking within 30 seconds of a match or a notification tap if the automatic overlay is blocked. The service never bypasses lock or starts again by itself after reboot or force-stop. Both engines run offline, but background use can affect battery; Friday detection remains experimental.
+
 ## Friday 8.0.8: Choose Friday or Jarvis
 
 In **Dashboard → Appearance**, select **Friday robot** for the white walking companion or **Jarvis orb** for the original amber core and its single tilted orbit. The Home preview, expression gallery, and floating assistant follow the choice. A switch keeps the same chat and tools, package name, launcher icon, voice setting, and wake setup. Friday walks in and out; Jarvis lights up and fades in place.
