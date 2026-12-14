@@ -1,7 +1,7 @@
 package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
 import com.jerry.pet.JerryMotion.Pose;
-public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
+public class MainActivity extends androidx.appcompat.app.AppCompatActivity implements ProfileScope.Owner {
  static final String SECTION="com.jerry.pet.APP_SECTION";
  final int ink=0xff0c1020, surface=0xff191e34, gold=0xffa6f4ff, white=0xfff0f2ff, muted=0xffaeb8db;
  LinearLayout root; TextView status,checklistReadout,timerReadout,gemmaStatus,heroStatus,modelTile,wakeTile,wakeStatus;
@@ -10,7 +10,15 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  private int selected;
  private final java.util.ArrayList<Portrait> portraits=new java.util.ArrayList<>();
  private TextView homeLookTitle,homeLookSubtitle;
- private CompanionLook selectedLook(){return CompanionLook.parse(getSharedPreferences("pet",0).getString(CompanionLook.KEY,null));}
+ private CompanionLook displayLook;
+ @Override public CompanionLook profile(){return displayLook==null?ProfileScope.selected(this):displayLook;}
+ private CompanionLook selectedLook(){return profile();}
+ private SharedPreferences profilePrefs(){return ProfileScope.prefs(this);}
+ private void updateFloatingVoice(boolean engine){
+  PetService pet=PetService.active;
+  if(pet!=null&&pet.profile()==profile()){if(engine)pet.reloadVoiceEngine();else pet.refreshVoice();}
+ }
+
  private void updateLookPreviews(){
   boolean orb=selectedLook()==CompanionLook.JARVIS;
   if(homeLookTitle!=null)homeLookTitle.setText(orb?"Jarvis":"Friday");
@@ -33,7 +41,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   choices.setOnCheckedChangeListener((group,id)->{
    CompanionLook next=id==orb.getId()?CompanionLook.JARVIS:CompanionLook.FRIDAY;
    getSharedPreferences("pet",0).edit().putString(CompanionLook.KEY,next.value).apply();
-   updateLookPreviews();
+   getIntent().putExtra(ProfileScope.EXTRA,next.value);
+   recreate();
   });
  }
 
@@ -45,7 +54,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff2b3150));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){
- super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
+ super.onCreate(b);displayLook=ProfileScope.from(this,getIntent());getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(ink);
  nav=new SectionNav(this,SectionNav.HOME,()->selectSection(SectionNav.HOME),
     ()->startActivity(ChatActivity.launch(this)),()->selectSection(SectionNav.DASHBOARD));
@@ -58,8 +67,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(20),dp(21),dp(20),dp(28));
  config.addView(root);body.addView(config,new FrameLayout.LayoutParams(-1,-1));
  setContentView(shell);
- root.addView(label("System status",29,white,true));space(root,6);
- root.addView(label("Your model, voice and overlay controls.",14,muted,false));space(root,15);
+ root.addView(label(profile().nameForUser()+" dashboard",29,white,true));space(root,6);
+ root.addView(label("Each assistant has its own chats, voice, settings and routines.",14,muted,false));space(root,15);
+ LinearLayout profiles=card();profiles.addView(label("Assistant profile",21,white,true));chooseLook(profiles);
  Portrait preview=new Portrait();
  GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff211b41,0xff131b33,0xff0b1020});
  backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
@@ -95,9 +105,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  summon.addView(label("Summon without a listening mic",21,white,true));space(summon,6);
  summon.addView(label("Keep Google and say “Hey Google, open Friday,” or long-press the Friday app icon for Wake Friday and Open Dashboard. Android may ask you to unlock first.",13,muted,false));
  Switch autoWake=new Switch(this);autoWake.setText("Show the robot when I open Friday");autoWake.setTextColor(white);
- autoWake.setMinHeight(dp(50));autoWake.setChecked(getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false));
+ autoWake.setMinHeight(dp(50));autoWake.setChecked(profilePrefs().getBoolean(LauncherWake.PREF,false));
  summon.addView(autoWake);
- autoWake.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LauncherWake.PREF,on).apply());
+ autoWake.setOnCheckedChangeListener((v,on)->profilePrefs().edit().putBoolean(LauncherWake.PREF,on).apply());
  if(android.os.Build.VERSION.SDK_INT>=29){
   action(summon,"Open digital assistant settings",false,this::chooseAssistantShortcut);
   summon.addView(label("Choose Friday in Android to replace Google for the assistant button or gesture. If needed: Settings → Apps → Default apps → Digital assistant app. Voice wake is separate.",13,muted,false));
@@ -112,11 +122,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  });
  action(setup,"Drop a screenshot or photo",false,()->startActivity(SharedImageActivity.launchDrop(this)));
  setup.addView(label("Use Share → Friday from your screenshot preview or gallery. For drag and drop, open the drop screen beside a compatible app in split screen. Or use Capture & mark screen from the floating robot’s tools.",13,muted,false));space(setup,8);
- action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
+ action(setup,"Clear selected image",false,()->{ImageHold.clear(this);Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
  action(setup,"Set up the British male voice",false,()->{
   if(VoiceEngineChoice.installed(this,VoiceEngineChoice.SHERPA)){
    VoiceEngineChoice.save(this,VoiceEngineChoice.SHERPA);
-   if(PetService.active!=null)PetService.active.reloadVoiceEngine();
+   updateFloatingVoice(true);
    Toast.makeText(this,"Next-gen Kaldi selected for Friday.",Toast.LENGTH_LONG).show();
    return;
   }
@@ -152,10 +162,10 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   catch(ActivityNotFoundException e){Toast.makeText(this,"No file picker was found.",Toast.LENGTH_SHORT).show();}
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
- look.addView(label("Switch looks without changing your chats, voice, wake phrase or Android app name.",13,muted,false));space(look,8);
- chooseLook(look);
+ look.addView(label("These controls only affect "+profile().nameForUser()+".",13,muted,false));space(look,8);
  slider(look,"Opacity","pet_opacity",25,100,88,preview);
  slider(look,"Size","size",0,100,45,preview);
+ if(profile()==CompanionLook.JARVIS)slider(look,"Speech movement",ProfileScope.SPEECH_MOTION,0,100,OrbVoiceMotion.DEFAULT_STRENGTH,preview);
  toggle(look,"Cloud captions","cloud_captions",true,preview);
  toggle(look,"Reduce motion","reduced_motion",false,preview);
  look.addView(preview,new LinearLayout.LayoutParams(-1,dp(158)));
@@ -163,7 +173,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  media.addView(label("Keep original recordings and captured screenshots with the chat. Saved media stays on this phone and is not backed up. Off by default. Turning it off stops future saves; delete a chat to remove its existing media.",13,muted,false));space(media,7);
  Switch keepOriginals=new Switch(this);keepOriginals.setText("Save original media with chats");keepOriginals.setTextColor(white);
  keepOriginals.setMinHeight(dp(49));keepOriginals.setChecked(LocalChatMedia.enabled(this));media.addView(keepOriginals);
- keepOriginals.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LocalChatMedia.KEY,on).apply());
+ keepOriginals.setOnCheckedChangeListener((v,on)->profilePrefs().edit().putBoolean(LocalChatMedia.KEY,on).apply());
  media.addView(label("Maximum: 512 MB for saved media, 32 MB per image.",12,muted,false));
  LinearLayout workshop=card();workshop.addView(label("Friday workshop",22,white,true));space(workshop,6);
  workshop.addView(label("Select part of an image, teach Friday a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
@@ -181,7 +191,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  timerReadout=label("",14,white,false);timers.addView(timerReadout);
  LinearLayout handoff=card();handoff.addView(label("Dot handoff",22,white,true));space(handoff,5);
  handoff.addView(label("Dictate a task, review it here, then paste and send it in your own ChatGPT Dot.",13,muted,false));
- action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class)));
+ action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class).putExtra(ProfileScope.EXTRA,profile().value)));
  addJournalCard();
  addExpressionGallery();
  root.addView(label("Wake with the tile. Tap the floating robot to type or hold to talk.",12,muted,false));
@@ -205,7 +215,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   homeLookSubtitle=label("Your little desktop companion",14,muted,false);homeLookSubtitle.setGravity(Gravity.CENTER);front.addView(homeLookSubtitle);space(front,9);
   LinearLayout launch=new LinearLayout(this);launch.setOrientation(1);
   front.addView(launch,new LinearLayout.LayoutParams(dp(224),-2));
-  action(launch,"Wake Friday",true,this::showJerry);
+  action(launch,"Wake "+profile().nameForUser(),true,this::showJerry);
   return scroll;
  }
  private TextView dashboardTile(LinearLayout row,String category,String title,String description,Runnable tap){
@@ -226,13 +236,13 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   config.setVisibility(selected==SectionNav.DASHBOARD?View.VISIBLE:View.GONE);
  }
  @Override protected void onSaveInstanceState(Bundle state){state.putInt(SECTION,selected);super.onSaveInstanceState(state);}
- @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);routeLaunch(i);}
+ @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(ProfileScope.from(this,i)!=profile()){selected=i.getIntExtra(SECTION,selected);recreate();return;}routeLaunch(i);}
  private void routeLaunch(Intent i){
   if(i==null)return;
   if(LauncherWake.DASHBOARD.equals(i.getAction())){launcherWakePending=false;selectSection(SectionNav.DASHBOARD);return;}
   selectSection(i.getIntExtra(SECTION,SectionNav.HOME));
   launcherWakePending=LauncherWake.shouldWake(i.getAction(),i.hasCategory(Intent.CATEGORY_LAUNCHER),
-    getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false),isScreenLocked());
+    profilePrefs().getBoolean(LauncherWake.PREF,false),isScreenLocked());
   deliverLauncherWake();
  }
  private boolean isScreenLocked(){
@@ -269,7 +279,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    if(checklistReadout!=null){
     StringBuilder items=new StringBuilder();
     try{
-     org.json.JSONArray checklist=new org.json.JSONArray(getSharedPreferences("pet",0).getString("checklist","[]"));
+     org.json.JSONArray checklist=new org.json.JSONArray(profilePrefs().getString("checklist","[]"));
      for(int i=0;i<checklist.length()&&i<25;i++){if(i>0)items.append('\n');items.append("•  ").append(checklist.optString(i));}
     }catch(org.json.JSONException ignored){}
     String text=items.length()==0?"Nothing on your list yet.":items.toString();
@@ -312,7 +322,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   }).setNegativeButton("Close",null).show();
  }
  void idleSlider(LinearLayout box){
-  SharedPreferences prefs=getSharedPreferences("pet",0);
+  SharedPreferences prefs=profilePrefs();
   int seconds=IdleTimeout.clamp(prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT));
   TextView summary=label(seconds+" seconds",15,gold,true);box.addView(summary);
   SeekBar seek=new SeekBar(this);seek.setMax(IdleTimeout.MAX-IdleTimeout.MIN);
@@ -330,7 +340,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   if(android.os.Build.VERSION.SDK_INT>=30)seek.setStateDescription(seconds+" seconds");
  }
  void slider(LinearLayout box,String title,String key,int min,int max,int def,Portrait preview){
-  SharedPreferences prefs=getSharedPreferences("pet",0);
+  SharedPreferences prefs=profilePrefs();
   int initial=Math.max(min,Math.min(max,prefs.getInt(key,def)));
   TextView value=label(title+"  ·  "+initial+"%",14,white,true);box.addView(value);
   com.google.android.material.slider.Slider slider=new com.google.android.material.slider.Slider(this);
@@ -344,7 +354,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   });
  }
  void toggle(LinearLayout box,String label,String key,boolean initial,Portrait preview){
-  SharedPreferences prefs=getSharedPreferences("pet",0);
+  SharedPreferences prefs=profilePrefs();
   com.google.android.material.materialswitch.MaterialSwitch v=new com.google.android.material.materialswitch.MaterialSwitch(this);
   v.setText(label);v.setTextColor(white);v.setChecked(prefs.getBoolean(key,initial));box.addView(v);
   v.setOnCheckedChangeListener((button,checked)->{prefs.edit().putBoolean(key,checked).apply();preview.invalidate();});
@@ -376,7 +386,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    Toast.makeText(this,"Turn on Friday notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
   }
   try{
-   startActivity(WakeJerryActivity.launch(this));
+   startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LOOK,profile().value));
   }catch(RuntimeException e){Toast.makeText(this,"Couldn’t start listening.",Toast.LENGTH_LONG).show();}
  }
  @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
@@ -402,12 +412,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     labels[i+1]=item.label==null?item.name:item.label;
     if(item.name.equals(selected))previous=i+1;
    }
-   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for Friday")
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for "+profile().nameForUser())
      .setSingleChoiceItems(labels,previous,(dialog,index)->{
       VoiceEngineChoice.save(this,index==0?null:engines.get(index-1).name);
-      if(PetService.active!=null)PetService.active.reloadVoiceEngine();
+      updateFloatingVoice(true);
       dialog.dismiss();
-      Toast.makeText(this,"Voice engine saved for Friday.",Toast.LENGTH_SHORT).show();
+      Toast.makeText(this,"Voice engine saved for "+profile().nameForUser()+".",Toast.LENGTH_SHORT).show();
      }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
   }));
  }
@@ -419,7 +429,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    java.util.List<android.speech.tts.Voice> items=DeviceVoice.available(demoVoice);
    if(items.isEmpty()){stopPreview();Toast.makeText(this,"Download an offline voice in Android voice settings first.",Toast.LENGTH_LONG).show();return;}
    int count=Math.min(60,items.size());
-   CharSequence[] labels=new CharSequence[count];String saved=getSharedPreferences("pet",0).getString(DeviceVoice.KEY,"");
+   CharSequence[] labels=new CharSequence[count];String saved=profilePrefs().getString(DeviceVoice.KEY,"");
    int[] selected={0};
    for(int i=0;i<count;i++){
     android.speech.tts.Voice v=items.get(i);
@@ -429,11 +439,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose an offline voice")
     .setSingleChoiceItems(labels,selected[0],(d,index)->{
      selected[0]=index;
-     if(demoVoice!=null&&DeviceVoice.prepare(demoVoice,items.get(index)))
-      demoVoice.speak("Hi! I’m Emo. Want to do something fun?",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"voice-preview");
+     if(demoVoice!=null&&DeviceVoice.prepare(this,demoVoice,items.get(index)))
+      demoVoice.speak("Hi! I’m "+profile().nameForUser()+". How can I help?",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"voice-preview");
     }).setPositiveButton("Use this voice",(d,w)->{
-     getSharedPreferences("pet",0).edit().putString(DeviceVoice.KEY,items.get(selected[0]).getName()).apply();
-     if(PetService.active!=null)PetService.active.refreshVoice();
+     profilePrefs().edit().putString(DeviceVoice.KEY,items.get(selected[0]).getName()).apply();
+     updateFloatingVoice(false);
     }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
   }),VoiceEngineChoice.selected(this));
  }
@@ -451,7 +461,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    new Thread(()->{
     try{
       Bitmap bitmap=ImageHold.decode(this,uri);
-      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold Friday and say Describe this image.",Toast.LENGTH_LONG).show();});
+      runOnUiThread(()->{ImageHold.supply(this,bitmap);Toast.makeText(this,"Image ready. Hold Friday and say Describe this image.",Toast.LENGTH_LONG).show();});
     }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn’t open that image.",Toast.LENGTH_LONG).show());}
    },"Friday image selection").start();
    return;
@@ -537,13 +547,14 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
      float syllable=Math.max(0f,(float)Math.sin(phase));
      demo=new LipTrack.Frame(LipTrack.Shape.OPEN,.17f+.73f*syllable,140f+80f*syllable,true);
     }
+    core.setSpeechMotionStrength(profilePrefs().getInt(ProfileScope.SPEECH_MOTION,OrbVoiceMotion.DEFAULT_STRENGTH));
     core.drawEnergy(c,width,height,now,pose,1,demo,reduced);
    }else art.drawEnergy(c,width,height,now,pose,1,null,reduced);
   }
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
    long now=SystemClock.uptimeMillis();
-   SharedPreferences prefs=getSharedPreferences("pet",0);
+   SharedPreferences prefs=profilePrefs();
    boolean reduced=prefs.getBoolean("reduced_motion",false);
    if(!home&&getBackground()!=null&&pose==Pose.IDLE){
     int w=getWidth(),h=getHeight();

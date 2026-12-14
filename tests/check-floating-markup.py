@@ -15,7 +15,7 @@ assert 'ACTION_VIEW' not in markup and 'http' not in markup.split('package com.j
 assert 'android.permission.WRITE_EXTERNAL_STORAGE' not in manifest.read_text()
 print('Floating markup: same-chat action, transient capture, explicit local PNG export')
 
-assert 'if(ImageHold.hasImage())' in orbit and 'Remove current image' in orbit
+assert 'if(ImageHold.hasImage(c))' in orbit and 'Remove current image' in orbit
 clear=pet[pet.index('private boolean clearCurrentImage()'):pet.index('private void markCurrentScreenshot()')]
-assert 'ImageHold.clear()' in clear and 'thinking' in clear and 'capturingScreen' in clear
+assert 'ImageHold.clear(PetService.this)' in clear and 'thinking' in clear and 'capturingScreen' in clear
 assert 'LocalChatMedia' not in clear and 'ChatArchive' not in clear

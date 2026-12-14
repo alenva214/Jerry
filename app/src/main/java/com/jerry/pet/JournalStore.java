@@ -5,7 +5,7 @@ import java.util.*;
 import org.json.*;
 
 final class JournalStore {
-    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("pet",0);}
+    private static SharedPreferences prefs(Context c){return ProfileScope.prefs(c);}
     static List<VoiceJournal.Note> read(Context c){
         SharedPreferences p=prefs(c);
         ArrayList<VoiceJournal.Note> out=new ArrayList<>();

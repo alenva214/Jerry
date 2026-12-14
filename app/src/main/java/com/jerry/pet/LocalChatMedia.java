@@ -30,7 +30,7 @@ final class LocalChatMedia {
             time=Long.parseLong(parts[1]);turn=parts[2].substring(0,parts[2].lastIndexOf('.'));
         }
     }
-    static boolean enabled(Context c){return c.getSharedPreferences("pet",0).getBoolean(KEY,false);}
+    static boolean enabled(Context c){return ProfileScope.prefs(c).getBoolean(KEY,false);}
 
     static String newTurn(){return UUID.randomUUID().toString();}
     static boolean saveVoice(Context c,String id,String turn,short[] pcm,int count,int rate){
@@ -63,7 +63,7 @@ final class LocalChatMedia {
         return entries;
     }
     static void deleteAll(Context c,String id){
-        Context app=c.getApplicationContext();
+        Context app=ProfileScope.pin(c);
         background.execute(()->{
             synchronized(MUTEX){
                 File dir=directory(app,id);File[] files=dir==null?null:dir.listFiles();
@@ -96,7 +96,7 @@ final class LocalChatMedia {
             finally{draft.delete();}
         }
     }
-    private static File root(Context c){return new File(c.getNoBackupFilesDir(),"chat-originals");}
+    private static File root(Context c){return new File(c.getNoBackupFilesDir(),ProfileScope.of(c).storageName("chat-originals"));}
     private static File directory(Context c,String id){return id!=null&&id.matches(THREAD)?new File(root(c),id):null;}
     private static void cleanupParts(File dir){
         File[] discarded=dir.listFiles((file,name)->name.endsWith(".part"));

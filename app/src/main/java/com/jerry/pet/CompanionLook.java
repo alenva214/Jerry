@@ -6,5 +6,7 @@ enum CompanionLook {
     static final String KEY="companion_appearance";
     final String value,label;
     CompanionLook(String value,String label){this.value=value;this.label=label;}
+    String storageName(String legacy){return this==JARVIS?"jarvis-profile-"+legacy:legacy;}
+    String nameForUser(){return this==JARVIS?"Jarvis":"Friday";}
     static CompanionLook parse(String value){return JARVIS.value.equals(value)?JARVIS:FRIDAY;}
 }

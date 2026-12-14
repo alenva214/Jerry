@@ -48,3 +48,7 @@ java -cp "$out" com.jerry.pet.FridayPhraseTest
 
 javac -d "$out" app/src/main/java/com/jerry/pet/CompanionLook.java app/src/main/java/com/jerry/pet/WakeMode.java tests/WakeModeTest.java
 java -cp "$out" com.jerry.pet.WakeModeTest
+
+javac -d "$out" app/src/main/java/com/jerry/pet/BoundedWorkflow.java tests/BoundedWorkflowTest.java
+java -cp "$out" com.jerry.pet.BoundedWorkflowTest
+python3 tests/check-profile-workflows.py

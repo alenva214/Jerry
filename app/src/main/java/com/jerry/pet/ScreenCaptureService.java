@@ -10,7 +10,9 @@ import android.view.WindowManager;
 import java.util.Objects;
 
 /** A short-lived, one-frame projection. It releases the display before passing the image to Jerry. */
-public final class ScreenCaptureService extends Service {
+public final class ScreenCaptureService extends Service implements ProfileScope.Owner {
+    private CompanionLook look=CompanionLook.FRIDAY;
+    @Override public CompanionLook profile(){return look;}
     private final Handler ui=new Handler(Looper.getMainLooper());
     private OneShotScreen capture;
     private int request;
@@ -28,6 +30,7 @@ public final class ScreenCaptureService extends Service {
         if(consent==null||acceptedOwner==null||!acceptedOwner.isScreenRequest(request)){
             complete(null);return START_NOT_STICKY;
         }
+        look=acceptedOwner.profile();
         requestedThread=PetService.activeChatId();
         try{
             NotificationManager manager=getSystemService(NotificationManager.class);
@@ -69,7 +72,7 @@ public final class ScreenCaptureService extends Service {
             if(pet!=null&&pet==acceptedOwner&&pet.isScreenRequest(request))pet.finishScreen(request,null);
         }else{
             if(frame!=null&&frame.original!=null){
-                if(requestedThread!=null&&LocalChatMedia.enabled(this))enqueueSave(getApplicationContext(),requestedThread,pet.screenshotTurn(request),frame.original);
+                if(requestedThread!=null&&LocalChatMedia.enabled(this))enqueueSave(ProfileScope.pin(this),requestedThread,pet.screenshotTurn(request),frame.original);
                 else frame.original.recycle();
             }
             pet.finishScreen(request,frame==null?null:frame.vision);

@@ -7,7 +7,9 @@ import android.os.*;
 import android.widget.Toast;
 
 /** Separate microphone foreground service exists only for an explicit hold or double-tap gesture. */
-public final class MicSessionService extends Service {
+public final class MicSessionService extends Service implements ProfileScope.Owner {
+    private CompanionLook look=CompanionLook.FRIDAY;
+    @Override public CompanionLook profile(){return look;}
     static final int READY=1, HEARING=2, DECODING=3, DONE=4, ERROR=5;
     static final String EXTRA="com.jerry.pet.LISTEN_REPLY";
     static MicSessionService active;
@@ -30,12 +32,13 @@ public final class MicSessionService extends Service {
         if(overlay==null||!overlay.wantsMic(token)){
             end(DONE,"");return START_NOT_STICKY;
         }
+        look=overlay.profile();
         active=this;
         NotificationManager nm=getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("jerry-mic","Friday microphone",NotificationManager.IMPORTANCE_LOW));
         Notification n=new Notification.Builder(this,"jerry-mic")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("Friday is listening").setContentText("Offline recording · 28-second limit")
+                .setContentTitle(look.nameForUser()+" is listening").setContentText("Offline recording · 28-second limit")
                 .setOngoing(true).build();
         try {
             if(Build.VERSION.SDK_INT>=29)startForeground(42,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -61,7 +64,7 @@ public final class MicSessionService extends Service {
                 ui.postDelayed(timeout,120_000);
                 // AudioRecord has been released before Gemma receives the clip.
                 nm.notify(42,new Notification.Builder(MicSessionService.this,"jerry-mic")
-                    .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Friday is processing")
+                    .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(look.nameForUser()+" is processing")
                     .setContentText("Microphone off").setOngoing(true).build());
             });}
             public void phrase(String phrase){ui.post(()->end(DONE,phrase));}

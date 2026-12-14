@@ -30,7 +30,10 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /** A user-reviewed, single-image Android share target and a real cross-window drop surface. */
-public class SharedImageActivity extends Activity {
+public class SharedImageActivity extends Activity  implements ProfileScope.Owner {
+    private CompanionLook look;
+    @Override public CompanionLook profile(){return look==null?ProfileScope.selected(this):look;}
+
     private static final int PICK=82;
     private static final String DROP="com.jerry.pet.DROP_SHARED_IMAGE";
     private static final int BG=0xff10141b, PANEL=0xff202933, BORDER=0xff52616f, LIT=0xffe39652;
@@ -45,13 +48,13 @@ public class SharedImageActivity extends Activity {
     private boolean busy;
 
     static Intent launchDrop(Context c){
-        return new Intent(c,SharedImageActivity.class).setAction(DROP);
+        return new Intent(c,SharedImageActivity.class).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value).setAction(DROP);
     }
 
     String floatingPickerChat(){return null;}
 
     @Override protected void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);look=ProfileScope.from(this,getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
         boolean floating=floatingPickerChat()!=null;
@@ -314,12 +317,13 @@ public class SharedImageActivity extends Activity {
         }
         if(expectedThread==null){openManual();return;}
         PetService service=PetService.active;
-        final String turn=reviewedUri!=null&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
+        final Context destination=service==null?ProfileScope.pin(this):ProfileScope.pin(service);
+        final String turn=reviewedUri!=null&&LocalChatMedia.enabled(destination)?LocalChatMedia.newTurn():null;
         if(service!=null&&expectedThread.equals(PetService.activeChatId())&&service.acceptSharedImage(expectedThread,pending,turn)){
             preview.setImageDrawable(null);pending=null;
-            if(reviewedUri!=null&&LocalChatMedia.enabled(this)){
+            if(reviewedUri!=null&&LocalChatMedia.enabled(destination)){
                 final String chat=expectedThread;final Uri uri=reviewedUri;
-                final Context app=getApplicationContext();
+                final Context app=destination;
                 busy=true;action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
                 status.setText("Saving the original in this chat…");
                 new Thread(()->{

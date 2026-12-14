@@ -117,6 +117,8 @@ final class JarvisCore {
         }
     }
 
+    void setSpeechMotionStrength(int percent){voiceMotion.setStrength(percent);}
+
     void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice){
         draw(c,width,height,ms,pose,direction,voice,false);
     }
@@ -158,16 +160,16 @@ final class JarvisCore {
         lastTime=ms;
         voiceMotion.step(dt,mode==Mode.SPEAK?voice:0,mode==Mode.SPEAK?pitchHz:0,measured,reduced);
         // Integrate spin rather than multiplying time by state speed, so state changes don't jump.
-        if(!reduced){yaw=(yaw+dt*mode.speed)%TWO_PI;rotation=(rotation+dt*(mode.rotor+(energy?voiceMotion.accents()*40f:0)))%360f;}
+        if(!reduced){yaw=(yaw+dt*mode.speed)%TWO_PI;rotation=(rotation+dt*(mode.rotor+(energy?voiceMotion.accents()*70f:0)))%360f;}
         float angle=reduced?0:rotation;
         float phase=reduced?0:(ms%120000L)*.001f;
         float breathing=reduced?0:sin(phase*2.4f);
-        float signal=mode==Mode.SPEAK?(reduced?.34f:clamp(Float.isFinite(voice)?voice:0)):0;
+        float signal=mode==Mode.SPEAK?(reduced?.34f:clamp((Float.isFinite(voice)?voice:0)*voiceMotion.strength()*1.55f)):0;
         float power=mode.power+.38f*signal;
         float ambient=mode==Mode.REST?.62f:1f;
         float globe=OrbMesh.VIEW_RADIUS*(1+.019f*breathing+.039f*signal);
         // Resize the drawing, never the overlay window or its touch target.
-        float swell=energy?voiceMotion.size():voicePulse.step(dt,mode==Mode.SPEAK?voice:0,pitchHz,reduced);
+        float swell=energy?voiceMotion.size():voicePulse.step(dt,mode==Mode.SPEAK?voice*voiceMotion.strength():0,pitchHz,reduced||voiceMotion.strength()==0);
         float scale=Math.min(width,height)/200f*swell;
         int saved=c.save();
         c.translate(width*.5f,height*.5f);

@@ -1,0 +1,17 @@
+from pathlib import Path
+src=Path("app/src/main/java/com/jerry/pet")
+def body(name): return (src/(name+".java")).read_text()
+scope=body("ProfileScope")
+assert "new BoundContext(c.getApplicationContext(),look)" in scope
+assert "of(c).storageName(name)" in scope
+assert 'look.storageName("assistant-chats.db")' in body("ChatArchive")
+assert 'ProfileScope.of(c).storageName("chat-originals")' in body("LocalChatMedia")
+assert 'look==CompanionLook.JARVIS?53:52' in body("TimerBell")
+assert 'ProfileScope.pin(this)' in body("ChatActivity")
+assert 'look=overlay.profile()' in body("MicSessionService")
+assert 'ProfileScope.prefs(context,"jarvis_routines")' in body("RoutineStore")
+orb=body("OrbRoutines")
+assert 'button("Run reviewed workflow"' in orb and 'reviewed.runConfirmed' in orb
+assert 'BoundedWorkflow.draft' in orb and 'workflowPlanner.accept' in orb
+assert 'params.y=y;' in body("PetService") and 'travelPose=pause?Pose.SHY:Pose.WALK' in body("PetService")
+print("Separate data stores, pinned scope, reviewed workflow and straight Friday arrival")

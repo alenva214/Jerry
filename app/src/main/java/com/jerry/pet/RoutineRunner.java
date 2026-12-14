@@ -8,7 +8,7 @@ import org.json.*;
 final class RoutineRunner {
     private static String checklist(Context c){
         try{
-            JSONArray a=new JSONArray(c.getSharedPreferences("pet",Context.MODE_PRIVATE).getString("checklist","[]"));
+            JSONArray a=new JSONArray(ProfileScope.prefs(c).getString("checklist","[]"));
             List<String> rows=new ArrayList<>();
             for(int i=0;i<Math.min(25,a.length());i++)rows.add("• "+a.optString(i));
             return rows.isEmpty()?"Your checklist is empty.":String.join("\n",rows);

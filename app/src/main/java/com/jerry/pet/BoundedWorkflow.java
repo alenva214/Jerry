@@ -1,0 +1,98 @@
+package com.jerry.pet;
+
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.regex.*;
+
+/** Plan/preview/execute boundary. No Android APIs, model callbacks, or IO here. */
+final class BoundedWorkflow {
+    enum Kind {
+        CHECKLIST("Show the checklist"), TIMER("Start an assistant timer"), VOLUME("Set media volume"),
+        WIFI("Open Wi-Fi settings"), BLUETOOTH("Open Bluetooth settings"), DISPLAY("Open display settings");
+        final String label;
+        Kind(String label){this.label=label;}
+        boolean leavesApp(){return this==WIFI||this==BLUETOOTH||this==DISPLAY;}
+    }
+    enum Status { SKIPPED, DONE, FAILED }
+    static final class Step {
+        final Kind kind;
+        final int amount;
+        private Step(Kind kind,int amount){this.kind=kind;this.amount=amount;}
+        String label(){
+            if(kind==Kind.TIMER)return kind.label+" for "+amount+" minutes";
+            if(kind==Kind.VOLUME)return kind.label+" to "+amount+"%";
+            return kind.label;
+        }
+    }
+    interface Action {
+        /** True only once the action completes, or Android accepts a visible panel launch. */
+        boolean perform(Step step);
+    }
+    static final class Outcome {
+        final Step step; final Status status;
+        Outcome(Step step,Status status){this.step=step;this.status=status;}
+    }
+    private static final Pattern NUMBERED=Pattern.compile("(timer|volume) ([0-9]{1,3})");
+    private static Kind exact(String line){
+        switch(line){
+            case "checklist":return Kind.CHECKLIST;
+            case "open wifi settings":return Kind.WIFI;
+            case "open bluetooth settings":return Kind.BLUETOOTH;
+            case "open display settings":return Kind.DISPLAY;
+            default:return null;
+        }
+    }
+    private final List<Step> steps;
+    private final AtomicBoolean consumed=new AtomicBoolean();
+    private BoundedWorkflow(List<Step> steps){this.steps=Collections.unmodifiableList(new ArrayList<>(steps));}
+
+    /** Validate all edited lines. Errors prevent a partial plan from being returned. */
+    static BoundedWorkflow draft(List<String> entries){
+        if(entries==null||entries.isEmpty()||entries.size()>4)throw new IllegalArgumentException("Use one to four steps.");
+        List<Step> steps=new ArrayList<>();
+        EnumSet<Kind> used=EnumSet.noneOf(Kind.class);
+        for(int i=0;i<entries.size();i++){
+            String raw=entries.get(i);
+            if(raw==null||raw.length()>48||raw.codePoints().anyMatch(Character::isISOControl))
+                throw new IllegalArgumentException("Invalid step "+(i+1));
+            String line=raw.trim().toLowerCase(Locale.ROOT);
+            Kind kind=exact(line);
+            int amount=0;
+            if(kind==null){
+                Matcher m=NUMBERED.matcher(line);
+                if(!m.matches())throw new IllegalArgumentException("Unsupported step "+(i+1));
+                kind=m.group(1).equals("timer")?Kind.TIMER:Kind.VOLUME;
+                amount=Integer.parseInt(m.group(2));
+                if(kind==Kind.TIMER&&(amount<1||amount>120)||kind==Kind.VOLUME&&amount>100)
+                    throw new IllegalArgumentException("Out-of-range value at step "+(i+1));
+            }
+            if(!used.add(kind)||kind.leavesApp()&&i!=entries.size()-1)
+                throw new IllegalArgumentException("No duplicate steps; a settings panel must be last.");
+            steps.add(new Step(kind,amount));
+        }
+        return new BoundedWorkflow(steps);
+    }
+    /** Dry run only. Present these exact labels, in order, and rebuild on any edit. */
+    List<String> preview(){
+        List<String> labels=new ArrayList<>();
+        for(Step step:steps)labels.add(step.label());
+        return Collections.unmodifiableList(labels);
+    }
+    /** Call only from the positive button of the matching immutable plan's preview. */
+    List<Outcome> runConfirmed(Action action,BooleanSupplier cancelled){
+        Objects.requireNonNull(action);Objects.requireNonNull(cancelled);
+        if(!consumed.compareAndSet(false,true))throw new IllegalStateException("Plan already used; review again.");
+        List<Outcome> results=new ArrayList<>();
+        boolean stop=false;
+        for(Step step:steps){
+            if(stop||cancelled.getAsBoolean()){stop=true;results.add(new Outcome(step,Status.SKIPPED));continue;}
+            boolean ok;
+            try{ok=action.perform(step);}
+            catch(RuntimeException failure){ok=false;}
+            results.add(new Outcome(step,ok?Status.DONE:Status.FAILED));
+            stop=!ok;
+        }
+        return Collections.unmodifiableList(results);
+    }
+}

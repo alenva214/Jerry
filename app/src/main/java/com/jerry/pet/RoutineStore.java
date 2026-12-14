@@ -10,7 +10,7 @@ final class RoutineStore {
     private static final String KEY="entries";
     private final Context context;
     RoutineStore(Context context){this.context=context;}
-    private SharedPreferences prefs(){return context.getSharedPreferences("jarvis_routines",Context.MODE_PRIVATE);}
+    private SharedPreferences prefs(){return ProfileScope.prefs(context,"jarvis_routines");}
     List<RoutineSpec> read(){
         List<RoutineSpec> result=new ArrayList<>();
         try{

@@ -18,6 +18,12 @@ final class OrbRoutines {
     private final Consumer<String> result;
     private final java.util.function.BooleanSupplier clearImage;
     private LinearLayout page,content;
+    private java.util.function.BooleanSupplier workflowLive=()->false;
+    private java.util.function.BiConsumer<String,Consumer<String>> workflowPlanner;
+    void enableWorkflows(java.util.function.BooleanSupplier live,
+                         java.util.function.BiConsumer<String,Consumer<String>> planner){
+        workflowLive=live;workflowPlanner=planner;
+    }
 
     OrbRoutines(Context c,MiniChat chat,Runnable touch,Runnable screenshot,Runnable chooseImage,Runnable markScreen,Runnable markCurrent,java.util.function.BooleanSupplier clearImage,Consumer<String> result){
         this.c=c;this.chat=chat;this.touch=touch;this.screenshot=screenshot;this.chooseImage=chooseImage;this.markScreen=markScreen;this.markCurrent=markCurrent;this.clearImage=clearImage;this.result=result;store=new RoutineStore(c);
@@ -28,11 +34,12 @@ final class OrbRoutines {
         label(title,18).setTypeface(null,Typeface.BOLD);
     }
     void tools(){
-        page("Friday tools",null);
+        page(ProfileScope.of(c).nameForUser()+" tools",null);
         button("Teach or run a routine",this::library);
+        button("Plan a workflow",()->editWorkflow(""));
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
-        if(ImageHold.hasImage()){
+        if(ImageHold.hasImage(c)){
             label("Image in this chat · included with follow-up questions",13);
             button("Mark current screenshot",markCurrent);
             button("Remove current image",()->{if(clearImage.getAsBoolean())tools();});
@@ -40,6 +47,89 @@ final class OrbRoutines {
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
         chat.showInline(page);
+    }
+    void editWorkflow(String initial){
+        page("Workflow planner",this::tools);
+        label("Draft with Gemma offline or edit steps yourself. Nothing runs until you review and confirm.",13);
+        EditText goal=field("Describe what to do",240,android.text.InputType.TYPE_CLASS_TEXT);
+        label("One per line: checklist, timer 25, volume 30, open wifi settings, open bluetooth settings, or open display settings.",12);
+        EditText steps=field("Enter steps",230,android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        steps.setSingleLine(false);steps.setMinLines(3);steps.setText(initial);
+        TextView note=label("",13);
+        final LinearLayout editor=page;
+        if(workflowPlanner!=null)button("Draft from request",()->{
+            String request=goal.getText().toString().trim();
+            if(request.isEmpty()){note.setText("Describe a task first.");return;}
+            final String before=steps.getText().toString();
+            note.setText("Drafting on this phone…");
+            workflowPlanner.accept(request,answer->{
+                if(page!=editor||!editor.isShown()||!workflowLive.getAsBoolean())return;
+                try{
+                    plan(answer);
+                    if(before.equals(steps.getText().toString())){
+                        steps.setText(answer);note.setText("Edit or review the draft.");
+                    }else note.setText("Kept your edits. Draft again if needed.");
+                }catch(IllegalArgumentException e){note.setText("No supported draft. Enter steps manually or check the model.");}
+            });
+        });
+        button("Review steps",()->{
+            String raw=steps.getText().toString();
+            try{reviewWorkflow(plan(raw),raw);}catch(IllegalArgumentException e){note.setText(e.getMessage());}
+        });
+        chat.showInline(page);
+    }
+    private BoundedWorkflow plan(String lines){
+        if(lines==null)throw new IllegalArgumentException("Enter steps first.");
+        return BoundedWorkflow.draft(java.util.Arrays.asList(lines.trim().split("\\r?\\n",-1)));
+    }
+    private void reviewWorkflow(BoundedWorkflow reviewed,String original){
+        page("Review workflow",()->editWorkflow(original));
+        int n=1;
+        for(String step:reviewed.preview())label((n++)+". "+step,14);
+        label("Actions run in order. A failure skips the remaining steps.",12);
+        button("Edit steps",()->editWorkflow(original));
+        button("Run reviewed workflow",()->{
+            if(!workflowLive.getAsBoolean()){result.accept("This session is no longer available.");return;}
+            chat.endInline();
+            StringBuilder report=new StringBuilder("Workflow report");
+            for(BoundedWorkflow.Outcome outcome:reviewed.runConfirmed(step->performStep(step,detail->report.append("\n  "+detail)),
+                ()->!workflowLive.getAsBoolean())){
+                boolean panel=outcome.step.kind.leavesApp();
+                report.append("\n").append(outcome.status==BoundedWorkflow.Status.DONE?
+                    panel?"Opened: ":"Done: ":outcome.status==BoundedWorkflow.Status.FAILED?"Couldn’t complete: ":"Skipped: ")
+                    .append(outcome.step.label());
+            }
+            result.accept(report.toString());
+        });
+        chat.showInline(page);
+    }
+    private boolean performStep(BoundedWorkflow.Step step,Consumer<String> detail){
+        switch(step.kind){
+            case CHECKLIST:
+                try{
+                    org.json.JSONArray list=new org.json.JSONArray(ProfileScope.prefs(c).getString("checklist","[]"));
+                    java.util.ArrayList<String> lines=new java.util.ArrayList<>();
+                    for(int i=0;i<Math.min(12,list.length());i++)lines.add(list.getString(i));
+                    detail.accept(lines.isEmpty()?"Checklist is empty.":String.join(" · ",lines));return true;
+                }catch(org.json.JSONException e){return false;}
+            case TIMER:
+                return TimerBell.set(c,"Workflow",step.amount*60,false,false);
+            case VOLUME:
+                android.media.AudioManager audio=c.getSystemService(android.media.AudioManager.class);
+                if(audio==null||audio.isVolumeFixed())return false;
+                int max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+                if(max<=0)return false;
+                int volume=Math.round(max*step.amount/100f);
+                if(android.os.Build.VERSION.SDK_INT>=28)volume=Math.max(audio.getStreamMinVolume(android.media.AudioManager.STREAM_MUSIC),volume);
+                audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,volume,0);
+                return audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)==volume;
+            case WIFI:case BLUETOOTH:case DISPLAY:
+                String action=step.kind==BoundedWorkflow.Kind.WIFI?android.provider.Settings.ACTION_WIFI_SETTINGS:
+                    step.kind==BoundedWorkflow.Kind.BLUETOOTH?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:
+                    android.provider.Settings.ACTION_DISPLAY_SETTINGS;
+                c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));return true;
+            default:return false;
+        }
     }
     void library(){
         page("Routines",null);

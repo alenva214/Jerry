@@ -27,16 +27,19 @@ final class DeviceVoice {
     }
     static Voice apply(Context c,TextToSpeech tts){
         List<Voice> voices=available(tts);
-        String requested=c.getSharedPreferences("pet",0).getString(KEY,"");
-        for(Voice v:voices)if(v.getName().equals(requested)&&prepare(tts,v))return v;
-        for(Voice v:voices)if(prepare(tts,v))return v;
-        style(tts);return null;
+        String requested=ProfileScope.prefs(c).getString(KEY,"");
+        for(Voice v:voices)if(v.getName().equals(requested)&&prepare(c,tts,v))return v;
+        for(Voice v:voices)if(prepare(c,tts,v))return v;
+        style(c,tts);return null;
     }
-    static boolean prepare(TextToSpeech tts,Voice voice){
+    static boolean prepare(Context c,TextToSpeech tts,Voice voice){
         if(voice==null||voice.isNetworkConnectionRequired())return false;
         if(tts.setVoice(voice)!=TextToSpeech.SUCCESS)return false;
-        style(tts);return true;
+        style(c,tts);return true;
     }
-    private static void style(TextToSpeech tts){tts.setPitch(1.28f);tts.setSpeechRate(1.04f);}
+    private static void style(Context c,TextToSpeech tts){
+        if(ProfileScope.of(c)==CompanionLook.JARVIS){tts.setPitch(.92f);tts.setSpeechRate(.96f);}
+        else {tts.setPitch(1.28f);tts.setSpeechRate(1.04f);}
+    }
     private DeviceVoice(){}
 }

@@ -17,7 +17,7 @@ import java.text.DateFormat;
 import java.util.*;
 import java.util.concurrent.*;
 
-public final class PetService extends Service {
+public final class PetService extends Service implements ProfileScope.Owner {
     static volatile String status="Friday is tucked away";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
@@ -89,7 +89,8 @@ public final class PetService extends Service {
     private final Runnable closeTarget=this::cancelPick;
     private final LipTrack lipTrack=new LipTrack();
     private SharedPreferences prefs;
-    private CompanionLook wakeLook;
+    private CompanionLook look=CompanionLook.FRIDAY;
+    @Override public CompanionLook profile(){return look;}
     private boolean chosen, ready, closed, visible, speaking, listening, thinking, walking;
     private long lastActivity, reactionUntil, voiceSeq;
     private int direction=1;
@@ -110,8 +111,11 @@ public final class PetService extends Service {
             sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
         }
         if(!ready){
+            CompanionLook requested=intent!=null&&WakeJerryActivity.ACTION_WAKE.equals(intent.getAction())
+                ?WakeMode.overrideLook(intent.getStringExtra(WakeJerryActivity.EXTRA_LOOK)):null;
+            look=requested!=null?requested:ProfileScope.selected(this);
             windows=getSystemService(WindowManager.class);
-            prefs=getSharedPreferences("pet",0);
+            prefs=ProfileScope.prefs(this);
             miniChat=new MiniChat(this,windows,this::safe,this::touch,this::handleTyped,this::viewFullChat,()->openOrbTools(null,true));
             try{foreground(IDLE_HINT,true);}
             catch(RuntimeException e){
@@ -119,9 +123,13 @@ public final class PetService extends Service {
             }
             active=this;ready=true;loadVoice();ui.post(heartbeat);refreshTimers();
         }
+        if(intent!=null&&WakeJerryActivity.ACTION_WAKE.equals(intent.getAction())){
+            CompanionLook requested=WakeMode.overrideLook(intent.getStringExtra(WakeJerryActivity.EXTRA_LOOK));
+            if(requested!=null&&requested!=look){
+                sendWakeResult(response,false,"Dismiss "+look.nameForUser()+" before opening the other assistant.");return START_NOT_STICKY;
+            }
+        }
         boolean newAppearance=!visible;
-        if(newAppearance)wakeLook=intent!=null&&WakeJerryActivity.ACTION_WAKE.equals(intent.getAction())
-            ?WakeMode.overrideLook(intent.getStringExtra(WakeJerryActivity.EXTRA_LOOK)):null;
         entrance();
         if(visible&&newAppearance)startOverlayChat();
         if(visible){HeyJarvisService.orbOpened();touch();if(!listening&&!startingMic&&!thinking&&!speaking)state(IDLE_HINT);}
@@ -137,7 +145,7 @@ public final class PetService extends Service {
     }
     private void finishOverlayChat(){
         String id=overlayChat;overlayChat=null;
-        if(id!=null){ImageHold.clear();try{ChatArchive.end(this,id);}catch(RuntimeException ignored){}}
+        if(id!=null){ImageHold.clear(PetService.this);try{ChatArchive.end(this,id);}catch(RuntimeException ignored){}}
     }
     private void archiveWarning(){
         if(!archiveError){archiveError=true;hint("Couldn’t save this chat. Check your phone’s free storage.");}
@@ -275,7 +283,7 @@ public final class PetService extends Service {
         }
         if(goal!=null){findGuideTarget(goal,stamp,result);return;}
         if(mark){openFloatingMarkup(result);return;}
-        ImageHold.supply(result);
+        ImageHold.supply(PetService.this,result);
         nextArchiveTurn=turn;
         archiveRequest("Describe this screenshot.");
         describeScreen("Describe this screenshot and summarize important visible text. Say if it looks blank or protected.");
@@ -388,14 +396,14 @@ public final class PetService extends Service {
             fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null||!hasModel())return false;
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         touch();clearCloudTask.run();
-        ImageHold.supply(image);
+        ImageHold.supply(PetService.this,image);
         nextArchiveTurn=turn;
         archiveRequest("Describe this shared image.");
         describeScreen("Describe this shared image and summarize important visible text. Say if it looks blank.");
         return true;
     }
     private void describeScreen(String question){
-        Bitmap image=ImageHold.snapshot();
+        Bitmap image=ImageHold.snapshot(PetService.this);
         if(image==null){reply("There’s no screenshot in context. Capture or choose one first.");return;}
         askLocal(question,image);
     }
@@ -437,7 +445,7 @@ public final class PetService extends Service {
         return new Rect(0,dp(30),m.widthPixels,m.heightPixels-dp(30));
     }
     private int between(int l,int r){return r<=l?l:l+random.nextInt(r-l+1);}
-    private CompanionLook selectedLook(){return wakeLook!=null?wakeLook:CompanionLook.parse(prefs==null?null:prefs.getString(CompanionLook.KEY,null));}
+    private CompanionLook selectedLook(){return profile();}
     private boolean reduced(){return prefs!=null&&prefs.getBoolean("reduced_motion",false);}
     private boolean captions(){return prefs!=null&&prefs.getBoolean("cloud_captions",true);}
     private float petOpacity(){return prefs==null?.88f:Math.max(.25f,Math.min(1,prefs.getInt("pet_opacity",88)/100f));}
@@ -534,15 +542,19 @@ public final class PetService extends Service {
         Rect box=safe();
         int size=Math.min(dp(86+prefs.getInt("size",45)),Math.min(box.width(),box.height())/2);
         if(size<=0)return;
-        int edge=random.nextInt(3), maxX=box.right-size,maxY=box.bottom-size;
+        int edge=random.nextInt(2), maxX=box.right-size,maxY=box.bottom-size;
         int spreadX=maxX-box.left,spreadY=maxY-box.top;
         int tx=between(box.left+spreadX/6,maxX-spreadX/6);
         int ty=between(box.top+spreadY/6,maxY-spreadY/6);
-        int sx=edge==0?box.left-size:edge==1?box.right:oppositeLane(tx,box.left,maxX);
-        int sy=edge==2?box.bottom:oppositeLane(ty,box.top,maxY);
+        int sx=edge==0?box.left-size:box.right;
+        int sy=ty;
         mouse=new Mouse();
         boolean orb=mouse.look==CompanionLook.JARVIS;
-        if(reduced()||orb){sx=tx;sy=ty;}
+        if(orb){
+            tx=box.centerX()-size/2;ty=box.centerY()-size/2;
+            sx=tx;sy=box.bottom;
+        }
+        if(reduced()){sx=tx;sy=ty;}
         if(orb&&!reduced()){mouse.lifeScale=OrbLifecycle.scale(0,true);mouse.lifeAlpha=OrbLifecycle.opacity(0,true);}
         mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
         params=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -553,7 +565,7 @@ public final class PetService extends Service {
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
         visible=true;
         if(reduced()){walking=false;react(Pose.WAVE,400);}
-        else if(orb)animateOrbLifecycle(true);
+        else if(orb)animateOrbLifecycle(true,ty);
         else{
             walking=true;travelPose=Pose.WALK;nextArrival=Pose.WAVE;
             animateCompanion(sx,sy,tx,ty,false);
@@ -566,27 +578,21 @@ public final class PetService extends Service {
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
-        if(mouse.look==CompanionLook.JARVIS){animateOrbLifecycle(false);state("The orb is fading…");return;}
+        if(mouse.look==CompanionLook.JARVIS){animateOrbLifecycle(false,params.y);state("The orb is fading…");return;}
         Rect r=safe();int x=params.x,y=params.y;
-        int left=x-r.left,right=r.right-x-params.width,bottom=r.bottom-y-params.height;
-        int endX=x,endY=y;
-        if(bottom<Math.min(left,right)){
-            endY=r.bottom;endX=oppositeLane(x,r.left,r.right-params.width);
-        }else{
-            endX=left<right?r.left-params.width:r.right;
-            endY=oppositeLane(y,r.top,r.bottom-params.height);
-        }
-        direction=endX<x?-1:1;walking=true;travelPose=Pose.WALK;
-        animateCompanion(x,y,endX,endY,true);
+        int endX=direction<0?r.left-params.width:r.right;
+        walking=true;travelPose=Pose.WALK;
+        animateCompanion(x,y,endX,y,true);
         state("Friday is heading off…");
     }
-    private void animateOrbLifecycle(boolean entering){
+    private void animateOrbLifecycle(boolean entering,int targetY){
         final Mouse orb=mouse;
         if(orb==null)return;
         walking=true;travelPose=entering?Pose.PROUD:Pose.SLEEP;
         ValueAnimator effect=ValueAnimator.ofFloat(0,1);
         movement=effect;
-        effect.setDuration(entering?670:490);
+        final int startY=params.y;
+        effect.setDuration(entering?830:490);
         effect.setInterpolator(new android.view.animation.LinearInterpolator());
         effect.addUpdateListener(a->{
             if(mouse!=orb||movement!=effect)return;
@@ -596,7 +602,13 @@ public final class PetService extends Service {
             orb.lifeAlpha=still?1:OrbLifecycle.opacity(t,entering);
             orb.lifeFlare=still?0:OrbLifecycle.flare(t,entering);
             orb.lifeSweep=OrbLifecycle.sweep(t,entering);
-            orb.setAlpha(petOpacity()*orb.lifeAlpha);orb.invalidate();
+            orb.setAlpha(petOpacity()*orb.lifeAlpha);
+            if(entering){
+                float eased=still?1:1-(1-t)*(1-t)*(1-t);
+                params.y=startY+Math.round((targetY-startY)*eased);
+                try{windows.updateViewLayout(orb,params);}catch(RuntimeException e){stopMovement();dropMouse();stopSelf();return;}
+            }
+            orb.invalidate();
         });
         effect.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator animation){
@@ -636,11 +648,8 @@ public final class PetService extends Service {
     private void animateCompanion(int x,int y,int endX,int endY,boolean leaving){
         final Mouse robot=mouse;
         final int heading=direction;
-        final EmoRoute route=walkingRoute(x,y,endX,endY);
-        Rect area=safe();
-        boolean side=x<area.left||x>=area.right;
-        float distance=side?Math.abs(endX-x):Math.abs(endY-y);
-        float peek=distance<1?.5f:Math.min(.64f,(side?params.width:params.height)*.69f/distance);
+        float distance=Math.abs(endX-x);
+        float peek=distance<1?.5f:Math.min(.64f,params.width*.69f/distance);
         ValueAnimator steps=ValueAnimator.ofFloat(0,1);
         movement=steps;steps.setDuration(leaving?1050:1370);
         steps.setInterpolator(new android.view.animation.LinearInterpolator());
@@ -648,11 +657,11 @@ public final class PetService extends Service {
             if(mouse!=robot||movement!=steps)return;
             float t=(float)a.getAnimatedValue();
             boolean pause=EmoEntrance.pause(t,leaving);
-            travelPose=pause?Pose.CURIOUS:Pose.WALK;
+            travelPose=pause?Pose.SHY:Pose.WALK;
             direction=leaving&&pause?-heading:heading;
             float progress=EmoEntrance.position(t,leaving,peek);
-            params.x=route.x(progress);
-            params.y=route.y(progress);
+            params.x=x+Math.round((endX-x)*progress);
+            params.y=y;
             try{windows.updateViewLayout(robot,params);robot.invalidate();}
             catch(RuntimeException error){stopMovement();dropMouse();dropCloud();visible=false;stopSelf();}
         });
@@ -752,11 +761,11 @@ public final class PetService extends Service {
         if(!visible||overlayChat==null||thinking||fullChatBusy()||capturingScreen){
             hint("Wait for the current reply or capture first.");return false;
         }
-        ImageHold.clear();touch();
+        ImageHold.clear(PetService.this);touch();
         return true;
     }
     private void markCurrentScreenshot(){
-        Bitmap screenshot=ImageHold.snapshot();
+        Bitmap screenshot=ImageHold.snapshot(PetService.this);
         if(screenshot==null){hint("No screenshot in this chat. Try Capture & mark screen.");return;}
         openFloatingMarkup(screenshot);
     }
@@ -777,7 +786,7 @@ public final class PetService extends Service {
             miniChat.show(anchor,false);
             panel=new FloatingMarkup(this,screenshot,this::touch,miniChat::endInline,image->{
                 if(!visible||!Objects.equals(chat,overlayChat)||thinking||listening||startingMic||fullChatBusy()||capturingScreen)return false;
-                ImageHold.supply(image);touch();miniChat.endInline();
+                ImageHold.supply(PetService.this,image);touch();miniChat.endInline();
                 hint("Marked screenshot attached. Ask me about it in this chat.");
                 return true;
             });
@@ -787,7 +796,8 @@ public final class PetService extends Service {
             hint("Couldn’t open the screenshot editor.");return false;
         }
     }
-    private void openOrbTools(String name,boolean showTools){
+    private void openOrbTools(String name,boolean showTools){openOrbTools(name,showTools,false);}
+    private void openOrbTools(String name,boolean showTools,boolean workflow){
         if(!visible||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
         clearGuideMarker();touch();
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
@@ -797,7 +807,21 @@ public final class PetService extends Service {
                 archive(overlayChat,false,message);
                 hint(message);
             });
-            if(showTools)panel.tools();else if(name==null)panel.library();else panel.open(name);
+            final String workflowChat=overlayChat;
+            panel.enableWorkflows(()->visible&&!closed&&!isGuideLocked()&&Objects.equals(workflowChat,overlayChat),
+                (request,done)->{
+                    if(!GemmaModel.installed(this)){done.accept(null);return;}
+                    Context scope=ProfileScope.pin(this);
+                    brain.execute(()->{
+                        String planned=null;
+                        try{planned=GemmaBrain.workflowDraft(scope,request);}
+                        catch(Exception|OutOfMemoryError|LinkageError ignored){}
+                        final String draft=planned;
+                        post(()->{if(Objects.equals(workflowChat,overlayChat)&&visible)done.accept(draft);});
+                    });
+                });
+            if(showTools)panel.tools();else if(workflow)panel.editWorkflow("");
+            else if(name==null)panel.library();else panel.open(name);
         }catch(RuntimeException e){hint("Couldn’t open routines over this app.");}
     }
     private void handleTyped(String raw){
@@ -859,6 +883,7 @@ public final class PetService extends Service {
         String routine=RoutineSpec.request(raw);
         if(routine!=null){openOrbTools(routine,false);return;}
         String cmd=VoiceIntent.normalize(raw);
+        if(cmd.equals("plan a workflow")||cmd.equals("open workflow planner")){openOrbTools(null,false,true);return;}
         if(cmd.equals("teach a routine")||cmd.equals("teach routine")||cmd.equals("show routines")){
             openOrbTools(null,false);return;
         }
@@ -934,7 +959,7 @@ public final class PetService extends Service {
         if(!hasModel()){
             reply("That needs an offline model. You can import one in Friday’s settings, or ask me for a timer, a note, or the time.");return;
         }
-        askLocal(raw,ImageHold.snapshot());
+        askLocal(raw,ImageHold.snapshot(PetService.this));
     }
     private boolean runDotHandoff(DotHandoff.Command action){
         if(action.kind==DotHandoff.Kind.NONE)return false;
@@ -957,7 +982,7 @@ public final class PetService extends Service {
             if(!DotDraftStore.save(this,value)){reply("I couldn’t save the draft. Nothing was sent.");return true;}
         }
         try{
-            startActivity(new Intent(this,DotHandoffActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            startActivity(new Intent(this,DotHandoffActivity.class).putExtra(ProfileScope.EXTRA,profile().value).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
             hide();
         }catch(RuntimeException e){reply("Open Dot handoff in Friday’s app to review it. Nothing was sent.");}
         return true;
@@ -970,13 +995,13 @@ public final class PetService extends Service {
         if(miniChat!=null)miniChat.busy(true);
         if(!textOnly)cloud("THINKING","Gemma 4 E2B · on device",0);
         final String earlier=savedEarlier;
-        final long imageVersion=ImageHold.version();
+        final long imageVersion=ImageHold.version(PetService.this);
         brain.execute(()->{
             try{
                 String answer=GemmaBrain.ask(this,question,earlier,image);
                 post(()->{
                     thinking=false;if(miniChat!=null)miniChat.busy(false);
-                    if(image!=null&&imageVersion!=ImageHold.version())return;
+                    if(image!=null&&imageVersion!=ImageHold.version(PetService.this))return;
                     if(!Objects.equals(chatId,overlayChat))return;
                     if(answer==null||answer.trim().isEmpty()){routeReply(textOnly,"I couldn’t make an offline reply.");return;}
                     dialogue.addTurn(question,answer.trim());
@@ -984,7 +1009,7 @@ public final class PetService extends Service {
                 });
             }catch(Exception|LinkageError|OutOfMemoryError e){post(()->{
                 thinking=false;if(miniChat!=null)miniChat.busy(false);
-                if(!Objects.equals(chatId,overlayChat)||(image!=null&&imageVersion!=ImageHold.version()))return;
+                if(!Objects.equals(chatId,overlayChat)||(image!=null&&imageVersion!=ImageHold.version(PetService.this)))return;
                 react(Pose.CONCERN,1200);
                 routeReply(textOnly,"Gemma couldn’t finish on this device. Try again.");
             });}
@@ -1270,7 +1295,7 @@ public final class PetService extends Service {
         if(next<0||next==speechPage)return;
         speechPage=next;
         String pageTag=speechPages.size()>1?"  ·  "+(next+1)+"/"+speechPages.size():"";
-        cloud("Friday"+pageTag,speechPages.get(next).text,0);
+        cloud(profile().nameForUser()+pageTag,speechPages.get(next).text,0);
     }
     private void finishVoice(){
         ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";lipTrack.begin("","");
@@ -1305,7 +1330,7 @@ public final class PetService extends Service {
                 case LOCK_START:if(requestMic(true))gesture.lock(true);break;
                 case SCREEN:requestScreen();break;
                 case CLEAR:
-                    ImageHold.clear();
+                    ImageHold.clear(PetService.this);
                     if(speaking){if(tts!=null)tts.stop();finishVoice();}
                     hint("Screenshot context cleared.");
                     break;
@@ -1381,6 +1406,7 @@ public final class PetService extends Service {
             if(look==CompanionLook.JARVIS){
                 int save=c.save();
                 if(lifeScale!=1f)c.scale(lifeScale,lifeScale,getWidth()*.5f,getHeight()*.5f);
+                core.setSpeechMotionStrength(prefs.getInt(ProfileScope.SPEECH_MOTION,OrbVoiceMotion.DEFAULT_STRENGTH));
                 core.drawEnergy(c,getWidth(),getHeight(),now,current,direction,speech,reduced());
                 c.restoreToCount(save);
                 if(lifeFlare>0f&&!reduced())core.drawIgnition(c,getWidth(),getHeight(),lifeFlare,lifeSweep);

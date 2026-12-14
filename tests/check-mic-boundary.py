@@ -52,7 +52,7 @@ assert "litertlm-android" in build
 assert "GemmaModel.voiceEnabled" not in (sources / "MicSessionService.java").read_text()
 assert "GemmaModel.installed(this)" in (sources / "MicSessionService.java").read_text()
 assert 'GemmaBrain.ask(this,question,earlier,image)' in pet
-assert 'ImageHold.snapshot()' in pet
+assert 'ImageHold.snapshot(PetService.this)' in pet
 print("Gemma boundary: mic released before Gemma-only decoding; no bundled Whisper or legacy model")
 
 assert by_name[".AttachmentActivity"].get(android + "exported") == "false"
@@ -65,7 +65,7 @@ assert projection.count("createVirtualDisplay(") == 1
 assert "source.acquireLatestImage()" in projection and "projection.stop()" in projection
 assert "FileOutputStream" not in projection
 assert "finishCapture()" in voice and "while(!cancelled()&&!ending" in voice
-assert "ImageHold.clear()" in pet and "imageVersion!=ImageHold.version()" in pet
+assert "ImageHold.clear(PetService.this)" in pet and "imageVersion!=ImageHold.version(PetService.this)" in pet
 print("Gesture/privacy boundaries: foreground hold/lock, fresh user consent, one in-memory screen context")
 
 assert by_name[".TorchPermissionActivity"].get(android + "exported") == "false"

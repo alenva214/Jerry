@@ -9,9 +9,11 @@ import org.json.*;
 
 public final class TimerBell extends BroadcastReceiver {
     private static final String CHANNEL="jerry-timers";
-    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("pet",0);}
+    private static SharedPreferences prefs(Context c){return ProfileScope.prefs(c);}
     private static PendingIntent pending(Context c){
-        return PendingIntent.getBroadcast(c,52,new Intent(c,TimerBell.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        CompanionLook look=ProfileScope.of(c);
+        return PendingIntent.getBroadcast(c,look==CompanionLook.JARVIS?53:52,new Intent(c,TimerBell.class)
+            .putExtra(ProfileScope.EXTRA,look.value),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
     private static int boot(Context c){
         try{return Settings.Global.getInt(c.getContentResolver(),Settings.Global.BOOT_COUNT,-1);}
@@ -77,15 +79,21 @@ public final class TimerBell extends BroadcastReceiver {
             entries.removeAll(due);
             if(!commit(c,entries))return;
             NotificationManager nm=c.getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Friday timers and reminders",NotificationManager.IMPORTANCE_HIGH));
+            CompanionLook look=ProfileScope.of(c);
+            String channel=look.storageName(CHANNEL);
+            nm.createNotificationChannel(new NotificationChannel(channel,look.nameForUser()+" timers and reminders",NotificationManager.IMPORTANCE_HIGH));
             for(TimerBook.Entry e:due){
-                String title=e.focus?"Focus session complete":e.reminder?"Friday reminder":e.title+" timer finished";
+                String title=e.focus?"Focus session complete":e.reminder?look.nameForUser()+" reminder":e.title+" timer finished";
                 String message=e.focus?"Take a short break.":e.reminder?e.title:"Time’s up.";
-                nm.notify(e.title+"@"+e.due,52,new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                nm.notify(look.value+":"+e.title+"@"+e.due,52,new Notification.Builder(c,channel).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setContentTitle(title).setContentText(message).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());
             }
         }
         arm(c,entries);
     }
-    @Override public void onReceive(Context c,Intent intent){fireIfDue(c);}
+    @Override public void onReceive(Context c,Intent intent){
+        // Pre-upgrade timer broadcasts have no profile and belong to Friday.
+        String value=intent==null?null:intent.getStringExtra(ProfileScope.EXTRA);
+        fireIfDue(ProfileScope.pin(c,CompanionLook.parse(value)));
+    }
 }

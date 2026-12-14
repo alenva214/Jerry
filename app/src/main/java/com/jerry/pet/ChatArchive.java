@@ -8,12 +8,14 @@ import java.util.*;
 
 /** Private, local message history. Never stores microphone PCM, images, or API keys. */
 final class ChatArchive extends SQLiteOpenHelper {
-    private static ChatArchive instance;
+    private static final EnumMap<CompanionLook,ChatArchive> STORES=new EnumMap<>(CompanionLook.class);
     private static synchronized ChatArchive store(Context c){
-        if(instance==null)instance=new ChatArchive(c.getApplicationContext());
-        return instance;
+        CompanionLook look=ProfileScope.of(c);
+        ChatArchive store=STORES.get(look);
+        if(store==null){store=new ChatArchive(c.getApplicationContext(),look);STORES.put(look,store);}
+        return store;
     }
-    private ChatArchive(Context c){super(c,"assistant-chats.db",null,2);}
+    private ChatArchive(Context c,CompanionLook look){super(c,look.storageName("assistant-chats.db"),null,2);}
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, overlay INTEGER NOT NULL, "+

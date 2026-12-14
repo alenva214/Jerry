@@ -10,7 +10,10 @@ import android.view.*;
 import android.widget.*;
 
 /** Local region editor: only the chosen pixels reach the offline model. */
-public final class CircleAskActivity extends Activity {
+public final class CircleAskActivity extends Activity  implements ProfileScope.Owner {
+    private CompanionLook look;
+    @Override public CompanionLook profile(){return look==null?ProfileScope.selected(this):look;}
+
     private static final int PICK=84;
     private Bitmap source;
     private RegionView region;
@@ -20,9 +23,9 @@ public final class CircleAskActivity extends Activity {
     private CheckBox oval;
     private boolean busy;
     private int generation;
-    static Intent launch(Context c){return new Intent(c,CircleAskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);}
+    static Intent launch(Context c){return new Intent(c,CircleAskActivity.class).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);}
     @Override public void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);look=ProfileScope.from(this,getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(14),dp(12),dp(14),dp(12));setContentView(root);
@@ -43,7 +46,7 @@ public final class CircleAskActivity extends Activity {
     }
     private void renderStatus(String text){answer.setText(text);ask.setEnabled(!busy&&source!=null);current.setEnabled(!busy);photo.setEnabled(!busy);oval.setEnabled(!busy);}
     private void useCurrent(){
-        Bitmap candidate=ImageHold.snapshot();
+        Bitmap candidate=ImageHold.snapshot(this);
         if(candidate==null){renderStatus("No current image. Choose a photo or take an approved capture first.");return;}
         supply(candidate);
     }
@@ -55,7 +58,7 @@ public final class CircleAskActivity extends Activity {
         super.onActivityResult(request,result,data);
         if(request!=PICK||result!=RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();int token=++generation;busy=true;renderStatus("Opening photo…");
-        Context app=getApplicationContext();
+        Context app=ProfileScope.pin(this);
         new Thread(()->{
             Bitmap opened=null;
             try{opened=ImageHold.decode(app,uri);}catch(Exception|OutOfMemoryError ignored){}
@@ -78,7 +81,7 @@ public final class CircleAskActivity extends Activity {
         Bitmap crop=null;
         try{crop=region.crop();}catch(RuntimeException|OutOfMemoryError ignored){}
         if(crop==null){renderStatus("Drag a region at least a few pixels across.");return;}
-        Bitmap selected=crop;Context app=getApplicationContext();int token=++generation;
+        Bitmap selected=crop;Context app=ProfileScope.pin(this);int token=++generation;
         busy=true;renderStatus("Reading the selection offline…");
         new Thread(()->{
             String reply;

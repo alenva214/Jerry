@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 final class DotDraftStore {
-    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("pet",Context.MODE_PRIVATE);}
+    private static SharedPreferences prefs(Context c){return ProfileScope.prefs(c);}
     static String draft(Context c){return prefs(c).getString("dot_draft","");}
     static String dotId(Context c){return prefs(c).getString("dot_target","");}
     static boolean save(Context c,String text){

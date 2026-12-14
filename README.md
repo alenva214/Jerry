@@ -1,5 +1,11 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.1.0: Separate assistant profiles
+
+- Select **Friday robot** or **Jarvis orb** at the top of Dashboard. Each keeps its own full and floating chats, original media, appearance settings, voice engine and voice, routines, reminders, checklist and explicit saved memory. Existing app data stays with Friday; Jarvis starts fresh. Gemma model files and Android app permissions are still shared, avoiding a second model download.
+- Wake phrases open the matching profile. Jarvis rises from the bottom into the middle and fades in place. Friday pauses shyly and walks along a horizontal line when arriving or leaving; you can still drag it freely. In **Jarvis Dashboard → Appearance**, set **Speech movement** from 0 to 100; Reduce Motion still takes priority.
+- From either floating assistant, choose **≡ → Plan a workflow**. Use local Gemma to draft a plan or enter exact steps yourself. Edit and review each step before running it. Supports checklist, local timer, media volume and approved Settings panels; stops after a failed step and reports completed and skipped steps. See [workflow notes](docs/bounded-workflows.md). The on-device model never executes a draft.
+
 ## Friday 8.0.9: Two wake phrases, two looks
 
 In **Dashboard → Wake Word**, choose **Test both wake phrases for 5 minutes** first. This ends after one match; dismiss the assistant and re-arm to test the other phrase. Once you are happy with both, **Start background listening for both** arms both detectors with one local microphone stream. **“Hey Jarvis”** opens the amber orb; **“Hey Friday”** opens the white robot. Voice wake overrides the look only for that appearance. The **Appearance** setting still controls the Home preview and manual summoning.

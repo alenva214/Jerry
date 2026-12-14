@@ -21,3 +21,5 @@ java -cp "$out" com.jerry.pet.MarkupGeometryTest
 
 javac -d "$out" app/src/main/java/com/jerry/pet/CompanionLook.java app/src/main/java/com/jerry/pet/OrbVoiceMotion.java tests/CompanionLookTest.java
 java -cp "$out" com.jerry.pet.CompanionLookTest
+javac -cp "$out" -d "$out" tests/OrbVoiceStrengthTest.java
+java -cp "$out" com.jerry.pet.OrbVoiceStrengthTest

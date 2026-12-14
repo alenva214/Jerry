@@ -18,14 +18,15 @@ public final class RoutineShortcutActivity extends Activity {
         try{
             if(ACTION.equals(getIntent().getAction())){
                 String id=getIntent().getStringExtra(RoutineActivity.PINNED_ID);
-                if(RoutineSpec.validId(id))startActivity(new Intent(this,RoutineActivity.class).putExtra(RoutineActivity.PINNED_ID,id));
+                if(RoutineSpec.validId(id))startActivity(new Intent(this,RoutineActivity.class).putExtra(RoutineActivity.PINNED_ID,id)
+                    .putExtra(ProfileScope.EXTRA,CompanionLook.parse(getIntent().getStringExtra(ProfileScope.EXTRA)).value));
             }
         }catch(RuntimeException ignored){}
         finish();
     }
     private static ShortcutInfo info(Context c,RoutineSpec r){
         Intent intent=new Intent(c,RoutineShortcutActivity.class).setAction(ACTION)
-            .putExtra(RoutineActivity.PINNED_ID,r.id);
+            .putExtra(RoutineActivity.PINNED_ID,r.id).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value);
         return new ShortcutInfo.Builder(c,PREFIX+r.id).setShortLabel(r.name)
             .setIcon(Icon.createWithResource(c,R.drawable.ic_emo)).setIntent(intent).build();
     }

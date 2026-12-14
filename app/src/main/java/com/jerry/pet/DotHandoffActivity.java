@@ -14,10 +14,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.button.MaterialButton;
 
 /** Nothing leaves Jerry until the owner explicitly copies it and sends it in ChatGPT. */
-public final class DotHandoffActivity extends AppCompatActivity {
+public final class DotHandoffActivity extends AppCompatActivity  implements ProfileScope.Owner {
+    private CompanionLook look;
+    @Override public CompanionLook profile(){return look==null?ProfileScope.selected(this):look;}
+
     private static final int BACK=0xff151419,PANEL=0xff25222d,MINT=0xff9ce2ce,WHITE=0xfffaf5ef,MUTED=0xffcfc3d3;
     @Override public void onCreate(Bundle saved){
-        super.onCreate(saved);
+        super.onCreate(saved);look=ProfileScope.from(this,getIntent());
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setStatusBarColor(BACK);getWindow().setNavigationBarColor(BACK);
         show();

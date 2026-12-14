@@ -17,7 +17,7 @@ import org.json.JSONException;
 /** Explicitly saved, local facts. This class never supplies model or action context. */
 final class ControlledMemory {
     private static final String FILE = "jarvis-controlled-memory-v1.json";
-    private static AtomicFile file(Context c) { return new AtomicFile(new File(c.getNoBackupFilesDir(), FILE)); }
+    private static AtomicFile file(Context c) { return new AtomicFile(new File(c.getNoBackupFilesDir(), ProfileScope.of(c).storageName(FILE))); }
 
     private static ArrayList<String> load(Context c) throws IOException, JSONException {
         AtomicFile f = file(c);

@@ -54,7 +54,7 @@ assert 'j.optInt("volume",-1)' in (java/'RoutineStore.java').read_text()
 print("Routine workshop: no auto-run templates, reviewed media, existing routine compatibility")
 
 assert 'new EmoArt()' in settings and 'new EmoArt()' in overlay
-assert 'animateCompanion(sx,sy,tx,ty,false)' in overlay and 'animateCompanion(x,y,endX,endY,true)' in overlay
+assert 'animateCompanion(sx,sy,tx,ty,false)' in overlay and 'animateCompanion(x,y,endX,y,true)' in overlay
 assert 'Test “Hey Friday” for 5 minutes' in settings and 'Test legacy “Hey Jarvis”' in settings
 assert 'com.jerry.pet' in (root/'app/build.gradle').read_text()
 assert (root/'app/src/main/res/drawable/ic_emo.xml').is_file()
@@ -72,5 +72,5 @@ assert 'CompanionLook.KEY,next.value' in settings
 assert 'if(visible&&!walking)mouse.setLook(selectedLook())' in overlay
 assert 'if(look==CompanionLook.JARVIS)' in overlay
 assert 'core.drawEnergy(c,getWidth(),getHeight(),now,current,direction,speech,reduced())' in overlay
-assert 'animateOrbLifecycle(true)' in overlay and 'animateOrbLifecycle(false)' in overlay
+assert 'animateOrbLifecycle(true,ty)' in overlay and 'animateOrbLifecycle(false,params.y)' in overlay
 print("Look switch: shared overlay, appearance-only preference, retained walking and orb ignition")

@@ -17,7 +17,10 @@ import java.util.*;
 import java.util.concurrent.*;
 
 /** Full, offline chat. Only the user's phone stores text; picked images are used once in RAM. */
-public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity {
+public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity implements ProfileScope.Owner {
+    private CompanionLook look;
+    @Override public CompanionLook profile(){return look==null?ProfileScope.selected(this):look;}
+    private String assistant(){return profile().nameForUser();}
     private static final String EXTRA="com.jerry.pet.MANUAL_THREAD";
     private static final String IMAGE_NOTE="\n[Image attached; not saved]";
     private static final String PREF="manual_chat_open";
@@ -56,17 +59,17 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
 
     static Intent launch(Context c){return launch(c,null);}
     static Intent launch(Context c,String thread){
-        Intent i=new Intent(c,ChatActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent i=new Intent(c,ChatActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value);
         if(thread!=null)i.putExtra(EXTRA,thread);
         return i;
     }
     @Override protected void onCreate(Bundle saved){
-        super.onCreate(saved);
+        super.onCreate(saved);look=ProfileScope.from(this,getIntent());
         getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        String requested=saved==null?getIntent().getStringExtra(EXTRA):saved.getString("thread");
+        String requested=saved==null||saved.getString("thread")==null?getIntent().getStringExtra(EXTRA):saved.getString("thread");
         if(requested==null)requested=PetService.activeChatId();
-        if(requested==null)requested=getSharedPreferences("pet",0).getString(PREF,null);
+        if(requested==null)requested=ProfileScope.prefs(this).getString(PREF,null);
         id=contains(requested)?requested:mostRecent();
         if(id==null)id=ChatArchive.create(this,false);
         build();
@@ -80,6 +83,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     @Override protected void onNewIntent(Intent i){
         super.onNewIntent(i);setIntent(i);
+        if(ProfileScope.from(this,i)!=profile()){
+            id=null;pickThread=null;exportThread=null;clearImage();composer.setText("");recreate();return;
+        }
         String thread=i.getStringExtra(EXTRA);
         if(thread==null)thread=PetService.activeChatId();
         if(contains(thread)){openThread(thread);attachSharedDraft(i);render(true);}
@@ -139,7 +145,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         row.setPadding(dp(4),dp(4),dp(4),dp(4));row.setBackground(bg(SURFACE,EDGE,27));bottom.addView(row);
         Button add=button("＋",this::pickImage);add.setContentDescription("Attach screenshot or photo");row.addView(add);
         composer=new EditText(this);composer.setTextColor(WHITE);composer.setHintTextColor(MUTED);
-        composer.setHint("Message Friday");composer.setTextSize(16);composer.setMaxLines(4);composer.setMinHeight(dp(48));
+        composer.setHint("Message "+assistant());composer.setTextSize(16);composer.setMaxLines(4);composer.setMinHeight(dp(48));
         composer.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         composer.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         composer.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MAX_TEXT)});
@@ -156,7 +162,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
 
     private void route(int section){
-        startActivity(new Intent(this,MainActivity.class).putExtra(MainActivity.SECTION,section)
+        startActivity(new Intent(this,MainActivity.class).putExtra(MainActivity.SECTION,section).putExtra(ProfileScope.EXTRA,profile().value)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }
@@ -174,7 +180,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         revision=ChatArchive.revision(this,id);
         List<ChatArchive.Message> all=ChatArchive.read(this,id);
         oldBusy=busy();oldLive=isLive();
-        title.setText("Friday");
+        title.setText(assistant());
         String mode=oldLive?"Live":threadInfo!=null&&threadInfo.overlay?"Floating":"On device";
         subtitle.setText(threadInfo==null?mode:mode+" · "+threadInfo.title);
         messages.removeAllViews();messageRows.clear();
@@ -190,7 +196,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         }
         for(ChatArchive.Message item:all)bubble(item);
         if(oldBusy){
-            TextView thinking=label("Friday is working…",13,MUTED,false);thinking.setPadding(dp(8),dp(5),dp(8),dp(12));messages.addView(thinking);
+            TextView thinking=label(assistant()+" is working…",13,MUTED,false);thinking.setPadding(dp(8),dp(5),dp(8),dp(12));messages.addView(thinking);
         }
         updateComposer();
         scroller.post(()->scroller.scrollTo(0,bottom||following?messages.getHeight():previous));
@@ -202,7 +208,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         tile.setPadding(dp(item.user?14:2),dp(item.user?9:3),dp(item.user?14:2),dp(item.user?9:3));
         if(item.user)tile.setBackground(bg(USER,USER,21));
         else{
-            TextView who=label("✦  Friday",11,GOLD,true);tile.addView(who);
+            TextView who=label("✦  "+assistant(),11,GOLD,true);tile.addView(who);
         }
         TextView body=label(item.text,16,WHITE,false);body.setMaxWidth(max);body.setLineSpacing(dp(3),1.07f);
         if(!item.user)body.setPadding(0,dp(4),0,0);
@@ -234,7 +240,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         clearError(current);
         boolean picked=attached!=null;
         Uri originalUri=picked&&LocalChatMedia.enabled(this)?originalPickedUri:null;originalPickedUri=null;
-        if(!picked&&isLive())attached=ImageHold.snapshot();
+        if(!picked&&isLive())attached=ImageHold.snapshot(this);
         String earlier=ChatArchive.context(this,current);
         String turn=originalUri==null?null:LocalChatMedia.newTurn();
         ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question,turn);
@@ -248,7 +254,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         return BUSY.add(current);
     }
     private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn){
-        Context app=getApplicationContext();
+        Context app=ProfileScope.pin(this);
         BRAIN.execute(()->{
             try{
                 if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
@@ -295,7 +301,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(request!=PICK)return;
         String thread=pickThread;pickThread=null;
         if(code!=RESULT_OK||data==null||data.getData()==null||!Objects.equals(id,thread))return;
-        Uri uri=data.getData();int generation=++selection;Context app=getApplicationContext();
+        Uri uri=data.getData();int generation=++selection;Context app=ProfileScope.pin(this);
         decodingImage=true;updateComposer();
         new Thread(()->{
             Bitmap picked=null;
@@ -329,7 +335,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         int panelWidth=Math.min(dp(348),getResources().getDisplayMetrics().widthPixels-dp(42));
         drawer.addView(pane,new FrameLayout.LayoutParams(panelWidth,-1,Gravity.START));
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name=label("✦  Friday",22,GOLD,true);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView name=label("✦  "+assistant(),22,GOLD,true);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         Button close=button("×",this::closeDrawer);close.setContentDescription("Close sidebar");head.addView(close);pane.addView(head);
         Button create=button("＋  New chat",()->{closeDrawer();newThread();});create.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);pane.addView(create);
         EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(15);
@@ -496,12 +502,12 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 try{
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TITLE,"Friday conversation.txt"),EXPORT);
+                        .putExtra(Intent.EXTRA_TITLE,assistant()+" conversation.txt"),EXPORT);
                 }catch(RuntimeException e){exportThread=null;notice("This phone couldn’t open the file picker.");}
             }).show();
     }
     private void writeTranscript(String thread,Uri destination){
-        Context app=getApplicationContext();
+        Context app=ProfileScope.pin(this);
         new Thread(()->{
             boolean saved=false;
             ChatArchive.ThreadInfo header=ChatArchive.find(app,thread);
@@ -510,7 +516,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                     try(java.io.Writer out=new java.io.OutputStreamWriter(stream,java.nio.charset.StandardCharsets.UTF_8)){
                         out.write(header.title);out.write("\n\n");
                         for(ChatArchive.Message message:ChatArchive.read(app,thread)){
-                            out.write(message.user?"You: ":"Friday: ");
+                            out.write(message.user?"You: ":ProfileScope.of(app).nameForUser()+": ");
                             out.write(message.text);out.write("\n\n");
                         }
                     }
@@ -579,7 +585,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void remember(){
         ChatArchive.ThreadInfo info=ChatArchive.find(this,id);
-        if(info!=null&&!info.overlay)getSharedPreferences("pet",0).edit().putString(PREF,id).apply();
+        if(info!=null&&!info.overlay)ProfileScope.prefs(this).edit().putString(PREF,id).apply();
     }
     private void messageActions(String text){
         new AlertDialog.Builder(this).setTitle("Message").setItems(new String[]{"Copy text","Share text…"},(d,n)->{

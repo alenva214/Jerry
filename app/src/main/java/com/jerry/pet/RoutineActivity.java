@@ -8,17 +8,20 @@ import android.view.ViewGroup;
 import android.widget.*;
 import java.util.*;
 
-public final class RoutineActivity extends Activity {
+public final class RoutineActivity extends Activity  implements ProfileScope.Owner {
+    private CompanionLook look;
+    @Override public CompanionLook profile(){return look==null?ProfileScope.selected(this):look;}
+
     static final String PINNED_ID="com.jerry.pet.PINNED_ID";
     private static final String EXTRA="com.jerry.pet.ROUTINE_NAME";
     private RoutineStore routines;
     private LinearLayout page;
     private AlertDialog review;
     static Intent launch(Context c,String name){
-        return new Intent(c,RoutineActivity.class).putExtra(EXTRA,name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return new Intent(c,RoutineActivity.class).putExtra(EXTRA,name).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
     @Override protected void onCreate(Bundle state){
-        super.onCreate(state);
+        super.onCreate(state);look=ProfileScope.from(this,getIntent());
         routines=new RoutineStore(this);
         showLibrary();
         if(state==null){
