@@ -8,16 +8,17 @@ import android.text.InputType;
 import android.view.*;
 import android.view.inputmethod.*;
 import android.widget.*;
+import java.util.List;
 import java.util.ArrayDeque;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** A resizable, RAM-only chat overlay. No message leaves the device from this window. */
+/** A resizable view of the current local session. Images and microphone recordings are not stored. */
 final class MiniChat {
     private final Context context;
     private final WindowManager windows;
     private final Supplier<Rect> bounds;
-    private final Runnable activity;
+    private final Runnable activity, openFull;
     private final Consumer<String> submit;
     private final ArrayDeque<Line> history=new ArrayDeque<>();
     private WindowManager.LayoutParams params;
@@ -25,17 +26,29 @@ final class MiniChat {
     private TextView status;
     private ScrollView scroll;
     private EditText input;
-    private boolean busy;
+    private boolean busy, waitingForFull;
     private String draft="";
     private int lastX=Integer.MIN_VALUE,lastY,lastW,lastH;
 
-    MiniChat(Context c,WindowManager windows,Supplier<Rect> bounds,Runnable activity,Consumer<String> submit){
-        this.context=c;this.windows=windows;this.bounds=bounds;this.activity=activity;this.submit=submit;
+    MiniChat(Context c,WindowManager windows,Supplier<Rect> bounds,Runnable activity,Consumer<String> submit,Runnable openFull){
+        this.context=c;this.windows=windows;this.bounds=bounds;this.activity=activity;this.submit=submit;this.openFull=openFull;
     }
     boolean visible(){return card!=null;}
     void busy(boolean value){busy=value;if(status!=null)status.setText(value?"JARVIS is working…":"Offline • Enter or tap Send");}
-    void addUser(String line){add(true,line);}
-    void addReply(String line){add(false,line);}
+    boolean fullCheck(boolean waiting){boolean changed=waitingForFull!=waiting;waitingForFull=waiting;return changed;}
+    void sync(List<ChatArchive.Message> saved){
+        history.clear();
+        int remaining=Math.max(0,saved.size()-60);
+        for(int i=remaining;i<saved.size();i++){
+            ChatArchive.Message entry=saved.get(i);
+            history.addLast(new Line(entry.user,entry.text));
+        }
+        if(lines==null)return;
+        lines.removeAllViews();
+        if(history.isEmpty())empty();
+        else for(Line line:history)drawLine(line);
+        bottom();
+    }
     void clear(){history.clear();draft="";if(input!=null)input.setText("");if(lines!=null){lines.removeAllViews();empty();}}
     void show(Rect mouse){
         if(card!=null){focus();return;}
@@ -57,12 +70,16 @@ final class MiniChat {
         };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(14),dp(8),dp(14),dp(5));
-        card.setBackground(fill(0xff221e2a,18,0xff5b4b6a));
+        card.setBackground(fill(0xff1b1a19,20,0xff51443b));
         LinearLayout header=row();
-        TextView title=text("JARVIS  ·  mini chat",17,0xffffd093);title.setTypeface(null,Typeface.BOLD);
+        TextView title=text("Jarvis",17,0xffffd093);title.setTypeface(null,Typeface.BOLD);
         title.setContentDescription("JARVIS mini chat. Drag the title to move the window.");
         header.addView(title,new LinearLayout.LayoutParams(0,dp(42),1));
         movement(title,false);
+        TextView expand=text("↗",20,0xffffd093);expand.setGravity(Gravity.CENTER);
+        expand.setContentDescription("Open this conversation in full chat");
+        expand.setOnClickListener(v->openFull.run());
+        header.addView(expand,new LinearLayout.LayoutParams(dp(45),dp(44)));
         TextView close=text("×",25,0xfff8e9ff);close.setGravity(Gravity.CENTER);
         close.setContentDescription("Close JARVIS mini chat");close.setOnClickListener(v->close());
         header.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
@@ -72,16 +89,16 @@ final class MiniChat {
         scroll.addView(lines,new ScrollView.LayoutParams(-1,-2));
         card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(history.isEmpty())empty();else for(Line line:history)drawLine(line);
-        status=text("",11,0xffbfb2ca);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status=text("",11,0xffbcb5ac);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(status);busy(busy);
         LinearLayout compose=row();
         input=new EditText(context);
-        input.setTextSize(14);input.setTextColor(0xfff9f2fa);input.setHintTextColor(0xffbfb2ca);
-        input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setTextSize(14);input.setTextColor(0xfffaf8f4);input.setHintTextColor(0xffbcb5ac);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setSingleLine(true);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(900)});
-        input.setContentDescription("Message to JARVIS");input.setHint("Type to JARVIS");
-        input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xff302938,13,0xff51445c));
+        input.setContentDescription("Message to JARVIS");input.setHint("Message Jarvis");
+        input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xff292725,17,0xff51473e));
         input.setText(draft);input.setSelection(input.length());
         input.setOnEditorActionListener((v,id,event)->{
             if(id!=EditorInfo.IME_ACTION_SEND&&(event==null||event.getKeyCode()!=KeyEvent.KEYCODE_ENTER))return false;
@@ -157,27 +174,16 @@ final class MiniChat {
         params.x=fit.x;params.y=fit.y;params.width=fit.w;params.height=fit.h;
         if(update&&card!=null)try{windows.updateViewLayout(card,params);}catch(RuntimeException ignored){}
     }
-    private void add(boolean user,String value){
-        String clipped=value.length()>1600?value.substring(0,1600):value;
-        Line line=new Line(user,clipped);
-        boolean limited=history.size()>=24;
-        if(limited)history.removeFirst();
-        history.addLast(line);
-        if(lines==null)return;
-        if(history.size()==1)lines.removeAllViews();
-        else if(limited)lines.removeViewAt(0);
-        drawLine(line);bottom();
-    }
     private void drawLine(Line line){
-        TextView bubble=text((line.user?"You\n":"JARVIS\n")+line.value,14,line.user?0xffffebd8:0xfffaf3ff);
+        TextView bubble=text(line.value,14,line.user?0xffffebd8:0xfff5f2ed);
         bubble.setPadding(dp(11),dp(7),dp(11),dp(7));
-        bubble.setBackground(fill(line.user?0xff4b3440:0xff322642,13,0xff4d3c5c));
+        if(line.user)bubble.setBackground(fill(0xff40312a,18,0xff514139));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
         lp.gravity=line.user?Gravity.RIGHT:Gravity.LEFT;lp.bottomMargin=dp(6);
         lines.addView(bubble,lp);
     }
     private void empty(){
-        TextView hint=text("Type a command or ask a question. Voice still works from the mouse.",13,0xffcabdd2);
+        TextView hint=text("Type here or speak from the core. Both stay in this chat.",13,0xffcabdd2);
         hint.setPadding(dp(4),dp(8),dp(4),dp(4));lines.addView(hint);
     }
     private void bottom(){ScrollView view=scroll;if(view!=null)view.post(()->view.scrollTo(0,view.getChildAt(0).getHeight()));}

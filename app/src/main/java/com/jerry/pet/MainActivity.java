@@ -24,10 +24,6 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
  setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold JARVIS to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
- action(setup,"Import optional offline model (.task)",false,()->{
-  Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-  startActivityForResult(i,91);
- });
  action(setup,"Choose screenshot or image",false,()->{
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),92);}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No image picker is available.",Toast.LENGTH_SHORT).show();}
@@ -48,7 +44,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     catch(ActivityNotFoundException e){Toast.makeText(this,"No browser is available.",Toast.LENGTH_SHORT).show();}
    }).setNegativeButton("Cancel",null).show();
  });
- action(setup,"Choose voice engine",false,this::chooseEngine);
+ action(setup,"Choose spoken reply engine",false,this::chooseEngine);
  action(setup,"Preview and choose an offline voice",false,this::chooseVoice);
  action(setup,"Android voice settings",false,()->{
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
@@ -60,7 +56,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout model=card();
  model.addView(label("Gemma 4 E2B",22,white,true));space(model,6);
  gemmaStatus=label("",14,gold,true);model.addView(gemmaStatus);refreshGemma();
- model.addView(label("One 2.59 GB model for voice, replies, and selected screenshots. Use Wi-Fi to download it. Import needs another 2.8 GB free while the download is still on your phone.",13,muted,false));space(model,8);
+ model.addView(label("One 2.59 GB Gemma model for voice commands, typed chat, and selected screenshots. Use Wi-Fi to download it. Import needs another 2.8 GB free while the download is still on your phone.",13,muted,false));space(model,8);
  action(model,"Download Gemma model",false,()->{
   try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(GemmaModel.URL)));}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No browser found. Use the download link in the README.",Toast.LENGTH_LONG).show();}
@@ -69,14 +65,6 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   if(GemmaModel.importing.get()){Toast.makeText(this,"A Gemma import is already running.",Toast.LENGTH_SHORT).show();return;}
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),93);}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No file picker was found.",Toast.LENGTH_SHORT).show();}
- });
- action(model,"Switch voice engine",false,()->{
-  if(!GemmaModel.installed(this)){Toast.makeText(this,"Import Gemma first. Lightweight voice is ready now.",Toast.LENGTH_LONG).show();return;}
-  if(GemmaModel.voiceEnabled(this)){GemmaModel.enableVoice(this,false);refreshGemma();return;}
-  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Try Gemma voice?")
-   .setMessage("Use Gemma alone for voice and images. It may be slower or mishear commands. You can switch back without losing screenshot support.")
-   .setPositiveButton("Use Gemma voice",(d,w)->{GemmaModel.enableVoice(this,true);refreshGemma();})
-   .setNegativeButton("Keep lightweight voice",null).show();
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
  look.addView(label("These settings apply to the floating core. The reply cloud stays readable.",13,muted,false));space(look,8);
@@ -258,8 +246,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  private void refreshGemma(){
   if(gemmaStatus==null)return;
   if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep JARVIS open");
-  else gemmaStatus.setText(GemmaModel.voiceEnabled(this)?"Active · Gemma voice (experimental) and vision":
-    GemmaModel.installed(this)?"Active · Gemma vision and replies + lightweight voice":"Not installed · lightweight voice ready");
+  else gemmaStatus.setText(GemmaModel.installed(this)?"Ready · Gemma handles speech, text, and images":"Not installed · import Gemma to use voice and chat");
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
@@ -280,7 +267,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    Context app=getApplicationContext();
    new Thread(()->{
     String resultText;
-    try{GemmaModel.install(app,uri);resultText="Gemma is ready for screenshots and replies. Try Gemma voice under Switch voice engine.";}
+    try{GemmaModel.install(app,uri);resultText="Gemma is ready for voice commands, typed chat, and screenshots.";}
     catch(java.io.IOException e){
      String detail=e.getMessage();
      resultText=detail!=null&&(detail.startsWith("Free ")||detail.startsWith("Choose ")||detail.startsWith("That isn’t")||detail.startsWith("This file "))?detail:"Couldn’t import Gemma. Check free space and try again.";
@@ -291,17 +278,6 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    },"JARVIS Gemma import").start();
    return;
   }
-  if(request!=91)return;
-  Toast.makeText(this,"Importing model…",Toast.LENGTH_SHORT).show();
-  new Thread(()->{
-   java.io.File tmp=new java.io.File(getFilesDir(),"jerry.tmp");
-   try(java.io.InputStream in=getContentResolver().openInputStream(uri);java.io.OutputStream out=new java.io.FileOutputStream(tmp)){
-    if(in==null)throw new java.io.IOException();
-    byte[] buf=new byte[65536];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);
-    if(tmp.length()==0||!tmp.renameTo(new java.io.File(getFilesDir(),"jerry.task")))throw new java.io.IOException();
-    runOnUiThread(()->Toast.makeText(this,"Offline model imported.",Toast.LENGTH_SHORT).show());
-   }catch(Exception e){tmp.delete();runOnUiThread(()->Toast.makeText(this,"Couldn’t import model.",Toast.LENGTH_LONG).show());}
-  },"JARVIS model import").start();
  }
  void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
   void addExpressionGallery(){

@@ -1,13 +1,5 @@
 plugins { id 'com.android.application' }
 
-def voiceDir = layout.buildDirectory.dir('generated/jerry-voice')
-def makeVoice = tasks.register('prepareVoiceAssets', Exec) {
-    inputs.file(rootProject.file('tools/prepare_voice_assets.py'))
-    outputs.file(voiceDir.map { it.file('sherpa.aar') })
-    outputs.dir(voiceDir.map { it.dir('assets') })
-    commandLine 'python3', rootProject.file('tools/prepare_voice_assets.py'), voiceDir.get().asFile
-}
-
 android {
     namespace 'com.jerry.pet'
     compileSdk 35
@@ -15,23 +7,15 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 19
-        versionName '6.1'
-        // MediaPipe's optional assistant model is available for these 64-bit ABIs.
+        versionCode 20
+        versionName '6.2'
+        // LiteRT-LM local inference uses these 64-bit native ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
-    sourceSets.main.assets.srcDir(voiceDir.map { it.dir('assets') })
 }
-
-tasks.named('preBuild').configure { dependsOn(makeVoice) }
-def voiceAar = files(voiceDir.map { it.file('sherpa.aar') }).builtBy(makeVoice)
 dependencies {
-    implementation voiceAar
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
-    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'com.google.mediapipe:tasks-genai:0.10.28'
-    implementation 'com.google.mediapipe:tasks-core:0.10.28'
 }
 android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AiClient.java'

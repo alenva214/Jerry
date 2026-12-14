@@ -58,6 +58,8 @@ final class ChatArchive extends SQLiteOpenHelper {
         String term=ChatHistoryText.title(query);
         String match=term.isEmpty()?null:"instr(lower(title),lower(?))>0 OR EXISTS ("+
             "SELECT 1 FROM messages WHERE chat_id=chats.id AND instr(lower(body),lower(?))>0)";
+        String visible="(overlay=0 OR ended=0 OR EXISTS (SELECT 1 FROM messages WHERE chat_id=chats.id))";
+        match=match==null?visible:visible+" AND ("+match+")";
         String[] args=term.isEmpty()?null:new String[]{term,term};
         try(Cursor r=store(c).getReadableDatabase().query("chats",new String[]{"id","title","updated","overlay"},
                 match,args,null,null,"updated DESC,created DESC")){
@@ -105,6 +107,20 @@ final class ChatArchive extends SQLiteOpenHelper {
     }
     static void clearMessages(Context c,String id){
         if(id!=null)store(c).getWritableDatabase().delete("messages","chat_id=?",new String[]{id});
+    }
+    static ThreadInfo find(Context c,String id){
+        if(id==null)return null;
+        try(Cursor r=store(c).getReadableDatabase().query("chats",new String[]{"id","title","updated","overlay"},
+                "id=?",new String[]{id},null,null,null)){
+            return r.moveToFirst()?new ThreadInfo(r.getString(0),r.getString(1),r.getLong(2),r.getInt(3)!=0):null;
+        }
+    }
+    static long revision(Context c,String id){
+        if(id==null)return -1;
+        try(Cursor r=store(c).getReadableDatabase().rawQuery(
+                "SELECT COALESCE(MAX(messages.sequence),0) FROM chats LEFT JOIN messages ON chats.id=messages.chat_id WHERE chats.id=? GROUP BY chats.id",new String[]{id})){
+            return r.moveToFirst()?r.getLong(0):-1;
+        }
     }
     static String context(Context c,String id){
         if(id==null)return "";

@@ -4,7 +4,6 @@ import android.content.Context;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
-import com.k2fsa.sherpa.onnx.*;
 import java.util.Arrays;
 
 /** One user-initiated offline command. The recording is released before decoding. */
@@ -18,15 +17,14 @@ final class VoiceLoop implements Runnable {
     }
 
     private final Context context;
-    private final boolean gemma;
     private final Events events;
     static final int MAX_SECONDS=28; // Shorter than the Gemma single-clip limit with audio padding.
     private volatile boolean ending;
     private boolean closing;
     private AudioRecord recorder;
 
-    VoiceLoop(Context context, boolean gemma, Events events) {
-        this.context=context; this.gemma=gemma; this.events=events;
+    VoiceLoop(Context context, Events events) {
+        this.context=context; this.events=events;
     }
 
     private synchronized boolean cancelled() { return closing; }
@@ -47,7 +45,7 @@ final class VoiceLoop implements Runnable {
     }
 
     @Override public void run() {
-        OfflineRecognizer recognizer=null;
+        float[] command=null;
         try {
             int rate=TapCapture.RATE;
             synchronized(this){
@@ -65,7 +63,8 @@ final class VoiceLoop implements Runnable {
             events.ready();
             QuietMic frontEnd=new QuietMic();
             short[] pcm=new short[TapCapture.CHUNK];
-            float[] command=new float[rate*MAX_SECONDS];
+            command=new float[rate*MAX_SECONDS];
+            float[] chunk=new float[TapCapture.CHUNK];
             int used=0,audible=0;
             boolean announced=false;
             while(!cancelled()&&!ending&&used<command.length){
@@ -73,7 +72,7 @@ final class VoiceLoop implements Runnable {
                 if(cancelled())return;
                 if(n<0){if(ending)break;throw new IllegalStateException();}
                 if(n==0)continue;
-                float[] chunk=new float[n];
+                if(chunk.length!=n)chunk=new float[n];
                 if(frontEnd.read(pcm,chunk)){
                     audible+=n;
                     if(!announced&&audible>=rate/10){announced=true;events.hearing();}
@@ -84,36 +83,16 @@ final class VoiceLoop implements Runnable {
             if(cancelled())return;
             if(!announced){events.phrase("");return;}
             events.decoding();
-            if(gemma){
-                String text=GemmaBrain.transcribe(context,command,used);
-                if(!cancelled())events.phrase(text);
-                return;
-            }
-            OfflineWhisperModelConfig whisper=new OfflineWhisperModelConfig();
-            whisper.setEncoder("voice/asr/encoder.onnx");
-            whisper.setDecoder("voice/asr/decoder.onnx");
-            OfflineModelConfig config=new OfflineModelConfig();
-            config.setWhisper(whisper); config.setTokens("voice/asr/tokens.txt");
-            config.setModelType("whisper"); config.setNumThreads(2);
-            OfflineRecognizerConfig settings=new OfflineRecognizerConfig();
-            settings.setModelConfig(config);
-            recognizer=new OfflineRecognizer(context.getAssets(), settings);
-            OfflineStream stream=recognizer.createStream();
-            String text;
-            try{
-                stream.acceptWaveform(Arrays.copyOf(command,used),rate);
-                recognizer.decode(stream);
-                text=VoiceIntent.command(recognizer.getResult(stream).getText(),false);
-            }finally{stream.release();}
+            String text=GemmaBrain.transcribe(context,command,used);
             if(!cancelled())events.phrase(text);
         }catch(java.io.IOException failure){
-            if(!cancelled())events.failed("Gemma couldn’t process the audio. Try again or switch to lightweight voice in Jerry’s settings.");
+            if(!cancelled())events.failed("Gemma couldn’t process the recording. Try a shorter clip or type in JARVIS.");
         }catch(RuntimeException|LinkageError failure){
-            if(!cancelled())events.failed("Couldn’t capture or decode audio. Check Jerry’s microphone permission.");
+            if(!cancelled())events.failed("Couldn’t capture audio. Check the microphone permission, then hold or double-tap JARVIS again.");
 
         }finally{
             releaseRecording();
-            if(recognizer!=null)recognizer.release();
+            if(command!=null)Arrays.fill(command,0f);
         }
     }
 }

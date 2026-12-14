@@ -10,7 +10,6 @@ import android.text.InputType;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import java.io.File;
 import java.text.DateFormat;
 import java.util.*;
 import java.util.concurrent.*;
@@ -21,28 +20,31 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private static final String IMAGE_NOTE="\n[Image attached; not saved]";
     private static final String PREF="manual_chat_open";
     private static final int PICK=74;
-    private static final int INK=0xff17181d, SURFACE=0xff24252d, EDGE=0xff41424f,
-        WHITE=0xfff5f3ee, MUTED=0xffb8b9c5, GOLD=0xffffd192, USER=0xff3e352c;
+    private static final int INK=0xff171716, SURFACE=0xff242322, EDGE=0xff48423b,
+        WHITE=0xfff4f2ee, MUTED=0xffc2bbb0, GOLD=0xffffbc73, USER=0xff3b3029;
     private static final int MAX_TEXT=2200;
     private static final ExecutorService BRAIN=Executors.newSingleThreadExecutor(r->new Thread(r,"Jarvis full chat"));
     private static final Set<String> BUSY=ConcurrentHashMap.newKeySet();
     private static final Map<String,String> FAILURES=new ConcurrentHashMap<>();
     private final Handler ui=new Handler(Looper.getMainLooper());
-    private LinearLayout messages;
+    private LinearLayout messages,main;
+    private FrameLayout screen,drawer;
     private ScrollView scroller;
-    private TextView title,state,attachment;
+    private TextView title,state,attachment,subtitle;
     private EditText composer;
     private Button send;
     private String id;
     private String pickThread;
     private Bitmap image;
     private int selection;
-    private boolean decodingImage,oldBusy;
+    private boolean decodingImage,oldBusy,oldLive;
+    private long revision=-1;
+    private ChatArchive.ThreadInfo threadInfo;
     private final Runnable refresh=new Runnable(){
         @Override public void run(){
             if(isFinishing()||isDestroyed())return;
-            if(id!=null&&BUSY.contains(id)!=oldBusy)render(false);
-            ui.postDelayed(this,350);
+            if(id!=null&&(busy()!=oldBusy||isLive()!=oldLive||ChatArchive.revision(ChatActivity.this,id)!=revision))render(false);
+            ui.postDelayed(this,700);
         }
     };
 
@@ -57,6 +59,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         String requested=saved==null?getIntent().getStringExtra(EXTRA):saved.getString("thread");
+        if(requested==null)requested=PetService.activeChatId();
         if(requested==null)requested=getSharedPreferences("pet",0).getString(PREF,null);
         id=contains(requested)?requested:mostRecent();
         if(id==null)id=ChatArchive.create(this,false);
@@ -71,6 +74,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     @Override protected void onNewIntent(Intent i){
         super.onNewIntent(i);setIntent(i);
         String thread=i.getStringExtra(EXTRA);
+        if(thread==null)thread=PetService.activeChatId();
         if(contains(thread))openThread(thread);
     }
     @Override protected void onSaveInstanceState(Bundle saved){
@@ -83,102 +87,128 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);clearImage();super.onDestroy();}
 
     private void build(){
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(INK);
-        setContentView(root);
+        screen=new FrameLayout(this);screen.setBackgroundColor(INK);setContentView(screen);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(1);main=root;
+        screen.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        root.setFocusableInTouchMode(true);root.requestFocus();
         LinearLayout bar=new LinearLayout(this);bar.setOrientation(0);bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8),dp(5),dp(8),dp(5));bar.setBackgroundColor(SURFACE);
-        Button back=button("‹",this::finish);back.setContentDescription("Close full chat");bar.addView(back);
+        bar.setPadding(dp(7),dp(5),dp(7),dp(5));bar.setBackgroundColor(INK);
+        Button back=button("☰",this::history);back.setContentDescription("Open chat sidebar");bar.addView(back);
         LinearLayout caption=new LinearLayout(this);caption.setOrientation(1);caption.setPadding(dp(6),0,dp(6),0);
         title=label("",18,WHITE,true);title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.addView(title);
-        caption.addView(label("OFFLINE CHAT  ·  ON THIS PHONE",10,MUTED,true));
+        subtitle=label("",11,MUTED,false);caption.addView(subtitle);
         bar.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
-        bar.addView(button("Chats",this::history));
+        Button create=button("＋",this::newThread);create.setContentDescription("New chat");bar.addView(create);
         Button more=button("⋮",this::menu);more.setContentDescription("Chat options");bar.addView(more);
         root.addView(bar);
 
-        scroller=new ScrollView(this);scroller.setFillViewport(true);scroller.setClipToPadding(false);
+        scroller=new ScrollView(this);scroller.setFillViewport(true);scroller.setClipToPadding(false);scroller.setVerticalScrollBarEnabled(false);
         messages=new LinearLayout(this);messages.setOrientation(1);
-        messages.setPadding(dp(14),dp(18),dp(14),dp(12));scroller.addView(messages);
+        messages.setPadding(dp(18),dp(18),dp(18),dp(12));scroller.addView(messages);
         root.addView(scroller,new LinearLayout.LayoutParams(-1,0,1));
 
         LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(1);
-        bottom.setPadding(dp(10),dp(7),dp(10),dp(8));bottom.setBackgroundColor(SURFACE);root.addView(bottom);
-        state=label("",12,MUTED,false);state.setPadding(dp(6),0,dp(6),dp(5));bottom.addView(state);
-        attachment=label("",13,GOLD,true);attachment.setPadding(dp(6),dp(5),dp(6),dp(8));
+        bottom.setPadding(dp(12),0,dp(12),dp(10));root.addView(bottom);
+        attachment=label("",13,GOLD,true);attachment.setPadding(dp(12),dp(8),dp(12),dp(8));
         attachment.setOnClickListener(v->clearImage());bottom.addView(attachment);
-        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.BOTTOM);bottom.addView(row);
+        LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.BOTTOM);
+        row.setPadding(dp(4),dp(4),dp(4),dp(4));row.setBackground(bg(SURFACE,EDGE,27));bottom.addView(row);
         Button add=button("＋",this::pickImage);add.setContentDescription("Attach screenshot or photo");row.addView(add);
         composer=new EditText(this);composer.setTextColor(WHITE);composer.setHintTextColor(MUTED);
-        composer.setHint("Message Jerry");composer.setTextSize(16);composer.setMaxLines(4);
+        composer.setHint("Message Jarvis");composer.setTextSize(16);composer.setMaxLines(4);composer.setMinHeight(dp(48));
         composer.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         composer.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         composer.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MAX_TEXT)});
-        composer.setPadding(dp(13),dp(9),dp(13),dp(9));composer.setBackground(bg(INK,EDGE,15));
+        composer.setPadding(dp(5),dp(10),dp(5),dp(10));composer.setBackgroundColor(Color.TRANSPARENT);
         row.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        send=button("Send",this::send);send.setTextColor(GOLD);row.addView(send);
+        send=button("↑",this::send);send.setTextColor(INK);
+        send.setBackground(new android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x40792d00),bg(GOLD,GOLD,30),null));
+        send.setContentDescription("Send message");
+        LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(48),dp(48));row.addView(send,sendSize);
+        state=label("",11,MUTED,false);state.setPadding(dp(4),dp(6),dp(4),0);state.setGravity(Gravity.CENTER);
+        state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);bottom.addView(state);
     }
 
+    private boolean isLive(){return id!=null&&id.equals(PetService.activeChatId());}
+    static boolean isGenerating(String thread){return thread!=null&&BUSY.contains(thread);}
+    private boolean busy(){return isGenerating(id)||PetService.floatingBusy(id);}
     private void render(boolean bottom){
         if(id==null||title==null)return;
         int previous=scroller.getScrollY();
-        boolean following=messages.getHeight()-scroller.getHeight()-previous<dp(75);
+        boolean following=messages.getHeight()-scroller.getHeight()-previous<dp(80);
+        threadInfo=ChatArchive.find(this,id);
+        revision=ChatArchive.revision(this,id);
         List<ChatArchive.Message> all=ChatArchive.read(this,id);
-        title.setText(threadTitle(id));
+        oldBusy=busy();oldLive=isLive();
+        title.setText("Jarvis");
+        subtitle.setText(oldLive?"Live session":threadInfo!=null&&threadInfo.overlay?"Saved floating session":"On-device chat");
         messages.removeAllViews();
         if(all.isEmpty()){
-            TextView greeting=label("What’s on your mind?",24,WHITE,true);
-            greeting.setPadding(dp(10),dp(17),dp(10),dp(9));messages.addView(greeting);
-            TextView help=label("Type a question, or use ＋ to pick a photo or screenshot. Replies stay on your phone. Hold a message to copy or share it.",15,MUTED,false);
-            help.setPadding(dp(10),0,dp(10),dp(12));messages.addView(help);
+            LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setGravity(Gravity.CENTER);
+            hero.setPadding(dp(18),dp(34),dp(18),dp(22));
+            TextView core=label("✦",26,GOLD,true);core.setGravity(Gravity.CENTER);core.setBackground(bg(0xff38271c,0xff61432c,32));
+            hero.addView(core,new LinearLayout.LayoutParams(dp(56),dp(56)));
+            TextView greeting=label("What’s on your mind?",25,WHITE,true);greeting.setGravity(Gravity.CENTER);
+            greeting.setPadding(0,dp(17),0,dp(6));hero.addView(greeting);
+            TextView help=label(oldLive?"Voice, screenshots and messages all go in this chat.":"Ask a question or attach a photo. Your chats stay on this phone.",14,MUTED,false);
+            help.setGravity(Gravity.CENTER);hero.addView(help);messages.addView(hero);
         }
         for(ChatArchive.Message item:all)bubble(item);
-        oldBusy=BUSY.contains(id);
+        if(oldBusy){
+            TextView thinking=label("Jarvis is working…",13,MUTED,false);thinking.setPadding(dp(8),dp(5),dp(8),dp(12));messages.addView(thinking);
+        }
         updateComposer();
         scroller.post(()->scroller.scrollTo(0,bottom||following?messages.getHeight():previous));
     }
     private void bubble(ChatArchive.Message item){
-        int max=Math.min(dp(660),Math.max(dp(125),getResources().getDisplayMetrics().widthPixels-dp(80)));
+        int width=getResources().getDisplayMetrics().widthPixels;
+        int max=Math.min(dp(650),Math.max(dp(120),width-dp(item.user?87:48)));
         LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);
-        tile.setPadding(dp(13),dp(8),dp(13),dp(9));
-        tile.setBackground(bg(item.user?USER:SURFACE,item.user?0xff766045:EDGE,16));
-        TextView who=label(item.user?"YOU":"JERRY",10,item.user?GOLD:MUTED,true);tile.addView(who);
-        TextView body=label(item.text,16,WHITE,false);body.setMaxWidth(max);body.setLineSpacing(dp(2),1.03f);
-        body.setPadding(0,dp(3),0,0);tile.addView(body);
+        tile.setPadding(dp(item.user?14:2),dp(item.user?9:3),dp(item.user?14:2),dp(item.user?9:3));
+        if(item.user)tile.setBackground(bg(USER,USER,21));
+        else{
+            TextView who=label("✦  Jarvis",11,GOLD,true);tile.addView(who);
+        }
+        TextView body=label(item.text,16,WHITE,false);body.setMaxWidth(max);body.setLineSpacing(dp(3),1.07f);
+        if(!item.user)body.setPadding(0,dp(4),0,0);
+        tile.addView(body);
         View.OnLongClickListener actions=v->{messageActions(item.text);return true;};
         tile.setOnLongClickListener(actions);body.setOnLongClickListener(actions);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
-        p.gravity=item.user?Gravity.END:Gravity.START;p.bottomMargin=dp(10);messages.addView(tile,p);
+        LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-2,-2);
+        layout.gravity=item.user?Gravity.END:Gravity.START;layout.bottomMargin=dp(17);messages.addView(tile,layout);
     }
     private void updateComposer(){
         if(send==null||id==null)return;
-        boolean busy=BUSY.contains(id);send.setEnabled(!busy&&!decodingImage);
+        boolean busy=busy();
+        send.setEnabled(!busy&&!decodingImage);send.setAlpha(send.isEnabled()?1f:.47f);
         String error=FAILURES.get(id);
-        state.setText(busy?"Jarvis is thinking…":decodingImage?"Opening selected image…":
-            error!=null?error:hasModel()?"Model ready  ·  On-device replies":"Import an offline model in Jerry settings to get replies.");
-        attachment.setText("Image attached for this reply  ·  tap to remove");
+        state.setText(decodingImage?"Opening photo…":error!=null?error:hasModel()?"Gemma 4 E2B · On this phone":"Import Gemma 4 E2B in Jarvis settings to get replies.");
+        attachment.setText("Photo attached · tap to remove");
         attachment.setVisibility(image==null?View.GONE:View.VISIBLE);
     }
-    private boolean hasModel(){return GemmaModel.installed(this)||new File(getFilesDir(),"jerry.task").isFile();}
+    private boolean hasModel(){return GemmaModel.installed(this);}
 
     private void send(){
         String question=composer.getText().toString().trim();
         Bitmap attached=image;
         if(question.isEmpty()&&attached==null)return;
-        if(!hasModel()){notice("Import Gemma or a compatible offline model first.");return;}
-        if(attached!=null&&!GemmaModel.installed(this)){notice("Import Gemma 4 E2B for images in full chat.");return;}
+        if(!hasModel()){notice("Import Gemma 4 E2B first.");return;}
         if(question.isEmpty())question="Describe this image and summarize important visible text.";
         String current=id;
         if(!reserve(current))return;
         clearError(current);
+        boolean picked=attached!=null;
+        if(!picked&&isLive())attached=ImageHold.snapshot();
         String earlier=ChatArchive.context(this,current);
-        ChatArchive.append(this,current,true,attached==null?question:question+IMAGE_NOTE);
+        ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question);
         image=null;composer.setText("");hideKeyboard();
         generate(current,question,earlier,attached);
         render(true);
     }
     private boolean reserve(String current){
-        if(current==null||!contains(current))return false;
+        if(current==null||!contains(current)||PetService.floatingBusy(current))return false;
         if(BUSY.size()>=3){notice("Finish an existing reply first.");return false;}
         return BUSY.add(current);
     }
@@ -186,7 +216,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         Context app=getApplicationContext();
         BRAIN.execute(()->{
             try{
-                String answer=GemmaModel.installed(app)?GemmaBrain.ask(app,question,earlier,attached):LocalBrain.ask(app,question,earlier,attached,null);
+                String answer=GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
                 ChatArchive.append(app,thread,false,answer.trim());
             }catch(Exception|LinkageError|OutOfMemoryError e){
@@ -212,7 +242,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void clearError(String thread){FAILURES.remove(thread);}
 
     private void pickImage(){
-        if(decodingImage||BUSY.contains(id))return;
+        if(decodingImage||busy())return;
         if(!GemmaModel.installed(this)){notice("Import Gemma 4 E2B to use image attachments.");return;}
         pickThread=id;
         try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),PICK);}
@@ -247,40 +277,69 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
 
     private void history(){
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(18),0,dp(18),0);
-        EditText search=new EditText(this);search.setSingleLine(true);search.setHint("Search chats");
+        if(drawer!=null)return;
+        hideKeyboard();main.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        drawer=new FrameLayout(this);
+        View scrim=new View(this);scrim.setBackgroundColor(0xa0000000);scrim.setOnClickListener(v->closeDrawer());
+        scrim.setContentDescription("Close chat sidebar");drawer.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout pane=new LinearLayout(this);pane.setOrientation(1);pane.setBackgroundColor(SURFACE);
+        pane.setPadding(dp(16),dp(13),dp(16),dp(14));pane.setClickable(true);
+        int panelWidth=Math.min(dp(348),getResources().getDisplayMetrics().widthPixels-dp(42));
+        drawer.addView(pane,new FrameLayout.LayoutParams(panelWidth,-1,Gravity.START));
+        LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name=label("✦  Jarvis",22,GOLD,true);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        Button close=button("×",this::closeDrawer);close.setContentDescription("Close sidebar");head.addView(close);pane.addView(head);
+        Button create=button("＋  New chat",()->{closeDrawer();newThread();});create.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);pane.addView(create);
+        EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(15);
+        search.setHint("Search chats");search.setTextColor(WHITE);search.setHintTextColor(MUTED);
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        search.setPadding(dp(12),dp(9),dp(12),dp(9));search.setBackground(bg(INK,EDGE,16));
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
-        box.addView(search,new LinearLayout.LayoutParams(-1,-2));
-        ListView matches=new ListView(this);box.addView(matches,new LinearLayout.LayoutParams(-1,dp(315)));
-        ArrayList<ChatArchive.ThreadInfo> shown=new ArrayList<>();
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,new ArrayList<>());
+        pane.addView(search,new LinearLayout.LayoutParams(-1,dp(47)));
+        TextView recent=label("Chats",13,MUTED,true);recent.setPadding(dp(5),dp(18),0,dp(6));pane.addView(recent);
+        ListView matches=new ListView(this);matches.setDivider(null);pane.addView(matches,new LinearLayout.LayoutParams(-1,0,1));
+        ArrayAdapter<ChatArchive.ThreadInfo> adapter=new ArrayAdapter<ChatArchive.ThreadInfo>(this,android.R.layout.simple_list_item_1,new ArrayList<>()){
+            @Override public View getView(int position, View reused, android.view.ViewGroup parent){
+                ChatArchive.ThreadInfo item=getItem(position);
+                LinearLayout entry=new LinearLayout(ChatActivity.this);entry.setOrientation(1);
+                entry.setPadding(dp(12),dp(8),dp(12),dp(9));
+                if(item.id.equals(id))entry.setBackground(bg(USER,USER,14));
+                TextView name=label(item.title,15,WHITE,item.id.equals(id));
+                name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);entry.addView(name);
+                DateFormat fmt=DateFormat.getDateInstance(DateFormat.MEDIUM);
+                entry.addView(label(item.id.equals(PetService.activeChatId())?"Live session":
+                    (item.overlay?"Floating · ":"")+fmt.format(new Date(item.updated)),11,MUTED,false));
+                return entry;
+            }
+        };
         matches.setAdapter(adapter);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Chat history").setView(box)
-           .setPositiveButton("New chat",(d,w)->newThread()).setNegativeButton("Close",null).create();
-        Runnable refresh=()->{
+        Runnable reload=()->{
             List<ChatArchive.ThreadInfo> found=ChatArchive.search(this,search.getText().toString());
-            shown.clear();shown.addAll(found);
-            ArrayList<String> labels=new ArrayList<>();
-            DateFormat date=DateFormat.getDateTimeInstance(DateFormat.SHORT,DateFormat.SHORT);
-            for(ChatArchive.ThreadInfo t:shown)
-                labels.add(t.title+(t.overlay?"  ·  Floating session":"")+"\n"+date.format(new Date(t.updated)));
-            if(labels.isEmpty())labels.add("No matching chats");
-            adapter.clear();adapter.addAll(labels);
+            adapter.clear();adapter.addAll(found);
+            recent.setText(found.isEmpty()?"No matching chats":"Chats");
+            recent.setVisibility(View.VISIBLE);
         };
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
-            public void onTextChanged(CharSequence s,int start,int before,int count){ui.removeCallbacks(refresh);ui.postDelayed(refresh,200);}
+            public void onTextChanged(CharSequence s,int start,int before,int count){reload.run();}
             public void afterTextChanged(android.text.Editable s){}
         });
-        matches.setOnItemClickListener((parent,view,index,id)->{
-            if(index<shown.size()){openThread(shown.get(index).id);dialog.dismiss();}
+        matches.setOnItemClickListener((parent,view,index,key)->{
+            ChatArchive.ThreadInfo thread=adapter.getItem(index);
+            closeDrawer();openThread(thread.id);
         });
-        dialog.setOnDismissListener(d->ui.removeCallbacks(refresh));
-        dialog.show();
-        if(dialog.getWindow()!=null)dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
-        refresh.run();
+        screen.addView(drawer,new FrameLayout.LayoutParams(-1,-1));
+        pane.setFocusableInTouchMode(true);pane.requestFocus();reload.run();
     }
+    private void closeDrawer(){
+        if(drawer==null)return;
+        View focused=drawer.findFocus();
+        InputMethodManager ime=getSystemService(InputMethodManager.class);
+        if(focused!=null&&ime!=null)ime.hideSoftInputFromWindow(focused.getWindowToken(),0);
+        screen.removeView(drawer);drawer=null;main.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        main.requestFocus();
+    }
+    @Override public void onBackPressed(){if(drawer!=null)closeDrawer();else super.onBackPressed();}
     private void menu(){
         String[] options={"New chat","Rename chat","Generate another reply","Delete chat"};
         new AlertDialog.Builder(this).setTitle("Chat options").setItems(options,(d,choice)->{
@@ -306,6 +365,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void delete(){
         String thread=id;
+        if(isLive()){notice("Let Jarvis go to sleep before deleting this live chat.");return;}
         new AlertDialog.Builder(this).setTitle("Delete this chat?")
             .setMessage("This permanently removes its saved messages from Jarvis on this phone.")
             .setPositiveButton("Delete",(d,w)->{
@@ -328,15 +388,17 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         return chats.isEmpty()?null:chats.get(0).id;
     }
     private String threadTitle(String thread){
-        for(ChatArchive.ThreadInfo t:ChatArchive.list(this))if(t.id.equals(thread))return t.title;
-        return "Chat";
+        ChatArchive.ThreadInfo info=ChatArchive.find(this,thread);
+        return info==null?"Chat":info.title;
     }
     private boolean contains(String thread){return hasThread(this,thread);}
     private static boolean hasThread(Context c,String thread){
-        if(thread!=null)for(ChatArchive.ThreadInfo t:ChatArchive.list(c))if(thread.equals(t.id))return true;
-        return false;
+        return ChatArchive.find(c,thread)!=null;
     }
-    private void remember(){getSharedPreferences("pet",0).edit().putString(PREF,id).apply();}
+    private void remember(){
+        ChatArchive.ThreadInfo info=ChatArchive.find(this,id);
+        if(info!=null&&!info.overlay)getSharedPreferences("pet",0).edit().putString(PREF,id).apply();
+    }
     private void messageActions(String text){
         new AlertDialog.Builder(this).setTitle("Message").setItems(new String[]{"Copy text","Share text…"},(d,n)->{
             if(n==0){
@@ -359,9 +421,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void notice(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
     private Button button(String title,Runnable click){
         Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setTextColor(WHITE);
-        b.setTextSize(14);b.setMinWidth(dp(44));b.setMinimumWidth(dp(44));
+        b.setTextSize(title.length()<3?22:14);b.setMinWidth(dp(44));b.setMinimumWidth(dp(44));
         b.setMinHeight(dp(48));b.setPadding(dp(8),0,dp(8),0);
-        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(SURFACE));b.setOnClickListener(v->click.run());return b;
+        b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x30ffbc73),null,bg(Color.WHITE,Color.WHITE,18)));b.setOnClickListener(v->click.run());return b;
     }
     private TextView label(String value,int size,int color,boolean bold){
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);

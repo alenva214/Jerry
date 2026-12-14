@@ -5,7 +5,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.*;
 
-/** Separate microphone foreground service exists only for a double-tapped command. */
+/** Separate microphone foreground service exists only for an explicit hold or double-tap gesture. */
 public final class MicSessionService extends Service {
     static final int READY=1, HEARING=2, DECODING=3, DONE=4, ERROR=5;
     static final String EXTRA="com.jerry.pet.LISTEN_REPLY";
@@ -41,16 +41,19 @@ public final class MicSessionService extends Service {
             end(ERROR,"Android couldn’t start the microphone. Double-tap again.");
             return START_NOT_STICKY;
         }
-        boolean gemma=GemmaModel.voiceEnabled(this);
-        loop=new VoiceLoop(this,gemma,new VoiceLoop.Events(){
+        if(!GemmaModel.installed(this)){
+            end(ERROR,"Import Gemma 4 E2B in JARVIS before using the microphone.");
+            return START_NOT_STICKY;
+        }
+        loop=new VoiceLoop(this,new VoiceLoop.Events(){
             public void ready(){ui.post(()->emit(READY,null));}
             public void hearing(){ui.post(()->emit(HEARING,null));}
             public void decoding(){ui.post(()->{
                 if(finished)return;
                 emit(DECODING,null);
                 ui.removeCallbacks(timeout);
-                ui.postDelayed(timeout,gemma?120_000:28_000);
-                // AudioRecord has been released, regardless of the selected decoder.
+                ui.postDelayed(timeout,120_000);
+                // AudioRecord has been released before Gemma receives the clip.
                 nm.notify(42,new Notification.Builder(MicSessionService.this,"jerry-mic")
                     .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("JARVIS is processing")
                     .setContentText("Microphone off").setOngoing(true).build());

@@ -17,7 +17,7 @@ assert "EXTRA_LISTEN" not in (sources / "WakeJerryTile.java").read_text()
 assert "new AudioRecord(" not in (sources / "PetService.java").read_text()
 assert "AudioRecord" not in (sources / "MainActivity.java").read_text()
 assert not (root / "app/src/main/assets/voice/keywords.txt").exists()
-assert "kws.tar.bz2" not in (root / "tools/prepare_voice_assets.py").read_text()
+assert not (root / "tools/prepare_voice_assets.py").exists()
 print("Mic boundary: tile summons without capture; private one-shot mic service")
 permissions = {el.get(android + "name") for el in manifest.findall("uses-permission")
                if el.get("{http://schemas.android.com/tools}node") != "remove"}
@@ -44,10 +44,16 @@ assert "if(cmd.equals(\"move here\")" in pet
 print("Movement boundary: opt-in single-tap picker, no global touch monitoring")
 
 voice = (sources / "VoiceLoop.java").read_text()
-assert voice.index("releaseRecording();", voice.index("while(!cancelled()&&!ending")) < voice.index("GemmaBrain.transcribe") < voice.index("new OfflineRecognizer")
+assert voice.index("releaseRecording();", voice.index("while(!cancelled()&&!ending")) < voice.index("GemmaBrain.transcribe")
+assert "OfflineRecognizer" not in voice and "sherpa" not in voice
+build = (root / "app/build.gradle").read_text()
+assert all(x not in build for x in ("prepareVoiceAssets", "sherpa", "mediapipe", "whisper"))
+assert "litertlm-android" in build
+assert "GemmaModel.voiceEnabled" not in (sources / "MicSessionService.java").read_text()
+assert "GemmaModel.installed(this)" in (sources / "MicSessionService.java").read_text()
 assert 'GemmaBrain.ask(this,question,earlier,image)' in pet
 assert 'ImageHold.snapshot()' in pet
-print("Gemma boundary: mic released before native decode; no Whisper in Gemma mode")
+print("Gemma boundary: mic released before Gemma-only decoding; no bundled Whisper or legacy model")
 
 assert by_name[".AttachmentActivity"].get(android + "exported") == "false"
 assert by_name[".ScreenCaptureService"].get(android + "exported") == "false"
@@ -90,7 +96,7 @@ manifest_source = (root / "app/src/main/AndroidManifest.xml").read_text()
 assert 'android:label="Jarvis"' in manifest_source and '@drawable/ic_jarvis' in manifest_source
 assert "REFERENCES chats(id) ON DELETE CASCADE" in archive
 assert "ChatArchive.create(this,true)" in pet and "ChatArchive.end(this,id)" in pet
-assert "archive(overlayChat,true,raw)" in pet and "archive(overlayChat,false,message)" in pet
+assert "archiveRequest(raw)" in pet and "archive(overlayChat,false,message)" in pet
 assert "GemmaBrain.ask" in manual and "DeviceControls.run(" not in manual and "PointTapService.request(" not in manual
 assert "byte[]" not in archive and "Bitmap" not in archive
 print("Chat archive: separate sessions, local text-only records, and manual chat has no device actions")

@@ -20,3 +20,5 @@ java -cp "$out" com.jerry.pet.ChatDockTest
 java -cp "$out" com.jerry.pet.ContactCommandTest
 java -cp "$out" com.jerry.pet.TapPointTest
 java -cp "$out" com.jerry.pet.ChatHistoryTextTest
+
+python3 tests/check-chat-session.py

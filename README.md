@@ -1,10 +1,16 @@
 # Jarvis · offline Android assistant
 
-## Jarvis 6.1: reusable offline voice engines
+## Jarvis 6.2: one conversation per appearance
+
+- Speak to Jarvis, type in mini chat, open the same chat full-screen with ↗, or ask about a captured screenshot. The text of each turn goes into the same thread until Jarvis sleeps. The next appearance starts a fresh thread. Open **Chats** from the launcher to find previous conversations or start a separate manual chat.
+- Full chat has a dark theme, a rounded composer, photo attachments, search in the left sidebar, and message actions on long press. Manual chat does not start device actions. Only text is saved; audio and original images are not kept in history.
+- The same **Gemma 4 E2B** download handles voice transcripts, typed inputs, screenshot understanding, and text generation. No separate ASR or legacy general-purpose model ships. Offline Android TTS is still separate for speaking replies.
+
+## Offline spoken replies
 
 Jarvis can choose an installed Android speech engine without changing the system default. For a free British male voice, use **Set up the British male voice** to reach the [official sherpa-onnx Android voice engine](https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html) for Piper Northern English Male. After installing its separate engine APK, return to Jarvis and tap **Set up the British male voice** again to select Next-gen Kaldi. Jarvis only chooses installed, non-network Android voices, and keeps the system offline engine as the default fallback. This is a licensed generic voice, not the film actor.
 
-## Jarvis 6.0: the orange core and saved chats
+## The animated Jarvis core
 
 - The launcher name is **Jarvis**. The animated orange core has separate visual states for listening, working, speaking, greeting, success, attention, concern, amusement, focus, movement, standby and rest. Quick Settings has a matching monochrome icon.
 - Every appearance of the floating assistant opens its own saved thread. Spoken transcripts, typed messages from its mini chat and replies are written to local chat history. It closes when the assistant goes away; dismissing the assistant does not delete the thread.
@@ -14,7 +20,7 @@ Jarvis can choose an installed Android speech engine without changing the system
 
 ## Mini chat and Android actions (v5.9)
 
-- **Type:** tap Jerry once, then type in the floating mini chat. Drag its title to move it or its bottom handle to resize it. Close with ×. The chat stays in memory only, and typed replies are shown silently.
+- **Type:** tap Jerry once, then type in the floating mini chat. Drag its title to move it or its bottom handle to resize it. Close with ×. Messages go into the current floating chat, and typed replies are shown silently.
 - **Dial:** type or say **“Call [contact name]”** or **“Call [ordinary number]”**. Pick one contact through Android without granting the whole address book, or explicitly allow exact-name lookup. Jerry opens the dialer but never places the call; tap Call there if the result is right.
 - **Tap an exact point (optional, Android 11+):** in **Exact-point tap setup**, deliberately select one app and enable Jerry’s Android Accessibility service. Open that app; type or say **“Tap at 300 500”** using screen pixels. Review the target marker for that one tap and approve it. No screenshot or model reply can drive the tap. Android requires a broad Accessibility grant for this capability; Jerry uses only window metadata and bounds, not accessibility text or nodes. No automatic multi-step tapping, typing into other apps, or operating system screens.
 
@@ -29,23 +35,23 @@ Jarvis can choose an installed Android speech engine without changing the system
 
 Use Jerry’s **Gemma 4 E2B** card to [download the official 2.59 GB model](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm?download=true) in your browser, then **Import Gemma (.litertlm)** and pick that file. Allow about 5.5 GB free before downloading to hold both the download and the verified app-private copy. After a successful import you can delete the original from Downloads. Jerry doesn’t need an API key, account, or internet connection for inference.
 
-- **Voice:** default speech input still uses bundled lightweight Whisper. To use Gemma alone, tap **Switch voice engine → Use Gemma voice**, then hold Jerry and say a command. Gemma transcribes locally after the mic releases. Existing rules handle timers, notes, and app launching, and Gemma answers general questions. No separate speech-recognition model runs in Gemma voice mode. This mode is experimental and can mishear commands.
-- **Screenshots:** choose a screenshot or image in Jerry, then hold Jerry and say “Describe this screenshot” or “Explain this screenshot: what does the error say?” The selected image stays in memory until triple-tap, replacement, or process exit. Jerry never watches the screen.
+- **Voice:** hold Jarvis and say a command after the recording indicator appears. Gemma transcribes locally after the mic releases. Existing rules handle timers, notes, and app launching, and Gemma answers general questions. Transcription can mishear names or commands; type them if needed.
+- **Screenshots:** choose a screenshot or image in Jerry, then hold Jerry and say “Describe this screenshot” or “Explain this screenshot: what does the error say?” The selected image stays in memory until triple-tap, replacement, or the floating session ends. Jerry never watches the screen.
 - **Speech output:** Android offline text-to-speech still reads Gemma’s text response.
-- **Compatibility:** first inference is slower and performance depends on device RAM and chipset. Use **Switch voice engine** again to return to lightweight Whisper without losing Gemma vision or replies. Without Gemma installed, the optional legacy `.task` model still works.
+- **Compatibility:** first inference is slower and performance depends on device RAM and chipset. Without Gemma installed, the tile, mini chat, and built-in typed Android actions still work.
 
 
-Jerry is a floating, offline mouse companion. The Quick Settings tile summons him without turning on the microphone. Double-tap Jerry to record one spoken command. There is no wake-word listener, keyboard, account, or paid API.
+The Quick Settings tile summons Jarvis without turning on the microphone. The app does not run a wake-word listener and does not require an account or paid API.
 
 ## First run
 
 1. Install the debug APK from [GitHub Actions](https://github.com/alenva214/Jerry/actions). This build supports 64-bit Android devices.
-2. In Jerry, tap **Wake Jerry now** to set up floating display and notification permissions. Return to Jerry after granting overlay permission and tap again.
-3. Tap **Add Wake Jerry tile** or add it through Android’s Quick Settings **Edit** panel. The tile shows Jerry from another app without opening a mic session. One tap makes him react without listening, and you can drag him to a better spot.
+2. In Jerry, tap **Wake Jarvis now** to set up floating display and notification permissions. Return to Jerry after granting overlay permission and tap again.
+3. Tap **Add Wake Jarvis tile** or add it through Android’s Quick Settings **Edit** panel. The tile shows Jerry from another app without opening a mic session. One tap makes him react without listening, and you can drag him to a better spot.
 4. Double-tap Jerry to talk. Grant microphone permission the first time. Wait for his listening pose, then say **“Set a timer for five minutes”**, **“What time is it?”**, **“Take a note buy milk”**, **“Read my note”**, or **“Open Chrome”**. Double-tap again for a follow-up.
-5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jerry** in his notification closes him directly. The mic shuts off at the end of speech, after seven seconds without speech, or on dismissal. Commands are captured in memory, not saved or uploaded.
+5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jarvis** in his notification closes him directly. Release a held recording or tap once to stop a locked recording. The recording is capped at 28 seconds. Raw audio is never saved or uploaded.
 
-Use an installed offline English Android voice for spoken replies. Import an optional trusted MediaPipe `.task` model in settings for open-ended replies. Android may delay timers when the phone is deeply asleep. Timers and reminders are not restored after reboot. No automatic ChatGPT or Dot delivery is included.
+Use an installed offline English Android voice for spoken replies. Import Gemma 4 E2B for voice input and open-ended replies. Android may delay timers when the phone is deeply asleep. Timers and reminders are not restored after reboot. No automatic ChatGPT or Dot delivery is included.
 
 ### Appearance and offline skills
 
@@ -84,6 +90,6 @@ Speech uses seven mouth shapes and smooth jaw motion. Android TTS playback timin
 
 ## Build locally
 
-Use JDK 21, Gradle 8.9, Python 3.11+, curl, and Android SDK 35. Run `gradle assembleDebug`. Gradle checksums the upstream [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) AAR and bundled Whisper tiny.en speech model. The app needs no model download at runtime for speech commands.
+Use JDK 21, Gradle 8.9, Python 3.11+, and Android SDK 35. Run `gradle assembleDebug`. Download and import Gemma 4 E2B separately from the APK.
 
 Run `sh tests/run-voice-tests.sh` and `sh tests/run-animation-tests.sh` before building.
