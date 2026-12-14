@@ -81,3 +81,4 @@ final class CloudKeyVault {
             ||ProfileScope.prefs(c).getBoolean("cloud_gemini_offers",false));
     }
     private CloudKeyVault(){}
+}
