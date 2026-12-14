@@ -16,6 +16,11 @@ public final class SharedImagePolicyTest {
         test(SharedImagePolicy.sampleSize(2560,1440)==2,"bounded resolution");
         test(SharedImagePolicy.sampleSize(1281,100)==2,"odd pixel limit");
         test(!SharedImagePolicy.dimensions(8192,8192)&&!SharedImagePolicy.dimensions(0,960),"invalid bounds");
+        test(SharedImagePolicy.pickerKeepsChat("a","a",50,120_049),"bounded review keeps the same chat");
+        test(!SharedImagePolicy.pickerKeepsChat("a","a",50,120_050),"review expires");
+        test(!SharedImagePolicy.pickerKeepsChat("a","b",50,51),"new session is not pinned");
+        test(!SharedImagePolicy.pickerKeepsChat(null,"a",50,51),"no active picker");
+        test(!SharedImagePolicy.pickerKeepsChat("a","a",50,49),"reject reversed clock ordering");
         byte[] a=new byte[]{1,2,3,4};
         try(InputStream in=SharedImagePolicy.bounded(new ByteArrayInputStream(a),4)){
             test(in.read()==1&&in.skip(2)==2&&in.read()==4&&in.read()==-1,"ordinary stream and EOF");

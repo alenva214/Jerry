@@ -28,7 +28,7 @@ import java.io.IOException;
 import java.io.InputStream;
 
 /** A user-reviewed, single-image Android share target and a real cross-window drop surface. */
-public final class SharedImageActivity extends Activity {
+public class SharedImageActivity extends Activity {
     private static final int PICK=82;
     private static final String DROP="com.jerry.pet.DROP_SHARED_IMAGE";
     private static final int BG=0xff10141b, PANEL=0xff202933, BORDER=0xff52616f, LIT=0xffe39652;
@@ -45,22 +45,32 @@ public final class SharedImageActivity extends Activity {
         return new Intent(c,SharedImageActivity.class).setAction(DROP);
     }
 
+    String floatingPickerChat(){return null;}
+
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
-        boolean drop=DROP.equals(getIntent().getAction());
-        if(!drop&&!Intent.ACTION_SEND.equals(getIntent().getAction())){finish();return;}
-        build(drop);
-        if(!drop)prepareIncomingShare(getIntent());
+        boolean floating=floatingPickerChat()!=null;
+        boolean drop=!floating&&DROP.equals(getIntent().getAction());
+        if(!floating&&!drop&&!Intent.ACTION_SEND.equals(getIntent().getAction())){finish();return;}
+        build(drop,floating);
+        if(floating){
+            if(state==null)pickImage();
+            else {
+                @SuppressWarnings("deprecation")
+                Uri selected=state.getParcelable("review_image");
+                if(isContent(selected))review(selected);
+            }
+        }else if(!drop)prepareIncomingShare(getIntent());
     }
 
-    private void build(boolean drop){
+    private void build(boolean drop,boolean floating){
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(22),dp(26),dp(22),dp(20));scroll.addView(col);
-        TextView title=text(drop?"Drop an image":"Share with EMO",26);
+        TextView title=text(drop?"Drop an image":floating?"Choose a screenshot or photo":"Share with EMO",26);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);col.addView(title);
         status=text(drop?"Open your gallery beside EMO in split screen. Drag a photo or screenshot from an app that supports image drag.":"Review the share before EMO uses it.",15);
         status.setPadding(0,dp(12),0,dp(16));col.addView(status);
@@ -76,8 +86,8 @@ public final class SharedImageActivity extends Activity {
         col.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));
         action=new Button(this);action.setAllCaps(false);action.setText("Preview image");
         action.setVisibility(View.GONE);action.setOnClickListener(v->{if(pending!=null)sendReviewed();else decodeReviewed();});col.addView(action);
-        if(drop){
-            pick=new Button(this);pick.setAllCaps(false);pick.setText("Choose an image instead");
+        if(drop||floating){
+            pick=new Button(this);pick.setAllCaps(false);pick.setText(floating?"Choose image":"Choose an image instead");
             pick.setOnClickListener(v->pickImage());col.addView(pick);
         }
         Button cancel=new Button(this);cancel.setText("Cancel");cancel.setAllCaps(false);cancel.setOnClickListener(v->finish());col.addView(cancel);
@@ -141,13 +151,23 @@ public final class SharedImageActivity extends Activity {
 
     private void pickImage(){
         if(busy)return;
+        if(Build.VERSION.SDK_INT>=33){
+            try{
+                startActivityForResult(new Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).setType("image/*"),PICK);
+                return;
+            }catch(RuntimeException ignored){/* Use the system document picker if unavailable. */}
+        }
         try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
             .addCategory(Intent.CATEGORY_OPENABLE),PICK);}
         catch(RuntimeException e){error("Android couldn’t open the image picker.");}
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request!=PICK||result!=RESULT_OK||data==null||busy)return;
+        if(request!=PICK||busy)return;
+        if(result!=RESULT_OK||data==null){
+            if(floatingPickerChat()!=null&&candidate==null&&pending==null)finish();
+            return;
+        }
         if(!isContent(data.getData())){error("The picker didn’t return an image.");return;}
         discardPending();releaseGrant();review(data.getData());
     }
@@ -164,7 +184,8 @@ public final class SharedImageActivity extends Activity {
             status.setText("Import Gemma 4 E2B in EMO before describing screenshots or photos.");
             return;
         }
-        expectedThread=PetService.activeChatId();
+        String floating=floatingPickerChat();
+        expectedThread=floating!=null?floating:PetService.activeChatId();
         final Uri imageUri=candidate;
         reviewedUri=candidate;candidate=null;busy=true;
         action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
@@ -241,6 +262,10 @@ public final class SharedImageActivity extends Activity {
             }else finish();
             return;
         }
+        if(floatingPickerChat()!=null&&expectedThread.equals(PetService.activeChatId())){
+            status.setText("EMO is busy. Wait for the current reply or recording, then try again.");
+            return;
+        }
         expectedThread=null;
         refreshAction();
     }
@@ -275,6 +300,10 @@ public final class SharedImageActivity extends Activity {
         recycle(pending);pending=null;
     }
     private static void recycle(Bitmap image){if(image!=null&&!image.isRecycled())image.recycle();}
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        if(floatingPickerChat()!=null)state.putParcelable("review_image",candidate!=null?candidate:reviewedUri);
+    }
     @Override protected void onDestroy(){discardPending();releaseGrant();super.onDestroy();}
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private TextView text(String message,int sz){

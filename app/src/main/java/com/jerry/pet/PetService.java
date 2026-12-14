@@ -43,7 +43,8 @@ public final class PetService extends Service {
     private SpeechCloud cloud;
     private MiniChat miniChat;
     private boolean typedCommand,archiveError;
-    private String overlayChat;
+    private String overlayChat,pickerChat;
+    private long pickerOpened;
     static String activeChatId(){
         PetService service=active;
         return service==null||!service.visible?null:service.overlayChat;
@@ -651,7 +652,7 @@ public final class PetService extends Service {
             if(closed)return;
             if(guidePointer!=null&&isGuideLocked())clearGuideMarker();
             if(visible){
-                boolean occupied=walking||guidePointer!=null||targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
+                boolean occupied=walking||floatingImagePickerPending()||guidePointer!=null||targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
                 if(occupied)touch();
                 else if(IdleTimeout.elapsed(SystemClock.elapsedRealtime(),lastActivity,
                     prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
@@ -678,13 +679,36 @@ public final class PetService extends Service {
         try{miniChat.busy(thinking||fullChatBusy());miniChat.show(anchor);refreshMiniChat();}
         catch(RuntimeException e){hint("Couldn’t open the mini chat over this app.");}
     }
+    private boolean floatingImagePickerPending(){
+        return SharedImagePolicy.pickerKeepsChat(pickerChat,overlayChat,pickerOpened,SystemClock.elapsedRealtime());
+    }
+    private void chooseFloatingImage(){
+        if(!visible||overlayChat==null||floatingImagePickerPending())return;
+        if(!hasModel()){hint("Import Gemma 4 E2B before choosing an image.");return;}
+        if(startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval){
+            hint("Wait for the current action to finish.");return;
+        }
+        touch();pickerChat=overlayChat;pickerOpened=SystemClock.elapsedRealtime();
+        try{
+            startActivity(FloatingImageActivity.launch(this,overlayChat));
+            if(miniChat!=null)miniChat.close();
+        }catch(RuntimeException e){
+            releaseFloatingImagePicker(pickerChat);
+            hint("Couldn’t open the image picker.");
+        }
+    }
+    void releaseFloatingImagePicker(String chat){
+        if(chat==null||!chat.equals(pickerChat))return;
+        pickerChat=null;
+        if(chat.equals(overlayChat))touch();
+    }
     private void openOrbTools(String name,boolean showTools){
         if(!visible||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
         clearGuideMarker();touch();
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
         try{
             miniChat.show(anchor,false);
-            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,message->{
+            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,this::chooseFloatingImage,message->{
                 archive(overlayChat,false,message);
                 hint(message);
             });

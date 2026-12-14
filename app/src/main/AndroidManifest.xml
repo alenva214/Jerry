@@ -38,6 +38,8 @@
             android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.capture" android:theme="@style/JerryWakeTheme"/>
         <activity android:name=".TorchPermissionActivity" android:exported="false"/>
         <activity android:name=".PointTapSetupActivity" android:exported="false"/>
+        <activity android:name=".FloatingImageActivity" android:exported="false"
+            android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.imagepicker"/>
         <activity android:name=".SharedImageActivity" android:label="EMO"
             android:exported="true" android:excludeFromRecents="true">
             <intent-filter>

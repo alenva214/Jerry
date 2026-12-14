@@ -4,6 +4,12 @@
 
 EMO enters and leaves along diagonal, curved paths. Say or type **Explore the screen** to see it walk to another part of the display, or **Move here** to show it an exact spot. Only EMO’s own overlay moves; it doesn’t tap or read apps. Reduced Motion still skips travel animations.
 
+### Choose a screenshot from floating EMO
+
+Tap EMO → **≡ → Choose screenshot or photo** to select one existing image without opening the main dashboard. Android grants access only to the image you select. Preview it and choose **Describe in floating chat**; if that session ended, the alternative is a manual chat. While the picker is open, EMO can hold the originating session for up to two minutes. Gemma runs the description locally. This adds no gallery permission or new dependencies.
+
+The native picker and document fallback follow [Google ModernStorage’s Apache-2.0 photo picker](https://github.com/google/modernstorage/blob/74ffdae8638bf36930dcda3ad650da8a8c868522/photopicker/src/main/java/com/google/modernstorage/photopicker/PhotoPicker.kt). EMO implements the single-image flow directly with platform intents and its own review code; it does not bundle ModernStorage.
+
 ## EMO 8.0
 
 EMO uses an original pearly shell, headphone arch, expressive cyan visor, articulated feet, a peek-and-walk entrance, a look-back exit, and a lighter Android TTS voice. The Android package, model settings, existing chats and shortcuts retain their identifiers. The hardware photo informed the appearance; the art and icon are drawn from scratch. The optional software wake detector is still explicitly labeled **legacy “Hey Jarvis”** until a distinct **“Hey EMO”** detector passes testing.

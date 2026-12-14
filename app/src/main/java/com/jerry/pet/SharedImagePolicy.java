@@ -7,6 +7,12 @@ import java.util.Locale;
 
 /** Pure validation shared by the Activity and host tests. */
 final class SharedImagePolicy {
+    private static final long PICKER_LIMIT_MS=120_000L;
+
+    static boolean pickerKeepsChat(String pickerChat,String chat,long since,long now){
+        return pickerChat!=null&&pickerChat.equals(chat)&&now>=since&&now-since<PICKER_LIMIT_MS;
+    }
+
     static final int MAX_BYTES=24*1024*1024;
     static final int MAX_SIDE=8192;
     static final long MAX_PIXELS=42_000_000L;
