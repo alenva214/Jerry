@@ -1,8 +1,17 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.3: dedicated Chats, auto-sleep, and screenshots
+
+- Tap **Chats** in the bottom bar for full-screen chat, then **☰** for searchable history. Use **Home** for setup, and the mini chat’s ↗ button to open its active conversation directly.
+- **Home → Auto-sleep**: set any idle timeout from 5–60 seconds. The default is 60. Recording, screenshot capture, and active replies keep Jarvis awake; typing or interacting resets the countdown.
+- Take a screenshot normally, then choose **Share → Jarvis**. Review the image before sending it to the current floating chat. If Jarvis is asleep or the session changed, you can open a manual chat to ask about the image instead.
+- For drag-and-drop, open **Home → Voice settings → Drop a screenshot or photo**. Put Jarvis next to a gallery or files app in split screen and drag one image onto the drop area. The source app must support Android image drag-and-drop; direct dragging from the system screenshot thumbnail is not guaranteed. See the [official Android drag-and-drop sample](https://github.com/android-samples/android-drag-drop).
+- No new camera, filesystem, or gallery permissions are needed to receive a shared image. Jarvis reads only the image explicitly shared and does not save the original in chat history.
+- During spoken replies, the whole orb swells by up to 7% with the synthesized audio envelope and estimated pitch, then returns to normal size. It does not move the tap target. Reduced motion disables this swell.
+
 ## Jarvis 6.2: one conversation per appearance
 
-- Speak to Jarvis, type in mini chat, open the same chat full-screen with ↗, or ask about a captured screenshot. The text of each turn goes into the same thread until Jarvis sleeps. The next appearance starts a fresh thread. Open **Chats** from the launcher to find previous conversations or start a separate manual chat.
+- Speak to Jarvis, type in mini chat, open the same chat full-screen with ↗, or ask about a captured screenshot. The text of each turn goes into the same thread until Jarvis sleeps. The next appearance starts a fresh thread. Open the **Chats** tab from the launcher to find previous conversations or start a separate manual chat.
 - Full chat has a dark theme, a rounded composer, photo attachments, search in the left sidebar, and message actions on long press. Manual chat does not start device actions. Only text is saved; audio and original images are not kept in history.
 - The same **Gemma 4 E2B** download handles voice transcripts, typed inputs, screenshot understanding, and text generation. No separate ASR or legacy general-purpose model ships. Offline Android TTS is still separate for speaking replies.
 
@@ -14,7 +23,7 @@ Jarvis can choose an installed Android speech engine without changing the system
 
 - The launcher name is **Jarvis**. The animated orange core has separate visual states for listening, working, speaking, greeting, success, attention, concern, amusement, focus, movement, standby and rest. Quick Settings has a matching monochrome icon.
 - Every appearance of the floating assistant opens its own saved thread. Spoken transcripts, typed messages from its mini chat and replies are written to local chat history. It closes when the assistant goes away; dismissing the assistant does not delete the thread.
-- Open the launcher app and tap **Open chats** to start a full typed conversation or reopen a floating session. The full-screen chat supports history, new chats, rename/delete, copying or sharing a message, image attachments for Gemma, and requesting an alternate answer. This is offline local chat, not a connection to ChatGPT's saved chats, web tools, or account history.
+- Open the launcher app and tap **Chats** to start a full typed conversation or reopen a floating session. The full-screen chat supports history, new chats, rename/delete, copying or sharing a message, image attachments for Gemma, and requesting an alternate answer. This is offline local chat, not a connection to ChatGPT's saved chats, web tools, or account history.
 - Chat history keeps text only. Voice recordings and screenshot/image contents are not written into the archive; answers may still contain text read from an image. To remove a chat, delete it from the in-app history.
 - The default offline voice uses a lower pitch. **Preview and choose an offline voice** lets you choose among the voices installed by Android. Voice inventory depends on the phone; Jarvis doesn't use a paid voice API or clone a performer.
 

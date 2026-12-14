@@ -9,14 +9,17 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  void space(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
- public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);setContentView(scroll);
+ public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);
+ LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(ink);
+ shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+ shell.addView(new SectionNav(this,false,()->{},()->startActivity(ChatActivity.launch(this))));
+ setContentView(shell);
  root.addView(label("J A R V I S   /   O F F L I N E   A I",11,gold,true));space(root,12);root.addView(label("JARVIS AI",36,white,true));space(root,8);root.addView(label("Tap for mini chat or hold to talk. Double-tap to lock and tap to stop. Drag the core to move it.",15,muted,false));space(root,24);
  LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  VOICE + CHAT",12,gold,true));space(hero,12);
  Portrait preview=new Portrait();
  GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff1e222a,0xff14202b,0xff163138});
  backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
  hero.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);
- action(hero,"Open chats",true,()->startActivity(ChatActivity.launch(this)));
  action(hero,"Wake JARVIS now",true,this::showJerry);
  action(hero,"Add Wake JARVIS tile",false,this::addWakeTile);
  action(hero,"Dismiss JARVIS",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
@@ -28,7 +31,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),92);}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No image picker is available.",Toast.LENGTH_SHORT).show();}
  });
- setup.addView(label("Screenshot: tap once, then hold the second tap for two seconds. Approve Android’s capture prompt. Triple-tap JARVIS to clear the screenshot.",13,muted,false));space(setup,8);
+ action(setup,"Drop a screenshot or photo",false,()->startActivity(SharedImageActivity.launchDrop(this)));
+ setup.addView(label("Use Share → Jarvis from your screenshot preview or gallery. For drag and drop, open the drop screen beside a compatible app in split screen. Or tap the core once then hold the second tap to capture.",13,muted,false));space(setup,8);
  action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
  action(setup,"Set up the British male voice",false,()->{
   if(VoiceEngineChoice.installed(this,VoiceEngineChoice.SHERPA)){
@@ -72,6 +76,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  slider(look,"Size","size",0,100,45,preview);
  toggle(look,"Cloud captions","cloud_captions",true,preview);
  toggle(look,"Reduce motion","reduced_motion",false,preview);
+ LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
+ sleep.addView(label("How long Jarvis stays on screen after your last interaction. Recording, capturing, and replies don’t count as idle.",13,muted,false));space(sleep,8);
+ idleSlider(sleep);
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));
@@ -133,6 +140,24 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
             if(!JournalStore.remove(this,entry))Toast.makeText(this,"Couldn’t delete that note.",Toast.LENGTH_SHORT).show();
           }).show()).show();
   }).setNegativeButton("Close",null).show();
+ }
+ void idleSlider(LinearLayout box){
+  SharedPreferences prefs=getSharedPreferences("pet",0);
+  int seconds=IdleTimeout.clamp(prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT));
+  TextView summary=label(seconds+" seconds",15,gold,true);box.addView(summary);
+  SeekBar seek=new SeekBar(this);seek.setMax(IdleTimeout.MAX-IdleTimeout.MIN);
+  seek.setProgress(seconds-IdleTimeout.MIN);seek.setKeyProgressIncrement(1);seek.setContentDescription("Jarvis auto-sleep timeout, 5 to 60 seconds");
+  box.addView(seek,new LinearLayout.LayoutParams(-1,dp(48)));
+  seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+   @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
+    int value=IdleTimeout.MIN+progress;summary.setText(value+" seconds");
+    if(android.os.Build.VERSION.SDK_INT>=30)bar.setStateDescription(value+" seconds");
+    if(fromUser)prefs.edit().putInt(IdleTimeout.KEY,value).apply();
+   }
+   @Override public void onStartTrackingTouch(SeekBar bar){}
+   @Override public void onStopTrackingTouch(SeekBar bar){}
+  });
+  if(android.os.Build.VERSION.SDK_INT>=30)seek.setStateDescription(seconds+" seconds");
  }
  void slider(LinearLayout box,String title,String key,int min,int max,int def,Portrait preview){
   SharedPreferences prefs=getSharedPreferences("pet",0);

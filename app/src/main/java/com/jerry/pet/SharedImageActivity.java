@@ -1,0 +1,268 @@
+package com.jerry.pet;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.DragAndDropPermissions;
+import android.view.DragEvent;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ImageView;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** A user-reviewed, single-image Android share target and a real cross-window drop surface. */
+public final class SharedImageActivity extends Activity {
+    private static final int PICK=82;
+    private static final String DROP="com.jerry.pet.DROP_SHARED_IMAGE";
+    private static final int BG=0xff10141b, PANEL=0xff202933, BORDER=0xff52616f, LIT=0xffe39652;
+    private TextView status,zone;
+    private ImageView preview;
+    private String expectedThread;
+    private Button action,pick;
+    private Uri candidate;
+    private DragAndDropPermissions dropGrant;
+    private Bitmap pending;
+    private boolean busy;
+
+    static Intent launchDrop(Context c){
+        return new Intent(c,SharedImageActivity.class).setAction(DROP);
+    }
+
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(BG);
+        boolean drop=DROP.equals(getIntent().getAction());
+        if(!drop&&!Intent.ACTION_SEND.equals(getIntent().getAction())){finish();return;}
+        build(drop);
+        if(!drop)prepareIncomingShare(getIntent());
+    }
+
+    private void build(boolean drop){
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
+        LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(22),dp(26),dp(22),dp(20));scroll.addView(col);
+        TextView title=text(drop?"Drop an image":"Share with Jarvis",26);
+        title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);col.addView(title);
+        status=text(drop?"Open your gallery beside Jarvis in split screen. Drag a photo or screenshot from an app that supports image drag.":"Review the share before Jarvis uses it.",15);
+        status.setPadding(0,dp(12),0,dp(16));col.addView(status);
+        if(drop){
+            zone=text("Drop one photo or screenshot here",17);
+            zone.setContentDescription("Drop one image here");
+            zone.setGravity(Gravity.CENTER);zone.setPadding(dp(12),dp(12),dp(12),dp(12));
+            zone.setBackground(tile(false));zone.setOnDragListener(this::handleDrag);
+            col.addView(zone,new LinearLayout.LayoutParams(-1,dp(145)));
+        }
+        preview=new ImageView(this);preview.setAdjustViewBounds(true);preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setContentDescription("Shared image preview");preview.setVisibility(View.GONE);
+        col.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));
+        action=new Button(this);action.setAllCaps(false);action.setText("Preview image");
+        action.setVisibility(View.GONE);action.setOnClickListener(v->{if(pending!=null)sendReviewed();else decodeReviewed();});col.addView(action);
+        if(drop){
+            pick=new Button(this);pick.setAllCaps(false);pick.setText("Choose an image instead");
+            pick.setOnClickListener(v->pickImage());col.addView(pick);
+        }
+        Button cancel=new Button(this);cancel.setText("Cancel");cancel.setAllCaps(false);cancel.setOnClickListener(v->finish());col.addView(cancel);
+        setContentView(scroll);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void prepareIncomingShare(Intent intent){
+        try{
+            if(!SharedImagePolicy.imageMime(intent.getType())){error("Jarvis accepts one shared image.");return;}
+            Uri stream=Build.VERSION.SDK_INT>=33?intent.getParcelableExtra(Intent.EXTRA_STREAM,Uri.class)
+                :intent.getParcelableExtra(Intent.EXTRA_STREAM);
+            ClipData clip=intent.getClipData();
+            if(clip!=null){
+                if(clip.getItemCount()!=1){error("Share just one image at a time.");return;}
+                Uri clipUri=clip.getItemAt(0).getUri();
+                if(stream!=null&&clipUri!=null&&!stream.equals(clipUri)){error("The share supplied conflicting images.");return;}
+                if(stream==null)stream=clipUri;
+            }
+            if(!isContent(stream)){error("The share didn’t contain a readable picture.");return;}
+            if(checkUriPermission(stream,android.os.Process.myPid(),android.os.Process.myUid(),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION)!=PackageManager.PERMISSION_GRANTED){
+                error("The source didn’t grant access to the image. Try its Share button or open Jarvis and choose the image.");return;
+            }
+            review(stream);
+        }catch(RuntimeException e){error("This image share couldn’t be opened.");}
+    }
+
+    private boolean handleDrag(View view,DragEvent event){
+        try {
+            switch(event.getAction()){
+                case DragEvent.ACTION_DRAG_STARTED:
+                    return !busy&&hasImage(event.getClipDescription());
+                case DragEvent.ACTION_DRAG_ENTERED:zone.setBackground(tile(true));return true;
+                case DragEvent.ACTION_DRAG_EXITED:
+                case DragEvent.ACTION_DRAG_ENDED:zone.setBackground(tile(false));return true;
+                case DragEvent.ACTION_DROP:
+                    if(busy)return false;
+                    ClipData clip=event.getClipData();
+                    if(clip==null||clip.getItemCount()!=1||!hasImage(clip.getDescription())){
+                        error("Drop one image at a time.");return false;
+                    }
+                    Uri uri=clip.getItemAt(0).getUri();
+                    if(!isContent(uri)){error("This source didn’t drag a readable image. Use Share or Choose image.");return false;}
+                    DragAndDropPermissions granted=requestDragAndDropPermissions(event);
+                    if(granted==null){error("The source didn’t grant access to the drop. Use Share or Choose image.");return false;}
+                    discardPending();releaseGrant();dropGrant=granted;review(uri);return true;
+                default:return true;
+            }
+        }catch(RuntimeException e){error("Couldn’t open that drop. Try Share or Choose image instead.");return false;}
+    }
+
+    private static boolean hasImage(ClipDescription types){
+        if(types==null)return false;
+        for(int i=0;i<types.getMimeTypeCount();i++)if(SharedImagePolicy.imageMime(types.getMimeType(i)))return true;
+        return false;
+    }
+    private static boolean isContent(Uri uri){
+        return uri!=null&&SharedImagePolicy.contentUri(uri.getScheme(),uri.getAuthority());
+    }
+
+    private void pickImage(){
+        if(busy)return;
+        try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*")
+            .addCategory(Intent.CATEGORY_OPENABLE),PICK);}
+        catch(RuntimeException e){error("Android couldn’t open the image picker.");}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=PICK||result!=RESULT_OK||data==null||busy)return;
+        if(!isContent(data.getData())){error("The picker didn’t return an image.");return;}
+        discardPending();releaseGrant();review(data.getData());
+    }
+
+    private void review(Uri uri){
+        candidate=uri;
+        status.setText("One image is ready to preview. It stays on this phone.");
+        action.setText("Preview image");action.setEnabled(true);action.setVisibility(View.VISIBLE);
+    }
+
+    private void decodeReviewed(){
+        if(busy||candidate==null)return;
+        if(!GemmaModel.installed(this)){
+            status.setText("Import Gemma 4 E2B in Jarvis before describing screenshots or photos.");
+            return;
+        }
+        expectedThread=PetService.activeChatId();
+        final Uri imageUri=candidate;
+        candidate=null;busy=true;
+        final DragAndDropPermissions grant=dropGrant;
+        dropGrant=null;
+        action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
+        status.setText("Reading the image on this phone…");
+        Context app=getApplicationContext();
+        new Thread(()->{
+            Bitmap decoded=null;
+            try{decoded=decode(app,imageUri);}
+            catch(Exception|OutOfMemoryError ignored){}
+            Bitmap image=decoded;
+            runOnUiThread(()->{
+                if(grant!=null)try{grant.release();}catch(RuntimeException ignored){}
+                if(isFinishing()||isDestroyed()){recycle(image);return;}
+                busy=false;if(pick!=null)pick.setEnabled(true);
+                if(image==null){error("Couldn’t read this image. Choose a supported image under 24 MB.");return;}
+                pending=image;
+                preview.setImageBitmap(image);preview.setVisibility(View.VISIBLE);
+                if(expectedThread!=null&&!expectedThread.equals(PetService.activeChatId()))expectedThread=null;
+                refreshAction();
+                action.setEnabled(true);action.setVisibility(View.VISIBLE);
+            });
+        },"Jarvis approved shared image").start();
+    }
+
+    private static Bitmap decode(Context c,Uri uri)throws IOException{
+        String type=c.getContentResolver().getType(uri);
+        if(type!=null&&!SharedImagePolicy.imageMime(type)&&!"application/octet-stream".equalsIgnoreCase(type))
+            throw new IOException("Not an image");
+        BitmapFactory.Options check=new BitmapFactory.Options();check.inJustDecodeBounds=true;
+        try(InputStream in=open(c,uri)){BitmapFactory.decodeStream(in,null,check);}
+        if(!SharedImagePolicy.imageMime(check.outMimeType)||!SharedImagePolicy.dimensions(check.outWidth,check.outHeight))
+            throw new IOException("Invalid image");
+        BitmapFactory.Options options=new BitmapFactory.Options();
+        options.inSampleSize=SharedImagePolicy.sampleSize(check.outWidth,check.outHeight);
+        options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+        try(InputStream in=open(c,uri)){
+            Bitmap image=BitmapFactory.decodeStream(in,null,options);
+            if(image==null)throw new IOException("Image cannot be decoded");
+            if(image.getWidth()>1280||image.getHeight()>1280){recycle(image);throw new IOException("Image too large");}
+            return image;
+        }
+    }
+
+    private static InputStream open(Context c,Uri uri)throws IOException{
+        InputStream in=c.getContentResolver().openInputStream(uri);
+        if(in==null)throw new IOException("No image available");
+        return SharedImagePolicy.bounded(in,SharedImagePolicy.MAX_BYTES);
+    }
+
+    private void refreshAction(){
+        boolean live=expectedThread!=null&&expectedThread.equals(PetService.activeChatId());
+        status.setText(live?"Describe this image in the current floating chat.":
+            "The floating chat isn’t available. Open a new chat with this image attached and tap Send when ready.");
+        action.setText(live?"Describe in floating chat":"Open manual chat with image");
+    }
+    private void sendReviewed(){
+        if(expectedThread==null){openManual();return;}
+        PetService service=PetService.active;
+        if(service!=null&&expectedThread.equals(PetService.activeChatId())&&service.acceptSharedImage(expectedThread,pending)){
+            preview.setImageDrawable(null);pending=null;finish();return;
+        }
+        expectedThread=null;
+        refreshAction();
+    }
+    private void openManual(){
+        Bitmap image=pending;if(image==null)return;
+        String thread;
+        try{thread=ChatArchive.create(this,false);}
+        catch(RuntimeException e){status.setText("Couldn’t create a chat. Free some storage and try again.");return;}
+        preview.setImageDrawable(null);pending=null;
+        String token=SharedImageDraft.stage(image);
+        try{startActivity(ChatActivity.launch(this,thread).putExtra(SharedImageDraft.EXTRA,token));finish();}
+        catch(RuntimeException e){SharedImageDraft.discard(token);error("Couldn’t open the manual chat.");}
+    }
+
+    private void error(String message){
+        discardPending();releaseGrant();
+        status.setText(message);action.setVisibility(View.GONE);
+    }
+    private void releaseGrant(){
+        if(dropGrant!=null)try{dropGrant.release();}catch(RuntimeException ignored){}
+        dropGrant=null;
+    }
+    private void discardPending(){
+        candidate=null;expectedThread=null;
+        if(preview!=null){preview.setImageDrawable(null);preview.setVisibility(View.GONE);}
+        recycle(pending);pending=null;
+    }
+    private static void recycle(Bitmap image){if(image!=null&&!image.isRecycled())image.recycle();}
+    @Override protected void onDestroy(){discardPending();releaseGrant();super.onDestroy();}
+    private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    private TextView text(String message,int sz){
+        TextView t=new TextView(this);t.setText(message);t.setTextColor(Color.WHITE);t.setTextSize(sz);return t;
+    }
+    private GradientDrawable tile(boolean active){
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(PANEL);bg.setStroke(dp(2),active?LIT:BORDER);bg.setCornerRadius(dp(18));return bg;
+    }
+}

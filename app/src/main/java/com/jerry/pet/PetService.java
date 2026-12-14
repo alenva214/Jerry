@@ -19,7 +19,6 @@ import java.util.concurrent.*;
 
 public final class PetService extends Service {
     static volatile String status="JARVIS is tucked away";
-    private static final long IDLE_MS=60_000;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
     private final Random random=new Random();
@@ -46,6 +45,9 @@ public final class PetService extends Service {
     static boolean floatingBusy(String id){
         PetService p=active;
         return id!=null&&id.equals(activeChatId())&&(p.thinking||p.capturingScreen||p.startingMic||p.listening||p.pointApproval);
+    }
+    static void noteChatInteraction(String id){
+        if(id!=null&&id.equals(activeChatId()))active.touch();
     }
     private boolean fullChatBusy(){return ChatActivity.isGenerating(overlayChat);}
     private String savedEarlier="";
@@ -237,6 +239,17 @@ public final class PetService extends Service {
         ImageHold.supply(result);
         archiveRequest("Describe this screenshot.");
         describeScreen("Describe this screenshot and summarize important visible text. Say if it looks blank or protected.");
+    }
+    boolean acceptSharedImage(String expectedThreadId,Bitmap image){
+        if(image==null||image.isRecycled()||closed||!visible||expectedThreadId==null||
+            !expectedThreadId.equals(overlayChat)||walking||startingMic||listening||thinking||
+            fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null||!hasModel())return false;
+        if(speaking){if(tts!=null)tts.stop();finishVoice();}
+        touch();clearCloudTask.run();
+        ImageHold.supply(image);
+        archiveRequest("Describe this shared image.");
+        describeScreen("Describe this shared image and summarize important visible text. Say if it looks blank.");
+        return true;
     }
     private void describeScreen(String question){
         Bitmap image=ImageHold.snapshot();
@@ -441,7 +454,12 @@ public final class PetService extends Service {
     private final Runnable heartbeat=new Runnable(){
         public void run(){
             if(closed)return;
-            if(visible&&targetPicker==null&&(miniChat==null||!miniChat.visible())&&!pointApproval&&!capturingScreen&&!thinking&&!fullChatBusy()&&!speaking&&!listening&&!startingMic&&SystemClock.elapsedRealtime()-lastActivity>=IDLE_MS)hide();
+            if(visible){
+                boolean occupied=targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
+                if(occupied)touch();
+                else if(IdleTimeout.elapsed(SystemClock.elapsedRealtime(),lastActivity,
+                    prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
+            }
             if(mouse!=null){
                 mouse.setAlpha(petOpacity());
                 if(!captions())dropCloud();

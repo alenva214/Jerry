@@ -78,6 +78,7 @@ final class JarvisCore {
     private final float[][] points=new float[4][SPARKS*2];
     private final int[] pointCount=new int[4];
     private float yaw,rotation;
+    private final SpeechPulse voicePulse=new SpeechPulse();
     private long lastTime;
 
     JarvisCore(){for(int i=0;i<tubes.length;i++)tubes[i]=new Path();}
@@ -104,9 +105,12 @@ final class JarvisCore {
         draw(c,width,height,ms,pose,direction,voice,false);
     }
     void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,LipTrack.Frame frame,boolean reduced){
-        draw(c,width,height,ms,pose,direction,frame==null?0f:frame.energy,reduced);
+        draw(c,width,height,ms,pose,direction,frame==null?0f:frame.energy,frame==null?0f:frame.pitchHz,reduced);
     }
     void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,boolean reduced){
+        draw(c,width,height,ms,pose,direction,voice,0,reduced);
+    }
+    private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced){
         if(width<1||height<1)return;
         Mode mode=modeFor(pose);
         float dt=lastTime==0?0:Math.min(.06f,Math.max(0,(ms-lastTime)*.001f));
@@ -120,7 +124,9 @@ final class JarvisCore {
         float power=mode.power+.38f*signal;
         float ambient=mode==Mode.REST?.62f:1f;
         float globe=OrbMesh.VIEW_RADIUS*(1+.019f*breathing+.039f*signal);
-        float scale=Math.min(width,height)/200f;
+        // Resize the drawing, never the overlay window or its touch target.
+        float swell=voicePulse.step(dt,mode==Mode.SPEAK?voice:0,pitchHz,reduced);
+        float scale=Math.min(width,height)/200f*swell;
         int saved=c.save();
         c.translate(width*.5f,height*.5f);
         c.scale(scale,scale);

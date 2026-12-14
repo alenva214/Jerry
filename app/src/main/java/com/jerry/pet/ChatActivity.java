@@ -40,6 +40,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private boolean decodingImage,oldBusy,oldLive;
     private long revision=-1;
     private ChatArchive.ThreadInfo threadInfo;
+    private SectionNav tabs;
     private final Runnable refresh=new Runnable(){
         @Override public void run(){
             if(isFinishing()||isDestroyed())return;
@@ -69,13 +70,21 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             pickThread=saved.getString("pick");
         }
         remember();
+        attachSharedDraft(getIntent());
         render(true);
     }
     @Override protected void onNewIntent(Intent i){
         super.onNewIntent(i);setIntent(i);
         String thread=i.getStringExtra(EXTRA);
         if(thread==null)thread=PetService.activeChatId();
-        if(contains(thread))openThread(thread);
+        if(contains(thread)){openThread(thread);attachSharedDraft(i);render(true);}
+    }
+    private void attachSharedDraft(Intent incoming){
+        String token=incoming.getStringExtra(SharedImageDraft.EXTRA);
+        if(token==null)return;
+        incoming.removeExtra(SharedImageDraft.EXTRA);
+        Bitmap staged=SharedImageDraft.take(token);
+        if(staged!=null){clearImage();image=staged;updateComposer();}
     }
     @Override protected void onSaveInstanceState(Bundle saved){
         saved.putString("thread",id);saved.putString("draft",composer.getText().toString());
@@ -90,6 +99,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         screen=new FrameLayout(this);screen.setBackgroundColor(INK);setContentView(screen);
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);main=root;
         screen.addView(root,new FrameLayout.LayoutParams(-1,-1));
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(screen,(v,ins)->{
+            if(tabs!=null)tabs.setVisibility(ins.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())?View.GONE:View.VISIBLE);
+            return ins;
+        });
         root.setFocusableInTouchMode(true);root.requestFocus();
         LinearLayout bar=new LinearLayout(this);bar.setOrientation(0);bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(7),dp(5),dp(7),dp(5));bar.setBackgroundColor(INK);
@@ -97,7 +110,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         LinearLayout caption=new LinearLayout(this);caption.setOrientation(1);caption.setPadding(dp(6),0,dp(6),0);
         title=label("",18,WHITE,true);title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.addView(title);
-        subtitle=label("",11,MUTED,false);caption.addView(subtitle);
+        subtitle=label("",11,MUTED,false);subtitle.setSingleLine(true);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.addView(subtitle);
         bar.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
         Button create=button("＋",this::newThread);create.setContentDescription("New chat");bar.addView(create);
         Button more=button("⋮",this::menu);more.setContentDescription("Chat options");bar.addView(more);
@@ -129,8 +142,18 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(48),dp(48));row.addView(send,sendSize);
         state=label("",11,MUTED,false);state.setPadding(dp(4),dp(6),dp(4),0);state.setGravity(Gravity.CENTER);
         state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);bottom.addView(state);
+        tabs=new SectionNav(this,true,this::home,()->{});
+        root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
     }
 
+    private void home(){
+        startActivity(new Intent(this,MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        finish();
+    }
+    @Override public void onUserInteraction(){
+        super.onUserInteraction();PetService.noteChatInteraction(id);
+    }
     private boolean isLive(){return id!=null&&id.equals(PetService.activeChatId());}
     static boolean isGenerating(String thread){return thread!=null&&BUSY.contains(thread);}
     private boolean busy(){return isGenerating(id)||PetService.floatingBusy(id);}
@@ -143,7 +166,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         List<ChatArchive.Message> all=ChatArchive.read(this,id);
         oldBusy=busy();oldLive=isLive();
         title.setText("Jarvis");
-        subtitle.setText(oldLive?"Live session":threadInfo!=null&&threadInfo.overlay?"Saved floating session":"On-device chat");
+        String mode=oldLive?"Live":threadInfo!=null&&threadInfo.overlay?"Floating":"On device";
+        subtitle.setText(threadInfo==null?mode:mode+" · "+threadInfo.title);
         messages.removeAllViews();
         if(all.isEmpty()){
             LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setGravity(Gravity.CENTER);

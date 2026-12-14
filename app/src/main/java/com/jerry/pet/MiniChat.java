@@ -87,6 +87,7 @@ final class MiniChat {
         scroll=new ScrollView(context);scroll.setFillViewport(true);
         lines=new LinearLayout(context);lines.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(lines,new ScrollView.LayoutParams(-1,-2));
+        scroll.setOnTouchListener((view,event)->{activity.run();return false;});
         card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(history.isEmpty())empty();else for(Line line:history)drawLine(line);
         status=text("",11,0xffbcb5ac);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -100,6 +101,11 @@ final class MiniChat {
         input.setContentDescription("Message to JARVIS");input.setHint("Message Jarvis");
         input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xff292725,17,0xff51473e));
         input.setText(draft);input.setSelection(input.length());
+        input.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){activity.run();}
+            public void afterTextChanged(android.text.Editable s){}
+        });
         input.setOnEditorActionListener((v,id,event)->{
             if(id!=EditorInfo.IME_ACTION_SEND&&(event==null||event.getKeyCode()!=KeyEvent.KEYCODE_ENTER))return false;
             if(event==null||event.getAction()==KeyEvent.ACTION_UP)send();
