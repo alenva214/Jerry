@@ -2,7 +2,7 @@
 
 ## Friday 8.2.1: Personal Groq keys and GPT-OSS
 
-**Dashboard → Cloud models** now has distinct Gemini and [Groq](https://console.groq.com/docs/models) key and connection-test controls. Choose **Groq · GPT-OSS 120B** (or **Groq · Llama 3.1 8B**) as the preferred cloud route, or ask **“Ask Groq: …”**. The approval names the exact cloud model and shows what text it will receive. No key is included in the app, no provider fallback sends a request to a second service, and local voice transcription stays local.
+**Dashboard → Cloud models** now has distinct Gemini and [Groq](https://console.groq.com/docs/models) key and connection-test controls. Choose **Groq · GPT-OSS 120B** (or **Groq · GPT-OSS 20B**) as the preferred cloud route, or ask **“Ask Groq: …”**. The approval names the exact cloud model and shows what text it will receive. No key is included in the app, no provider fallback sends a request to a second service, and local voice transcription stays local.
 
 ## Friday 8.2.0: Local-first message routing and personal Gemini keys
 

@@ -76,7 +76,7 @@ final class CloudGemini {
     static JSONObject groqBody(GeminiChoice model,String text,boolean test)throws JSONException{
         JSONObject payload=new JSONObject().put("model",model.id).put("max_completion_tokens",test?128:2048)
             .put("messages",new JSONArray().put(new JSONObject().put("role","user").put("content",text)));
-        if(model==GeminiChoice.GROQ)payload.put("reasoning_effort",test?"low":"medium");
+        if(model.groq())payload.put("reasoning_effort",test?"low":"medium");
         return payload;
     }
     static String groqReply(JSONObject data){

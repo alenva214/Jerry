@@ -4,7 +4,7 @@ enum GeminiChoice {
     LITE("gemini-3.5-flash-lite","Gemini 3.5 Flash-Lite"),
     FLASH("gemini-3.8-flash","Gemini 3.8 Flash"),
     GROQ("openai/gpt-oss-120b","Groq · GPT-OSS 120B"),
-    GROQ_LITE("llama-3.1-8b-instant","Groq · Llama 3.1 8B");
+    GROQ_LITE("openai/gpt-oss-20b","Groq · GPT-OSS 20B");
     final String id,label;
     GeminiChoice(String id,String label){this.id=id;this.label=label;}
     boolean groq(){return this==GROQ||this==GROQ_LITE;}
