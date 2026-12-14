@@ -21,7 +21,6 @@ final class MessageRoute {
     private static final Pattern DURATION=Pattern.compile("(?:start|set) (?:a |an )?([0-9]{1,3})[ -]minutes? timer");
     private static final Pattern VOLUME=Pattern.compile("(?:(?:set|change) )?(?:the )?(?:media )?volume(?: to)? ([0-9]{1,3})(?: ?(?:%|percent))?");
     private static final Pattern PANEL=Pattern.compile("open (?:the )?(wifi|wi-fi|bluetooth|display) settings");
-    private static final Pattern COMPLEX=Pattern.compile("(?i)^(?:please )?(?:analy[sz]e|compare|explain|summarize|evaluate|design|brainstorm|outline|draft|write)\\b");
     private static final Pattern PRIVATE=Pattern.compile("(?i)(?:https?://|\\b[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}\\b|\\b(?:[0-9][ ()-]?){8,}[0-9]\\b|\\b(?:password|passcode|secret key|api key|access token|otp|one.time code|private key|social security|bank account|credit card|screenshot|clipboard|attachments?|saved (?:facts|chats|memory)|conversation history|contacts?)\\b)");
     private static final Pattern OS=Pattern.compile("(?i)^(?:please )?(?:send|call|click|tap|open|start|turn|install|pay|buy|delete|upload|post|book|run|download|message|connect|share|show|save|remember|forget|set|change|launch|search|pull|export)\\b");
     private static boolean clean(String s){
@@ -33,6 +32,12 @@ final class MessageRoute {
         return raw!=null&&raw.trim().matches("(?is)^(?:ask|use) (?:groq|gemini)\\b.*");
     }
     static boolean explicit(String raw){return raw!=null&&raw.length()<=1500&&EXPLICIT.matcher(raw.trim()).matches();}
+    static boolean cloudConsultable(String raw){
+        if(raw==null||raw.length()>1500)return false;
+        String text=raw.trim();
+        return text.length()>=5&&clean(text)&&!PRIVATE.matcher(text).find()&&!OS.matcher(text.replaceFirst("(?i)^(?:(?:can|could|would|will) you|i want you to) +(?:please +)?","")).find()
+            &&!explicit(text)&&!unavailableProvider(text)&&OpenRouterCloud.safeText(text);
+    }
     static boolean looksMixed(String raw){
         if(raw==null||raw.length()>1000)return false;
         String[] phrases=SPLIT.split(raw.trim(),-1);
@@ -69,8 +74,6 @@ final class MessageRoute {
                 return new Decision(Kind.CLOUD_REPLY,Collections.emptyList(),body);
             return LOCAL;
         }
-        if(OpenRouterCatalog.shortHard(input)||(input.length()>=95&&input.split("\\s+").length>=15&&COMPLEX.matcher(input).find()))
-            return new Decision(Kind.CLOUD_REPLY,Collections.emptyList(),input);
         return LOCAL;
     }
     private static final String[] SMALL={"zero","one","two","three","four","five","six","seven","eight","nine",

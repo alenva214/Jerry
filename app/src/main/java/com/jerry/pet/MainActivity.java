@@ -94,7 +94,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  cloudOffers.setOnCheckedChangeListener((v,on)->{
   if(!on){profilePrefs().edit().putBoolean(CloudKeyVault.AUTOMATIC,false).apply();return;}
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Enable automatic free cloud replies?")
-   .setMessage("Eligible hard messages can send their current text to OpenRouter without asking each time. Audio, screenshots and chat history stay on this phone. You can turn this off here.")
+   .setMessage("Gemma can ask OpenRouter for a draft when a text request is hard, then write the final answer locally. Only the current text goes to OpenRouter without asking each time. Audio, screenshots and chat history stay on this phone. You can turn this off here.")
    .setNegativeButton("Keep local",(d,w)->cloudOffers.setChecked(false))
    .setOnCancelListener(d->cloudOffers.setChecked(false))
    .setPositiveButton("Enable",(d,w)->profilePrefs().edit().putBoolean(CloudKeyVault.AUTOMATIC,true).apply()).show();
