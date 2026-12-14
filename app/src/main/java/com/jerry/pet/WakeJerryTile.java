@@ -11,8 +11,8 @@ public final class WakeJerryTile extends TileService {
     @Override public void onStartListening() {
         Tile tile = getQsTile();
         if (tile == null) return;
-        tile.setLabel("Wake Jarvis");
-        tile.setIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.ic_wake_jarvis));
+        tile.setLabel("Wake EMO");
+        tile.setIcon(android.graphics.drawable.Icon.createWithResource(this,R.drawable.ic_wake_emo));
         tile.setState(Tile.STATE_INACTIVE);
         tile.updateTile();
     }

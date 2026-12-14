@@ -27,7 +27,7 @@ final class OrbRoutines {
         label(title,18).setTypeface(null,Typeface.BOLD);
     }
     void tools(){
-        page("Jarvis tools",null);
+        page("EMO tools",null);
         button("Teach or run a routine",this::library);
         button("Capture & describe screen",screenshot);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
@@ -35,7 +35,7 @@ final class OrbRoutines {
     }
     void library(){
         page("Routines",null);
-        label("Bundle actions you use together. Jarvis previews them before it changes anything.",13);
+        label("Bundle actions you use together. EMO previews them before it changes anything.",13);
         for(RoutineSpec r:store.read()){
             card(r.name);
             label(summary(r),12);
@@ -63,18 +63,18 @@ final class OrbRoutines {
         EditText name=field("Routine name",32,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         card("01  ·  Checklist and sound");
         CheckBox checklist=new CheckBox(c);
-        checklist.setTextColor(0xffffe5c8);checklist.setText("Show my checklist");content.addView(checklist);
+        checklist.setTextColor(0xffe4edff);checklist.setText("Show my checklist");content.addView(checklist);
         EditText volume=field("Media volume % (optional)",3,InputType.TYPE_CLASS_NUMBER);
         card("02  ·  Countdown");
         EditText timer=field("Minutes",3,InputType.TYPE_CLASS_NUMBER);
         card("03  ·  Finish on a screen");
-        label("Pick Phone Clock to send the timer there instead of keeping it in Jarvis.",12);
+        label("Pick Phone Clock to send the timer there instead of keeping it in EMO.",12);
         RoutineSpec.Target[] targets=RoutineSpec.Target.values();
         final RoutineSpec.Target[] target={screen};
         RadioGroup group=new RadioGroup(c);
         for(RoutineSpec.Target value:targets){
             RadioButton b=new RadioButton(c);b.setId(View.generateViewId());b.setText(value.label);
-            b.setTextColor(0xffffe5c8);group.addView(b);if(value==target[0])group.check(b.getId());
+            b.setTextColor(0xffe4edff);group.addView(b);if(value==target[0])group.check(b.getId());
             b.setOnClickListener(v->{target[0]=value;touch.run();});
         }
         content.addView(group);
@@ -110,14 +110,14 @@ final class OrbRoutines {
             });
         }else button("Done",chat::endInline);
         button("Edit routine",()->edit(r));
-        if(r.jarvisTimer())button("Stop Jarvis timer",()->result.accept(TimerBell.cancel(c,r.timerName())?
+        if(r.jarvisTimer())button("Stop EMO timer",()->result.accept(TimerBell.cancel(c,r.timerName())?
             "Routine timer stopped.":"No active timer for this routine."));
         if(r.phoneTimer())label("Pause or cancel this timer in Phone Clock.",13);
         chat.showInline(page);
     }
     private EditText field(String hint,int limit,int type){
         EditText f=new EditText(c);f.setSingleLine(true);f.setInputType(type);
-        f.setTextColor(0xffffe5c8);f.setHintTextColor(0xffd2bfae);f.setHint(hint);
+        f.setTextColor(0xffe4edff);f.setHintTextColor(0xffaeb8db);f.setHint(hint);
         f.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI|
             android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         f.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
@@ -129,15 +129,15 @@ final class OrbRoutines {
         content.addView(f,new LinearLayout.LayoutParams(-1,-2));return f;
     }
     private TextView label(String value,int size){
-        TextView v=new TextView(c);v.setText(value);v.setTextSize(size);v.setTextColor(0xffffe5c8);
+        TextView v=new TextView(c);v.setText(value);v.setTextSize(size);v.setTextColor(0xffe4edff);
         content.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;
     }
     private int dp(int n){return Math.round(n*c.getResources().getDisplayMetrics().density);}
     private void card(String title){
         LinearLayout box=new LinearLayout(c);box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(9),dp(6),dp(9),dp(6));
-        GradientDrawable fill=new GradientDrawable();fill.setColor(0xe62b2018);fill.setCornerRadius(dp(12));
-        fill.setStroke(dp(1),0xff5e4332);box.setBackground(fill);
+        GradientDrawable fill=new GradientDrawable();fill.setColor(0xe6222946);fill.setCornerRadius(dp(12));
+        fill.setStroke(dp(1),0xff465286);box.setBackground(fill);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(7);
         page.addView(box,lp);content=box;label(title,15).setTypeface(null,Typeface.BOLD);
     }

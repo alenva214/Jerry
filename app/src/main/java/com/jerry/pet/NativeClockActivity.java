@@ -60,7 +60,7 @@ public final class NativeClockActivity extends Activity {
     }
     private void review(String title,String value,Intent request){
         new AlertDialog.Builder(this).setTitle(title)
-            .setMessage(value+"\n\nContinuing lets your phone’s Clock set it. Jarvis won’t set a separate alarm or timer.")
+            .setMessage(value+"\n\nContinuing lets your phone’s Clock set it. EMO won’t set a separate alarm or timer.")
             .setPositiveButton("Continue to Clock",(d,w)->sendToClock(request))
             .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
     }

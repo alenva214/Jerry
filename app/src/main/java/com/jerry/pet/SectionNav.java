@@ -17,7 +17,7 @@ final class SectionNav extends LinearLayout {
     SectionNav(Context context,int section,Runnable openHome,Runnable openChat,Runnable openDashboard){
         super(context);
         setOrientation(HORIZONTAL);setGravity(Gravity.CENTER);
-        setPadding(dp(11),dp(6),dp(11),dp(8));setBackgroundColor(0xff0b0907);
+        setPadding(dp(11),dp(6),dp(11),dp(8));setBackgroundColor(0xff0c1020);
         tab(HOME,"⌂  Home","Home",openHome);
         tab(CHAT,"□  Chat","Chat",openChat);
         tab(DASHBOARD,"▥  Dashboard","Dashboard",openDashboard);
@@ -26,9 +26,9 @@ final class SectionNav extends LinearLayout {
     void select(int section){
         for(int i=0;i<tabs.length;i++){
             Button b=tabs[i];boolean selected=i==section;
-            b.setTextColor(selected?0xffffca8d:0xffc9af95);b.setSelected(selected);
-            GradientDrawable fill=new GradientDrawable();fill.setColor(selected?0xff2c1b0e:Color.TRANSPARENT);fill.setCornerRadius(dp(12));
-            if(selected)fill.setStroke(dp(1),0xff79502b);
+            b.setTextColor(selected?0xffa6f4ff:0xffaeb8db);b.setSelected(selected);
+            GradientDrawable fill=new GradientDrawable();fill.setColor(selected?0xff242747:Color.TRANSPARENT);fill.setCornerRadius(dp(12));
+            if(selected)fill.setStroke(dp(1),0xff545e91);
             GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(dp(12));
             b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffbc73),fill,mask));
         }

@@ -30,12 +30,13 @@ final class DeviceVoice {
         String requested=c.getSharedPreferences("pet",0).getString(KEY,"");
         for(Voice v:voices)if(v.getName().equals(requested)&&prepare(tts,v))return v;
         for(Voice v:voices)if(prepare(tts,v))return v;
-        return null;
+        style(tts);return null;
     }
     static boolean prepare(TextToSpeech tts,Voice voice){
         if(voice==null||voice.isNetworkConnectionRequired())return false;
         if(tts.setVoice(voice)!=TextToSpeech.SUCCESS)return false;
-        tts.setPitch(.83f);tts.setSpeechRate(.97f);return true;
+        style(tts);return true;
     }
+    private static void style(TextToSpeech tts){tts.setPitch(1.28f);tts.setSpeechRate(1.04f);}
     private DeviceVoice(){}
 }

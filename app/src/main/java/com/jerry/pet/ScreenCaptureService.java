@@ -31,9 +31,9 @@ public final class ScreenCaptureService extends Service {
         requestedThread=PetService.activeChatId();
         try{
             NotificationManager manager=getSystemService(NotificationManager.class);
-            manager.createNotificationChannel(new NotificationChannel("jerry-screen","JARVIS screenshot",NotificationManager.IMPORTANCE_LOW));
+            manager.createNotificationChannel(new NotificationChannel("jerry-screen","EMO screenshot",NotificationManager.IMPORTANCE_LOW));
             Notification notice=new Notification.Builder(this,"jerry-screen")
-                .setContentTitle("JARVIS is taking one screenshot").setContentText("Capture ends automatically")
+                .setContentTitle("EMO is taking one screenshot").setContentText("Capture ends automatically")
                 .setSmallIcon(android.R.drawable.ic_menu_camera).setOngoing(true).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(43,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(43,notice);
@@ -81,7 +81,7 @@ public final class ScreenCaptureService extends Service {
                 }catch(RuntimeException|OutOfMemoryError ignored){
                     // A storage error must not block the vision response.
                 }finally{original.recycle();}
-            },"JARVIS screenshot archive").start();
+            },"EMO screenshot archive").start();
         }catch(RuntimeException|OutOfMemoryError e){original.recycle();}
     }
 

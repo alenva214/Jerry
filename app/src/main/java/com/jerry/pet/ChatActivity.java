@@ -22,10 +22,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private static final String IMAGE_NOTE="\n[Image attached; not saved]";
     private static final String PREF="manual_chat_open";
     private static final int PICK=74,EXPORT=75;
-    private static final int INK=0xff0b0907, SURFACE=0xff231c16, EDGE=0xff594133,
-        WHITE=0xfffbf2e8, MUTED=0xffc7b09b, GOLD=0xffffbc73, USER=0xff31241a;
+    private static final int INK=0xff0c1020, SURFACE=0xff191e34, EDGE=0xff465286,
+        WHITE=0xfff0f2ff, MUTED=0xffaeb8db, GOLD=0xffa6f4ff, USER=0xff28334f;
     private static final int MAX_TEXT=2200;
-    private static final ExecutorService BRAIN=Executors.newSingleThreadExecutor(r->new Thread(r,"Jarvis full chat"));
+    private static final ExecutorService BRAIN=Executors.newSingleThreadExecutor(r->new Thread(r,"EMO full chat"));
     private static final Set<String> BUSY=ConcurrentHashMap.newKeySet();
     private static final Map<String,String> FAILURES=new ConcurrentHashMap<>();
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -111,7 +111,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         screen.addView(root,new FrameLayout.LayoutParams(-1,-1));
         root.addView(new SectionNav(this,SectionNav.CHAT,()->route(SectionNav.HOME),()->{},()->route(SectionNav.DASHBOARD)),
             new LinearLayout.LayoutParams(-1,-2));
-        View edge=new View(this);edge.setBackgroundColor(0xff3b291b);root.addView(edge,new LinearLayout.LayoutParams(-1,dp(1)));
+        View edge=new View(this);edge.setBackgroundColor(0xff2d3557);root.addView(edge,new LinearLayout.LayoutParams(-1,dp(1)));
         root.setFocusableInTouchMode(true);root.requestFocus();
         LinearLayout bar=new LinearLayout(this);bar.setOrientation(0);bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(7),dp(5),dp(7),dp(5));bar.setBackgroundColor(INK);
@@ -139,7 +139,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         row.setPadding(dp(4),dp(4),dp(4),dp(4));row.setBackground(bg(SURFACE,EDGE,27));bottom.addView(row);
         Button add=button("＋",this::pickImage);add.setContentDescription("Attach screenshot or photo");row.addView(add);
         composer=new EditText(this);composer.setTextColor(WHITE);composer.setHintTextColor(MUTED);
-        composer.setHint("Message Jarvis");composer.setTextSize(16);composer.setMaxLines(4);composer.setMinHeight(dp(48));
+        composer.setHint("Message EMO");composer.setTextSize(16);composer.setMaxLines(4);composer.setMinHeight(dp(48));
         composer.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         composer.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         composer.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MAX_TEXT)});
@@ -174,14 +174,14 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         revision=ChatArchive.revision(this,id);
         List<ChatArchive.Message> all=ChatArchive.read(this,id);
         oldBusy=busy();oldLive=isLive();
-        title.setText("Jarvis");
+        title.setText("EMO");
         String mode=oldLive?"Live":threadInfo!=null&&threadInfo.overlay?"Floating":"On device";
         subtitle.setText(threadInfo==null?mode:mode+" · "+threadInfo.title);
         messages.removeAllViews();messageRows.clear();
         if(all.isEmpty()){
             LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setGravity(Gravity.CENTER);
             hero.setPadding(dp(18),dp(34),dp(18),dp(22));
-            TextView core=label("✦",26,GOLD,true);core.setGravity(Gravity.CENTER);core.setBackground(bg(0xff38271c,0xff61432c,32));
+            TextView core=label("✦",26,GOLD,true);core.setGravity(Gravity.CENTER);core.setBackground(bg(0xff272247,0xff514a7e,32));
             hero.addView(core,new LinearLayout.LayoutParams(dp(56),dp(56)));
             TextView greeting=label("What’s on your mind?",25,WHITE,true);greeting.setGravity(Gravity.CENTER);
             greeting.setPadding(0,dp(17),0,dp(6));hero.addView(greeting);
@@ -190,7 +190,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         }
         for(ChatArchive.Message item:all)bubble(item);
         if(oldBusy){
-            TextView thinking=label("Jarvis is working…",13,MUTED,false);thinking.setPadding(dp(8),dp(5),dp(8),dp(12));messages.addView(thinking);
+            TextView thinking=label("EMO is working…",13,MUTED,false);thinking.setPadding(dp(8),dp(5),dp(8),dp(12));messages.addView(thinking);
         }
         updateComposer();
         scroller.post(()->scroller.scrollTo(0,bottom||following?messages.getHeight():previous));
@@ -202,7 +202,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         tile.setPadding(dp(item.user?14:2),dp(item.user?9:3),dp(item.user?14:2),dp(item.user?9:3));
         if(item.user)tile.setBackground(bg(USER,USER,21));
         else{
-            TextView who=label("✦  Jarvis",11,GOLD,true);tile.addView(who);
+            TextView who=label("✦  EMO",11,GOLD,true);tile.addView(who);
         }
         TextView body=label(item.text,16,WHITE,false);body.setMaxWidth(max);body.setLineSpacing(dp(3),1.07f);
         if(!item.user)body.setPadding(0,dp(4),0,0);
@@ -217,7 +217,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         boolean busy=busy();
         send.setEnabled(!busy&&!decodingImage);send.setAlpha(send.isEnabled()?1f:.47f);
         String error=FAILURES.get(id);
-        state.setText(decodingImage?"Opening photo…":error!=null?error:hasModel()?"Gemma 4 E2B · On this phone":"Import Gemma 4 E2B in Jarvis settings to get replies.");
+        state.setText(decodingImage?"Opening photo…":error!=null?error:hasModel()?"Gemma 4 E2B · On this phone":"Import Gemma 4 E2B in EMO settings to get replies.");
         attachment.setText("Photo attached · tap to remove");
         attachment.setVisibility(image==null?View.GONE:View.VISIBLE);
     }
@@ -257,7 +257,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
                 ChatArchive.append(app,thread,false,answer.trim(),turn);
             }catch(Exception|LinkageError|OutOfMemoryError e){
-                if(hasThread(app,thread))FAILURES.put(thread,"Jarvis couldn’t finish offline. Check the model and try again.");
+                if(hasThread(app,thread))FAILURES.put(thread,"EMO couldn’t finish offline. Check the model and try again.");
             }finally{
                 if(attached!=null&&!attached.isRecycled())attached.recycle();
                 BUSY.remove(thread);
@@ -310,7 +310,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 if(image!=null)image.recycle();
                 image=decoded;originalPickedUri=uri;updateComposer();
             });
-        },"Jarvis chat image picker").start();
+        },"EMO chat image picker").start();
     }
     private void clearImage(){
         selection++;decodingImage=false;originalPickedUri=null;
@@ -329,7 +329,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         int panelWidth=Math.min(dp(348),getResources().getDisplayMetrics().widthPixels-dp(42));
         drawer.addView(pane,new FrameLayout.LayoutParams(panelWidth,-1,Gravity.START));
         LinearLayout head=new LinearLayout(this);head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name=label("✦  Jarvis",22,GOLD,true);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+        TextView name=label("✦  EMO",22,GOLD,true);head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         Button close=button("×",this::closeDrawer);close.setContentDescription("Close sidebar");head.addView(close);pane.addView(head);
         Button create=button("＋  New chat",()->{closeDrawer();newThread();});create.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);pane.addView(create);
         EditText search=new EditText(this);search.setSingleLine(true);search.setTextSize(15);
@@ -402,11 +402,11 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             Runnable open=()->{if(entry.audio)openAudio(entry);else openImage(entry);};
             if(answer==null){open.run();return;}
             new AlertDialog.Builder(this).setTitle(entry.kind)
-                .setMessage("Jarvis replied: "+ChatHistoryText.take(answer.text,170))
+                .setMessage("EMO replied: "+ChatHistoryText.take(answer.text,170))
                 .setPositiveButton("Jump to reply",(v,w)->{
                     if(!Objects.equals(thread,id))return;
                     View row=messageRows.get(answer.sequence);
-                    if(row!=null){scroller.smoothScrollTo(0,row.getTop());row.announceForAccessibility("Linked Jarvis reply");}
+                    if(row!=null){scroller.smoothScrollTo(0,row.getTop());row.announceForAccessibility("Linked EMO reply");}
                 }).setNeutralButton(entry.audio?"Play recording":"View image",(v,w)->open.run())
                 .setNegativeButton("Close",null).show();
         }).setNegativeButton("Close",null).show();
@@ -475,7 +475,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 if(decoded==null){dialog.dismiss();notice("Couldn’t open this image.");return;}
                 shown[0]=decoded;preview.setImageBitmap(decoded);
             });
-        },"Jarvis media preview").start();
+        },"EMO media preview").start();
     }
     private void releaseOriginal(){
         MediaPlayer player=originalPlayer;originalPlayer=null;
@@ -496,7 +496,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 try{
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TITLE,"Jarvis conversation.txt"),EXPORT);
+                        .putExtra(Intent.EXTRA_TITLE,"EMO conversation.txt"),EXPORT);
                 }catch(RuntimeException e){exportThread=null;notice("This phone couldn’t open the file picker.");}
             }).show();
     }
@@ -510,7 +510,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                     try(java.io.Writer out=new java.io.OutputStreamWriter(stream,java.nio.charset.StandardCharsets.UTF_8)){
                         out.write(header.title);out.write("\n\n");
                         for(ChatArchive.Message message:ChatArchive.read(app,thread)){
-                            out.write(message.user?"You: ":"Jarvis: ");
+                            out.write(message.user?"You: ":"EMO: ");
                             out.write(message.text);out.write("\n\n");
                         }
                     }
@@ -519,7 +519,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             }catch(Exception ignored){}
             String outcome=saved?"Text copy saved.":"Couldn’t finish saving this chat.";
             ui.post(()->{if(!isFinishing()&&!isDestroyed())notice(outcome);});
-        },"Jarvis transcript export").start();
+        },"EMO transcript export").start();
     }
     private void menu(){
         String[] options={"New chat","Rename chat","Generate another reply","Save chat as text","Delete chat"};
@@ -547,9 +547,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void delete(){
         String thread=id;
-        if(isLive()){notice("Let Jarvis go to sleep before deleting this live chat.");return;}
+        if(isLive()){notice("Let EMO go to sleep before deleting this live chat.");return;}
         new AlertDialog.Builder(this).setTitle("Delete this chat?")
-            .setMessage("This permanently removes its saved messages and original media from Jarvis on this phone.")
+            .setMessage("This permanently removes its saved messages and original media from EMO on this phone.")
             .setPositiveButton("Delete",(d,w)->{
                 ChatArchive.delete(this,thread);clearError(thread);
                 String next=mostRecent();if(next==null)next=ChatArchive.create(this,false);
@@ -586,7 +586,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             if(n==0){
                 ClipboardManager clipboard=getSystemService(ClipboardManager.class);
                 if(clipboard==null)return;
-                ClipData clip=ClipData.newPlainText("Jarvis message",text);
+                ClipData clip=ClipData.newPlainText("EMO message",text);
                 PersistableBundle tagged=new PersistableBundle();tagged.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(tagged);clipboard.setPrimaryClip(clip);notice("Copied.");
             }else{

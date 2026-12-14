@@ -27,7 +27,7 @@ public final class RoutineShortcutActivity extends Activity {
         Intent intent=new Intent(c,RoutineShortcutActivity.class).setAction(ACTION)
             .putExtra(RoutineActivity.PINNED_ID,r.id);
         return new ShortcutInfo.Builder(c,PREFIX+r.id).setShortLabel(r.name)
-            .setIcon(Icon.createWithResource(c,R.drawable.ic_jarvis)).setIntent(intent).build();
+            .setIcon(Icon.createWithResource(c,R.drawable.ic_emo)).setIntent(intent).build();
     }
     static boolean pin(Context c,RoutineSpec r){
         try{

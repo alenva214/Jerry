@@ -1,4 +1,9 @@
-# Jarvis · offline Android assistant
+# EMO · offline Android desk-robot companion
+
+## EMO 8.0
+
+EMO uses an original pearly shell, headphone arch, expressive cyan visor, articulated feet, a peek-and-walk entrance, a look-back exit, and a lighter Android TTS voice. The Android package, model settings, existing chats and shortcuts retain their identifiers. The hardware photo informed the appearance; the art and icon are drawn from scratch. The optional software wake detector is still explicitly labeled **legacy “Hey Jarvis”** until a distinct **“Hey EMO”** detector passes testing.
+
 
 ## Jarvis 7.2.2: orb ignition and shutdown
 

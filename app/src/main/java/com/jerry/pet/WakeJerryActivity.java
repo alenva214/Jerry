@@ -27,7 +27,7 @@ public final class WakeJerryActivity extends Activity {
     }
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final Runnable timeout = () -> fail("JARVIS is taking too long to start. Try again from the app.");
+    private final Runnable timeout = () -> fail("EMO is taking too long to start. Try again from the app.");
     private boolean requested, askingPermission;
     private boolean wantsMic(){return getIntent().getBooleanExtra(EXTRA_LISTEN,false);}
 
@@ -38,7 +38,7 @@ public final class WakeJerryActivity extends Activity {
             setContentView(new android.view.View(this));return;
         }
         TextView loading = new TextView(this);
-        loading.setText(wantsMic()?"Preparing the microphone…":"Here comes JARVIS…");
+        loading.setText(wantsMic()?"Preparing the microphone…":"Here comes EMO…");
         loading.setTextColor(0xfffaf5ef);
         loading.setTextSize(17);
         loading.setGravity(Gravity.CENTER);
@@ -58,7 +58,7 @@ public final class WakeJerryActivity extends Activity {
         requested = true;
         if (!Settings.canDrawOverlays(this)
                 || !getSystemService(NotificationManager.class).areNotificationsEnabled()) {
-            Toast.makeText(this, "Open Wake JARVIS now in the app to finish permissions.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Open Wake EMO now in the app to finish permissions.", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, MainActivity.class)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP));
             finish();
@@ -68,13 +68,13 @@ public final class WakeJerryActivity extends Activity {
             @Override protected void onReceiveResult(int resultCode, Bundle data) {
                 if (isFinishing() || isDestroyed()) return;
                 if (resultCode == RESULT_OK) finish();
-                else fail(data == null ? "JARVIS couldn’t start listening." : data.getString("message", "JARVIS couldn’t start listening."));
+                else fail(data == null ? "EMO couldn’t start listening." : data.getString("message", "EMO couldn’t start listening."));
             }
         };
         try {
             if(wantsMic()){
                 PetService overlay=PetService.active;
-                if(overlay==null){fail("Wake JARVIS first, then double-tap him.");return;}
+                if(overlay==null){fail("Wake EMO first, then double-tap him.");return;}
                 overlay.beginListening(this,response,getIntent().getIntExtra(EXTRA_SESSION,0));
             }else{
                 startForegroundService(new Intent(this, PetService.class)
@@ -82,7 +82,7 @@ public final class WakeJerryActivity extends Activity {
             }
             ui.postDelayed(timeout, 30_000);
         } catch (RuntimeException e) {
-            fail("Android couldn’t start the microphone. Try Wake JARVIS now in the app.");
+            fail("Android couldn’t start the microphone. Try Wake EMO now in the app.");
         }
     }
 
@@ -91,7 +91,7 @@ public final class WakeJerryActivity extends Activity {
         if(code!=71)return;
         askingPermission=false;
         if(results.length==0||results[0]!=PackageManager.PERMISSION_GRANTED)fail("Microphone permission is needed only for voice commands.");
-        else {Toast.makeText(this,"Microphone ready. Hold or double-tap JARVIS again.",Toast.LENGTH_LONG).show();finish();}
+        else {Toast.makeText(this,"Microphone ready. Hold or double-tap EMO again.",Toast.LENGTH_LONG).show();finish();}
     }
 
     private void fail(String message) {

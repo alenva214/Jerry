@@ -3,7 +3,7 @@ import android.app.*;import android.os.*;import android.content.*;import android
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  static final String SECTION="com.jerry.pet.APP_SECTION";
- final int ink=0xff0b0907, surface=0xff19120d, gold=0xffffb66e, white=0xfffbf2e8, muted=0xffc3ab91;
+ final int ink=0xff0c1020, surface=0xff191e34, gold=0xffa6f4ff, white=0xfff0f2ff, muted=0xffaeb8db;
  LinearLayout root; TextView status,checklistReadout,timerReadout,gemmaStatus,heroStatus,modelTile,wakeTile,wakeStatus;
  private ScrollView cockpit,config;
  private SectionNav nav;
@@ -14,14 +14,14 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
  void space(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
- void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff322319));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
+ void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff2b3150));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){
  super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(ink);
  nav=new SectionNav(this,SectionNav.HOME,()->selectSection(SectionNav.HOME),
     ()->startActivity(ChatActivity.launch(this)),()->selectSection(SectionNav.DASHBOARD));
  shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));
- View separator=new View(this);separator.setBackgroundColor(0xff3b291b);
+ View separator=new View(this);separator.setBackgroundColor(0xff2d3557);
  shell.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));
  FrameLayout body=new FrameLayout(this);shell.addView(body,new LinearLayout.LayoutParams(-1,0,1));
  cockpit=buildCockpit();body.addView(cockpit,new FrameLayout.LayoutParams(-1,-1));
@@ -32,7 +32,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  root.addView(label("System status",29,white,true));space(root,6);
  root.addView(label("Your model, voice and overlay controls.",14,muted,false));space(root,15);
  Portrait preview=new Portrait();
- GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff23170e,0xff140d08,0xff0c0907});
+ GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff211b41,0xff131b33,0xff0b1020});
  backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
  LinearLayout tiles=new LinearLayout(this);tiles.setOrientation(1);
  LinearLayout first=new LinearLayout(this);first.setOrientation(0);
@@ -41,53 +41,53 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  tiles.addView(first);space(tiles,8);
  LinearLayout second=new LinearLayout(this);second.setOrientation(0);
  dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
- wakeTile=dashboardTile(second,"WAKE WORD","Hey Jarvis","Test mode · Off",()->focusSetting("wake_test"));
+ wakeTile=dashboardTile(second,"WAKE WORD","Legacy wake","Off",()->focusSetting("wake_test"));
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
- sleep.addView(label("How long Jarvis stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
+ sleep.addView(label("How long EMO stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
  idleSlider(sleep);
  LinearLayout shortcuts=card();shortcuts.addView(label("Floating assistant",20,white,true));
- action(shortcuts,"Add Wake Jarvis tile",false,this::addWakeTile);
- action(shortcuts,"Dismiss Jarvis",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
+ action(shortcuts,"Add Wake EMO tile",false,this::addWakeTile);
+ action(shortcuts,"Dismiss EMO",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  status=label("",13,muted,false);shortcuts.addView(status);
  LinearLayout wake=card();wake.setTag("wake_test");
- wake.addView(label("Hey Jarvis",21,white,true));space(wake,6);
- wake.addView(label("Try the offline wake phrase for up to five minutes. A notification shows when the mic is on. A match only summons the orb; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
+ wake.addView(label("Legacy wake phrase",21,white,true));space(wake,6);
+ wake.addView(label("This detector still listens for “Hey Jarvis”, not “Hey EMO”. Try it for up to five minutes. A notification shows when the mic is on. A match only summons the robot; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
  wakeStatus=label("Off",13,gold,true);wake.addView(wakeStatus);
- action(wake,"Test Hey Jarvis for 5 minutes",true,()->{
+ action(wake,"Test legacy “Hey Jarvis”",true,()->{
   String message=HeyJarvisService.activate(this);
   if(message!=null&&!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_LONG).show();
  });
- wake.addView(label("Background mode keeps the mic on for the offline wake word, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent. Jarvis pauses the wake mic while the orb is open.",13,muted,false));
- action(wake,"Start background Hey Jarvis",false,()->Toast.makeText(this,HeyJarvisService.activate(this,true),Toast.LENGTH_LONG).show());
+ wake.addView(label("Background mode keeps the mic on for the offline wake word, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent. EMO pauses the wake mic while the robot is open.",13,muted,false));
+ action(wake,"Start legacy wake listening",false,()->Toast.makeText(this,HeyJarvisService.activate(this,true),Toast.LENGTH_LONG).show());
  action(wake,"Stop wake listening",false,()->{HeyJarvisService.stop(this);Toast.makeText(this,"Wake listening stopped.",Toast.LENGTH_SHORT).show();});
  LinearLayout summon=card();
  summon.addView(label("Summon without a listening mic",21,white,true));space(summon,6);
- summon.addView(label("Keep Google and say “Hey Google, open Jarvis,” or long-press the Jarvis app icon for Wake Jarvis and Open Dashboard. Android may ask you to unlock first.",13,muted,false));
- Switch autoWake=new Switch(this);autoWake.setText("Show the orb when I open Jarvis");autoWake.setTextColor(white);
+ summon.addView(label("Keep Google and say “Hey Google, open EMO,” or long-press the EMO app icon for Wake EMO and Open Dashboard. Android may ask you to unlock first.",13,muted,false));
+ Switch autoWake=new Switch(this);autoWake.setText("Show the robot when I open EMO");autoWake.setTextColor(white);
  autoWake.setMinHeight(dp(50));autoWake.setChecked(getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false));
  summon.addView(autoWake);
  autoWake.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LauncherWake.PREF,on).apply());
  if(android.os.Build.VERSION.SDK_INT>=29){
   action(summon,"Open digital assistant settings",false,this::chooseAssistantShortcut);
-  summon.addView(label("Choose Jarvis in Android to replace Google for the assistant button or gesture. If needed: Settings → Apps → Default apps → Digital assistant app. Voice wake is separate.",13,muted,false));
+  summon.addView(label("Choose EMO in Android to replace Google for the assistant button or gesture. If needed: Settings → Apps → Default apps → Digital assistant app. Voice wake is separate.",13,muted,false));
  }
  LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
- setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold JARVIS to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
+ setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold EMO to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
  action(setup,"Choose screenshot or image",false,()->{
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),92);}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No image picker is available.",Toast.LENGTH_SHORT).show();}
  });
  action(setup,"Drop a screenshot or photo",false,()->startActivity(SharedImageActivity.launchDrop(this)));
- setup.addView(label("Use Share → Jarvis from your screenshot preview or gallery. For drag and drop, open the drop screen beside a compatible app in split screen. Or tap the core once then hold the second tap to capture.",13,muted,false));space(setup,8);
+ setup.addView(label("Use Share → EMO from your screenshot preview or gallery. For drag and drop, open the drop screen beside a compatible app in split screen. Or tap the core once then hold the second tap to capture.",13,muted,false));space(setup,8);
  action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
  action(setup,"Set up the British male voice",false,()->{
   if(VoiceEngineChoice.installed(this,VoiceEngineChoice.SHERPA)){
    VoiceEngineChoice.save(this,VoiceEngineChoice.SHERPA);
    if(PetService.active!=null)PetService.active.reloadVoiceEngine();
-   Toast.makeText(this,"Next-gen Kaldi selected for Jarvis.",Toast.LENGTH_LONG).show();
+   Toast.makeText(this,"Next-gen Kaldi selected for EMO.",Toast.LENGTH_LONG).show();
    return;
   }
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("British male voice")
@@ -104,7 +104,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
  });
  LinearLayout guide=card();guide.addView(label("Guide me on screen",21,white,true));space(guide,6);
- guide.addView(label("On the screen you need help with, say or type “Guide me to Wi-Fi” to the floating orb. Android will ask to share the screen once. Jarvis looks for the next visible control and draws an amber pointer. You do the tapping. Ask again after you reach a new screen.",13,muted,false));
+ guide.addView(label("On the screen you need help with, say or type “Guide me to Wi-Fi” to the floating orb. Android will ask to share the screen once. EMO looks for the next visible control and draws an amber pointer. You do the tapping. Ask again after you reach a new screen.",13,muted,false));
  LinearLayout device=card();device.addView(label("Phone controls",22,white,true));
  device.addView(label("Type or say “Call [name]” to review the number before placing a call, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
  action(device,"Exact-point tap setup",false,()->startActivity(PointTapSetupActivity.launch(this)));
@@ -122,7 +122,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   catch(ActivityNotFoundException e){Toast.makeText(this,"No file picker was found.",Toast.LENGTH_SHORT).show();}
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
- look.addView(label("These settings apply to the floating core. The reply cloud stays readable.",13,muted,false));space(look,8);
+ look.addView(label("These settings apply to the floating robot. The reply cloud stays readable.",13,muted,false));space(look,8);
  slider(look,"Opacity","pet_opacity",25,100,88,preview);
  slider(look,"Size","size",0,100,45,preview);
  toggle(look,"Cloud captions","cloud_captions",true,preview);
@@ -134,12 +134,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  keepOriginals.setMinHeight(dp(49));keepOriginals.setChecked(LocalChatMedia.enabled(this));media.addView(keepOriginals);
  keepOriginals.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LocalChatMedia.KEY,on).apply());
  media.addView(label("Maximum: 512 MB for saved media, 32 MB per image.",12,muted,false));
- LinearLayout workshop=card();workshop.addView(label("Jarvis workshop",22,white,true));space(workshop,6);
- workshop.addView(label("Select part of an image, teach Jarvis a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
+ LinearLayout workshop=card();workshop.addView(label("EMO workshop",22,white,true));space(workshop,6);
+ workshop.addView(label("Select part of an image, teach EMO a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
  action(workshop,"Circle & Ask",false,()->startActivity(CircleAskActivity.launch(this)));
  action(workshop,"Teach or run a routine",false,()->startActivity(RoutineActivity.launch(this,null)));
  action(workshop,"Set a phone alarm",false,()->startActivity(NativeClockActivity.launch(this,"phone alarm")));
- workshop.addView(label("Pin a routine from its card. From another app, share plain text and choose Review text in Jarvis. Try “Phone timer for five minutes” to use Android’s Clock.",13,muted,false));
+ workshop.addView(label("Pin a routine from its card. From another app, share plain text and choose Review text in EMO. Try “Phone timer for five minutes” to use Android’s Clock.",13,muted,false));
  action(workshop,"Manage saved memory",false,()->ControlledMemory.show(this));
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
@@ -153,7 +153,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class)));
  addJournalCard();
  addExpressionGallery();
- root.addView(label("Wake with the tile. Tap the floating core to type or hold to talk.",12,muted,false));
+ root.addView(label("Wake with the tile. Tap the floating robot to type or hold to talk.",12,muted,false));
  if(b==null)routeLaunch(getIntent());else selectSection(b.getInt(SECTION,SectionNav.HOME));
  }
  private ScrollView buildCockpit(){
@@ -162,21 +162,23 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   front.setPadding(dp(18),dp(16),dp(18),dp(18));scroll.addView(front,new ScrollView.LayoutParams(-1,-1));
   heroStatus=label("●  OFFLINE  /  STANDBY",11,gold,true);heroStatus.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
   front.addView(heroStatus,new LinearLayout.LayoutParams(-1,-2));
-  Portrait nucleus=new Portrait();
-  nucleus.setContentDescription("Animated Jarvis energy core. Tap to wake the floating assistant.");
+  Portrait nucleus=new Portrait();nucleus.home=true;
+  nucleus.setContentDescription("Animated EMO desk robot. Tap to summon the walking companion.");
+  GradientDrawable nest=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff211b41,0xff131b33,0xff0b1020});
+  nest.setCornerRadius(dp(28));nucleus.setBackground(nest);
   nucleus.setOnClickListener(v->showJerry());
   int size=Math.max(dp(235),Math.min(dp(430),getResources().getDisplayMetrics().widthPixels-dp(18)));
   front.addView(nucleus,new LinearLayout.LayoutParams(-1,size));
-  TextView brand=label("JARVIS",34,white,true);brand.setLetterSpacing(.24f);brand.setGravity(Gravity.CENTER);front.addView(brand);
-  TextView sub=label("Your on-device assistant",14,muted,false);sub.setGravity(Gravity.CENTER);front.addView(sub);space(front,9);
+  TextView brand=label("EMO",34,white,true);brand.setLetterSpacing(.24f);brand.setGravity(Gravity.CENTER);front.addView(brand);
+  TextView sub=label("Your little desktop companion",14,muted,false);sub.setGravity(Gravity.CENTER);front.addView(sub);space(front,9);
   LinearLayout launch=new LinearLayout(this);launch.setOrientation(1);
   front.addView(launch,new LinearLayout.LayoutParams(dp(224),-2));
-  action(launch,"Wake Jarvis",true,this::showJerry);
+  action(launch,"Wake EMO",true,this::showJerry);
   return scroll;
  }
  private TextView dashboardTile(LinearLayout row,String category,String title,String description,Runnable tap){
   LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setPadding(dp(12),dp(12),dp(10),dp(11));
-  GradientDrawable bg=bg(surface,16);bg.setStroke(dp(1),0xff583820);tile.setBackground(bg);
+  GradientDrawable bg=bg(surface,16);bg.setStroke(dp(1),0xff465286);tile.setBackground(bg);
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);
   tile.addView(label(category,11,gold,true));space(tile,5);tile.addView(label(title,16,white,true));
   TextView info=label(description,12,muted,false);tile.addView(info);row.addView(tile,p);
@@ -216,7 +218,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   for(String action:new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,Settings.ACTION_SETTINGS}){
    try{
     startActivity(new Intent(action));
-    Toast.makeText(this,"In Android Settings, choose Digital assistant app → Jarvis.",Toast.LENGTH_LONG).show();
+    Toast.makeText(this,"In Android Settings, choose Digital assistant app → EMO.",Toast.LENGTH_LONG).show();
     return;
    }catch(ActivityNotFoundException|SecurityException unavailable){/* Try the next settings screen. */}
   }
@@ -264,7 +266,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  }
  void showNotes(){
   java.util.List<VoiceJournal.Note> notes=JournalStore.read(this);
-  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Hold JARVIS and say Take a note.").setPositiveButton("Close",null).show();return;}
+  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Hold EMO and say Take a note.").setPositiveButton("Close",null).show();return;}
   String[] choices=new String[notes.size()];
   for(int i=0;i<notes.size();i++)choices[i]=VoiceJournal.cap(notes.get(i).text,90);
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Saved notes").setItems(choices,(d,which)->{
@@ -282,7 +284,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   int seconds=IdleTimeout.clamp(prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT));
   TextView summary=label(seconds+" seconds",15,gold,true);box.addView(summary);
   SeekBar seek=new SeekBar(this);seek.setMax(IdleTimeout.MAX-IdleTimeout.MIN);
-  seek.setProgress(seconds-IdleTimeout.MIN);seek.setKeyProgressIncrement(1);seek.setContentDescription("Jarvis auto-sleep timeout, 5 to 60 seconds");
+  seek.setProgress(seconds-IdleTimeout.MIN);seek.setKeyProgressIncrement(1);seek.setContentDescription("EMO auto-sleep timeout, 5 to 60 seconds");
   box.addView(seek,new LinearLayout.LayoutParams(-1,dp(48)));
   seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
@@ -319,9 +321,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   if(Build.VERSION.SDK_INT>=33){
    try{
     getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this,WakeJerryTile.class),
-      "Wake JARVIS",Icon.createWithResource(this,R.drawable.ic_wake_jarvis),getMainExecutor(),result->{
+      "Wake EMO",Icon.createWithResource(this,R.drawable.ic_wake_emo),getMainExecutor(),result->{
        if(result==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
-        Toast.makeText(this,"Wake JARVIS is already in Quick Settings.",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,"Wake EMO is already in Quick Settings.",Toast.LENGTH_SHORT).show();
        else if(result!=StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)
         showTileHint();
       });
@@ -331,7 +333,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   showTileHint();
  }
  void showTileHint(){
-  Toast.makeText(this,"Swipe down, tap Edit, and drag Wake JARVIS into Quick Settings.",Toast.LENGTH_LONG).show();
+  Toast.makeText(this,"Swipe down, tap Edit, and drag Wake EMO into Quick Settings.",Toast.LENGTH_LONG).show();
  }
  void showJerry(){
   if(!Settings.canDrawOverlays(this)){overlay();return;}
@@ -339,7 +341,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},22);return;
   }
   if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
-   Toast.makeText(this,"Turn on JARVIS notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
+   Toast.makeText(this,"Turn on EMO notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
   }
   try{
    startActivity(WakeJerryActivity.launch(this));
@@ -368,12 +370,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     labels[i+1]=item.label==null?item.name:item.label;
     if(item.name.equals(selected))previous=i+1;
    }
-   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for Jarvis")
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for EMO")
      .setSingleChoiceItems(labels,previous,(dialog,index)->{
       VoiceEngineChoice.save(this,index==0?null:engines.get(index-1).name);
       if(PetService.active!=null)PetService.active.reloadVoiceEngine();
       dialog.dismiss();
-      Toast.makeText(this,"Voice engine saved for Jarvis.",Toast.LENGTH_SHORT).show();
+      Toast.makeText(this,"Voice engine saved for EMO.",Toast.LENGTH_SHORT).show();
      }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
   }));
  }
@@ -396,7 +398,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     .setSingleChoiceItems(labels,selected[0],(d,index)->{
      selected[0]=index;
      if(demoVoice!=null&&DeviceVoice.prepare(demoVoice,items.get(index)))
-      demoVoice.speak("JARVIS online. Systems ready.",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"voice-preview");
+      demoVoice.speak("Hi! I’m Emo. Want to do something fun?",android.speech.tts.TextToSpeech.QUEUE_FLUSH,null,"voice-preview");
     }).setPositiveButton("Use this voice",(d,w)->{
      getSharedPreferences("pet",0).edit().putString(DeviceVoice.KEY,items.get(selected[0]).getName()).apply();
      if(PetService.active!=null)PetService.active.refreshVoice();
@@ -406,7 +408,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  @Override protected void onDestroy(){stopPreview();super.onDestroy();}
  private void refreshGemma(){
   if(gemmaStatus==null)return;
-  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep JARVIS open");
+  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep EMO open");
   else gemmaStatus.setText(GemmaModel.installed(this)?"Ready · Gemma handles speech, text, and images":"Not installed · import Gemma to use voice and chat");
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
@@ -417,9 +419,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    new Thread(()->{
     try{
       Bitmap bitmap=ImageHold.decode(this,uri);
-      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold JARVIS and say Describe this image.",Toast.LENGTH_LONG).show();});
+      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold EMO and say Describe this image.",Toast.LENGTH_LONG).show();});
     }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn’t open that image.",Toast.LENGTH_LONG).show());}
-   },"JARVIS image selection").start();
+   },"EMO image selection").start();
    return;
   }
   if(request==93){
@@ -436,18 +438,18 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     finally{GemmaModel.importing.set(false);}
     String message=resultText;
     runOnUiThread(()->{refreshGemma();Toast.makeText(app,message,Toast.LENGTH_LONG).show();});
-   },"JARVIS Gemma import").start();
+   },"EMO Gemma import").start();
    return;
   }
  }
  void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
   void addExpressionGallery(){
   LinearLayout gallery=card();
-  gallery.addView(label("Core expressions",21,white,true));
-  gallery.addView(label("Preview the core states. No model or microphone needed.",13,muted,false));
+  gallery.addView(label("Meet EMO’s expressions",21,white,true));
+  gallery.addView(label("Preview EMO’s expressions, walk and voice reactions. No model or microphone needed.",13,muted,false));
   space(gallery,10);
   Portrait stage=new Portrait();
-  stage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff342532,0xff1e262d}));
+  stage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff282047,0xff131c37}));
   ((GradientDrawable)stage.getBackground()).setCornerRadius(dp(18));
   gallery.addView(stage,new LinearLayout.LayoutParams(-1,dp(205)));
   TextView poseLabel=label("Idle",13,gold,true);poseLabel.setGravity(Gravity.CENTER);
@@ -456,34 +458,34 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   scroll.setHorizontalScrollBarEnabled(false);
   LinearLayout actions=new LinearLayout(this);scroll.addView(actions);gallery.addView(scroll);
   java.util.ArrayList<TextView> choices=new java.util.ArrayList<>();
-  Pose[] modes={Pose.IDLE,Pose.LISTEN,Pose.THINK,Pose.TALK,Pose.PROUD,Pose.WAVE,Pose.SURPRISE,Pose.CONCERN,Pose.LAUGH,Pose.CURIOUS,Pose.SLEEP,Pose.DRAG};
-  String[] modeLabels={"Standby","Listening","Working","Speaking","Success","Greeting","Attention","Concern","Amused","Focus","Rest","Moving"};
+  Pose[] modes={Pose.IDLE,Pose.LISTEN,Pose.THINK,Pose.TALK,Pose.PROUD,Pose.WAVE,Pose.SURPRISE,Pose.CONCERN,Pose.LAUGH,Pose.CURIOUS,Pose.SLEEP,Pose.WALK};
+  String[] modeLabels={"Standby","Listening","Working","Speaking","Success","Greeting","Attention","Concern","Amused","Focus","Sleepy","Walking"};
   for(int i=0;i<modes.length;i++){
    Pose pose=modes[i];String modeLabel=modeLabels[i];
    TextView chip=label(modeLabel,13,white,true);
    chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),0,dp(13),0);
    chip.setFocusable(true);chip.setSelected(pose==Pose.IDLE);
-   chip.setBackground(bg(pose==Pose.IDLE?0xff704f57:0xff34323d,15));
+   chip.setBackground(bg(pose==Pose.IDLE?0xff5e4f93:0xff2e3657,15));
    LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-2,dp(46));
    params.rightMargin=dp(8);actions.addView(chip,params);choices.add(chip);
    chip.setOnClickListener(v->{
     for(TextView choice:choices){boolean selected=choice==chip;choice.setSelected(selected);
-     choice.setBackground(bg(selected?0xff704f57:0xff34323d,15));}
+     choice.setBackground(bg(selected?0xff5e4f93:0xff2e3657,15));}
     poseLabel.setText(modeLabel);stage.select(pose);
    });
   }
  }
  class Portrait extends View {
-  JarvisCore art=new JarvisCore();
-  Pose pose=Pose.IDLE;
-  Portrait(){super(MainActivity.this);setContentDescription("JARVIS interface preview");}
-  void select(Pose next){pose=next;art=new JarvisCore();setContentDescription("JARVIS: "+next.label);invalidate();}
+  EmoArt art=new EmoArt();
+  Pose pose=Pose.IDLE;boolean home;
+  Portrait(){super(MainActivity.this);setContentDescription("EMO interface preview");}
+  void select(Pose next){pose=next;art=new EmoArt();setContentDescription("EMO: "+next.label);invalidate();}
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
    long now=SystemClock.uptimeMillis();
    SharedPreferences prefs=getSharedPreferences("pet",0);
    boolean reduced=prefs.getBoolean("reduced_motion",false);
-   if(getBackground()!=null&&pose==Pose.IDLE){
+   if(!home&&getBackground()!=null&&pose==Pose.IDLE){
     int w=getWidth(),h=getHeight();
     float factor=.66f+prefs.getInt("size",45)*.0034f;
     int step=c.saveLayerAlpha(0,0,w,h,Math.max(64,Math.min(255,Math.round(prefs.getInt("pet_opacity",88)*2.55f))));

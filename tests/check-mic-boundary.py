@@ -95,7 +95,7 @@ assert by_name[".ChatActivity"].get(android + "exported") == "false"
 archive = (sources / "ChatArchive.java").read_text()
 manual = (sources / "ChatActivity.java").read_text()
 manifest_source = (root / "app/src/main/AndroidManifest.xml").read_text()
-assert 'android:label="Jarvis"' in manifest_source and '@drawable/ic_jarvis' in manifest_source
+assert 'android:label="EMO"' in manifest_source and '@drawable/ic_emo' in manifest_source
 assert "REFERENCES chats(id) ON DELETE CASCADE" in archive
 assert "ChatArchive.create(this,true)" in pet and "ChatArchive.end(this,id)" in pet
 assert "archiveRequest(raw)" in pet and "archive(overlayChat,false,message)" in pet
@@ -124,7 +124,7 @@ for forbidden in ("BOOT_COMPLETED", "EXTRA_LISTEN", "OfflineRecognizer", "sherpa
     assert forbidden not in wake
 assert "com.microsoft.onnxruntime:onnxruntime-android:1.23.2" in (root / "app/build.gradle").read_text()
 dashboard = (sources / "MainActivity.java").read_text()
-assert "Start background Hey Jarvis" in dashboard and "HeyJarvisService.activate(this,true)" in dashboard
+assert "Start legacy wake listening" in dashboard and "HeyJarvisService.activate(this,true)" in dashboard
 assert "ACTION_SCREEN_OFF.equals(intent.getAction())&&!background" in wake
 assert "ACTION_USER_PRESENT" in wake and "lockedHit.check" in wake and "if(unlocked()){summon();return;}" in wake
 assert "if(background&&!holdCpu())" in wake and wake.count("releaseCpu();") >= 3

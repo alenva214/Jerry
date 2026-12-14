@@ -45,10 +45,19 @@ runner=(java/'RoutineRunner.java').read_text()
 assert runner.index('if(r.phoneTimer()){')<runner.index('if(r.jarvisTimer()){')
 assert 'NativeClockActivity.routineTimer(c,r.minutes)' in runner and 'No timer was requested' in runner
 assert 'sendToClock(timerRequest(minutes*60))' in clock and 'AlarmClock.ACTION_SET_TIMER' in clock
-assert 'if(r.jarvisTimer())button("Stop Jarvis timer"' in panel
+assert 'if(r.jarvisTimer())button("Stop EMO timer"' in panel
 print('Routine timer: Phone Clock receives duration; no duplicate Jarvis timer or false Clock confirmation')
 
 assert 'DeviceControls.run(c,"Set media volume to "' in runner
 assert 'button("Study sprint · Checklist + 25 min"' in panel and 'button("Quiet work · Media + phone settings"' in panel
 assert 'j.optInt("volume",-1)' in (java/'RoutineStore.java').read_text()
 print("Routine workshop: no auto-run templates, reviewed media, existing routine compatibility")
+
+assert 'new EmoArt()' in settings and 'new EmoArt()' in overlay
+assert 'animateCompanion(sx,sy,tx,ty,false)' in overlay and 'animateCompanion(x,y,endX,endY,true)' in overlay
+assert 'not “Hey EMO”' in settings and 'Legacy wake' in (java/'HeyJarvisService.java').read_text()
+assert 'com.jerry.pet' in (root/'app/build.gradle').read_text()
+assert (root/'app/src/main/res/drawable/ic_emo.xml').is_file()
+voice=(java/'DeviceVoice.java').read_text()
+assert 'setPitch(1.28f)' in voice and 'setSpeechRate(1.04f)' in voice
+print('EMO brand, walking in/out, new launcher artwork, preserved package, and truthful legacy phrase')

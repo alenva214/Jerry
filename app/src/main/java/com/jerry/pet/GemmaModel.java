@@ -34,7 +34,7 @@ final class GemmaModel {
                 if(count!=SIZE)throw new IOException("That isn’t the complete 2.59 GB model. Download it again.");
                 StringBuilder actual=new StringBuilder();
                 for(byte b:hash.digest())actual.append(Character.forDigit((b>>>4)&15,16)).append(Character.forDigit(b&15,16));
-                if(!SHA.contentEquals(actual))throw new IOException("This file doesn’t match the official JARVIS download.");
+                if(!SHA.contentEquals(actual))throw new IOException("This file doesn’t match the official EMO download.");
                 out.getFD().sync();
             }
             if(!temp.renameTo(target))throw new IOException("Couldn’t save the verified model.");

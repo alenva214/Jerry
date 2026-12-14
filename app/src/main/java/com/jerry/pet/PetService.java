@@ -18,7 +18,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class PetService extends Service {
-    static volatile String status="JARVIS is tucked away";
+    static volatile String status="EMO is tucked away";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ExecutorService brain=Executors.newSingleThreadExecutor();
     private final Random random=new Random();
@@ -103,7 +103,7 @@ public final class PetService extends Service {
         if(intent!=null&&"pause".equals(intent.getAction())){stopSelf();return START_NOT_STICKY;}
         ResultReceiver response=intent==null?null:intent.getParcelableExtra(WakeJerryActivity.EXTRA_REPLY);
         if(!Settings.canDrawOverlays(this)){
-            status="Allow floating display in JARVIS";
+            status="Allow floating display in EMO";
             sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
         }
         if(!ready){
@@ -112,7 +112,7 @@ public final class PetService extends Service {
             miniChat=new MiniChat(this,windows,this::safe,this::touch,this::handleTyped,this::viewFullChat,()->openOrbTools(null,true));
             try{foreground(IDLE_HINT,true);}
             catch(RuntimeException e){
-                status="Couldn’t show JARVIS";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
+                status="Couldn’t show EMO";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
             }
             active=this;ready=true;loadVoice();ui.post(heartbeat);refreshTimers();
         }
@@ -148,7 +148,7 @@ public final class PetService extends Service {
     }
     private boolean requestMic(boolean locked){
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null)return false;
-        if(!hasModel()){hint("Import Gemma 4 E2B in Jarvis before using the mic.");return false;}
+        if(!hasModel()){hint("Import Gemma 4 E2B in EMO before using the mic.");return false;}
         HeyJarvisService.beforeManualMic(this);
         clearGuideMarker();
         if(miniChat!=null)miniChat.close();
@@ -159,7 +159,7 @@ public final class PetService extends Service {
         cloud("VOICE","Getting the mic ready…",0);
         try{startActivity(WakeJerryActivity.launch(this).putExtra(WakeJerryActivity.EXTRA_LISTEN,true)
                 .putExtra(WakeJerryActivity.EXTRA_SESSION,token));}
-        catch(RuntimeException e){cancelPendingMic(token);hint("Open JARVIS and try the gesture again.");return false;}
+        catch(RuntimeException e){cancelPendingMic(token);hint("Open EMO and try the gesture again.");return false;}
         ui.postDelayed(()->{if(startingMic&&token==micGeneration)cancelPendingMic(token);},7000);
         return true;
     }
@@ -188,7 +188,7 @@ public final class PetService extends Service {
                 if(code==MicSessionService.READY){
                     startingMic=false;listening=true;touch();
                     state(micLocked?"Recording locked · tap to stop":"Recording · release to stop");
-                    cloud(micLocked?"RECORDING LOCKED":"RECORDING",micLocked?"Tap JARVIS to finish":"Release to finish",0);
+                    cloud(micLocked?"RECORDING LOCKED":"RECORDING",micLocked?"Tap EMO to finish":"Release to finish",0);
                     announced=true;sendWakeResult(bridge,true,null);
                 }else if(code==MicSessionService.HEARING){
                     touch();
@@ -226,10 +226,10 @@ public final class PetService extends Service {
     private void requestScreen(){requestScreen(null);}
     private void requestScreen(String goal){
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null){
-            hint(goal==null?"Wait for Jarvis to finish before taking a screenshot.":"Wait for Jarvis to finish, then ask for the next pointer.");
+            hint(goal==null?"Wait for EMO to finish before taking a screenshot.":"Wait for EMO to finish, then ask for the next pointer.");
             return;
         }
-        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jarvis before using screen tools.");return;}
+        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in EMO before using screen tools.");return;}
         if(goal!=null&&(guideDisplay()==null||isGuideLocked())){hint("Open the screen on your unlocked phone first.");return;}
         clearGuideMarker();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
@@ -338,7 +338,7 @@ public final class PetService extends Service {
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT);
         mark.gravity=Gravity.TOP|Gravity.LEFT;mark.x=x-size/2;mark.y=y-size/2;mark.alpha=.55f;
-        mark.setTitle("Jarvis guide pointer");
+        mark.setTitle("EMO guide pointer");
         try{
             if(mouse!=null&&params!=null){
                 guideOrbX=params.x;guideOrbY=params.y;
@@ -388,7 +388,7 @@ public final class PetService extends Service {
     }
     private void hint(String message){
         if(message==null||message.isEmpty())return;
-        if(visible&&captions())cloud("JARVIS",message,3200);
+        if(visible&&captions())cloud("EMO",message,3200);
         else Toast.makeText(this,message,Toast.LENGTH_SHORT).show();
         react(Pose.CONCERN,1000);
     }
@@ -396,13 +396,13 @@ public final class PetService extends Service {
     private void state(String text){status=text;foreground(text,false);}
     private void foreground(String text,boolean start){
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("jerry-companion","JARVIS companion",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("jerry-companion","EMO companion",NotificationManager.IMPORTANCE_LOW));
         PendingIntent pause=PendingIntent.getService(this,3,new Intent(this,PetService.class).setAction("pause"),PendingIntent.FLAG_IMMUTABLE);
         PendingIntent settings=PendingIntent.getActivity(this,2,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
         Notification n=new Notification.Builder(this,"jerry-companion").setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle("JARVIS is on screen").setContentText(text)
+            .setContentTitle("EMO is on screen").setContentText(text)
             .setContentIntent(settings).setOngoing(true)
-            .addAction(new Notification.Action.Builder(null,"Dismiss JARVIS",pause).build()).build();
+            .addAction(new Notification.Action.Builder(null,"Dismiss EMO",pause).build()).build();
         if(start){
             if(Build.VERSION.SDK_INT>=34)startForeground(1,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
             else if(Build.VERSION.SDK_INT>=29)startForeground(1,n,0);
@@ -523,19 +523,23 @@ public final class PetService extends Service {
         int edge=random.nextInt(3), maxX=box.right-size,maxY=box.bottom-size;
         int tx=edge==0?Math.min(maxX,box.left+dp(25)):edge==1?Math.max(box.left,maxX-dp(25)):between(box.left,maxX);
         int ty=edge==2?Math.max(box.top,maxY-dp(20)):between(box.top,maxY);
+        int sx=edge==0?box.left-size:edge==1?box.right:tx;
+        int sy=edge==2?box.bottom:ty;
         mouse=new Mouse();
-        mouse.lifeScale=reduced()?1f:OrbLifecycle.scale(0,true);
-        mouse.lifeAlpha=reduced()?1f:OrbLifecycle.opacity(0,true);
-        mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
+        mouse.setAlpha(petOpacity());
+        if(reduced()){sx=tx;sy=ty;}
         params=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
-        params.gravity=Gravity.TOP|Gravity.LEFT;params.x=tx;params.y=ty;
+        params.gravity=Gravity.TOP|Gravity.LEFT;params.x=sx;params.y=sy;
         direction=edge==1?-1:1;
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
         visible=true;
-        if(reduced()){walking=false;react(Pose.IDLE,400);}
-        else animateLifecycle(true);
+        if(reduced()){walking=false;react(Pose.WAVE,400);}
+        else{
+            walking=true;travelPose=Pose.WALK;nextArrival=Pose.WAVE;
+            animateCompanion(sx,sy,tx,ty,false);
+        }
     }
     private void hide(){
         clearGuideMarker();
@@ -544,37 +548,44 @@ public final class PetService extends Service {
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
-        animateLifecycle(false);
-        state("Powering down…");
+        Rect r=safe();int x=params.x,y=params.y;
+        int left=x-r.left,right=r.right-x-params.width,bottom=r.bottom-y-params.height;
+        int endX=x,endY=y;
+        if(bottom<Math.min(left,right))endY=r.bottom;
+        else endX=left<right?r.left-params.width:r.right;
+        direction=endX<x?-1:1;walking=true;travelPose=Pose.WALK;
+        animateCompanion(x,y,endX,endY,true);
+        state("EMO is heading off…");
     }
-    private void animateLifecycle(boolean entering){
-        final Mouse orb=mouse;
-        if(orb==null)return;
-        walking=true;travelPose=entering?Pose.PROUD:Pose.SLEEP;
-        ValueAnimator effect=ValueAnimator.ofFloat(0,1);
-        movement=effect;
-        effect.setDuration(entering?670:490);
-        effect.setInterpolator(new android.view.animation.LinearInterpolator());
-        effect.addUpdateListener(a->{
-            if(mouse!=orb||movement!=effect)return;
+    private void animateCompanion(int x,int y,int endX,int endY,boolean leaving){
+        final Mouse robot=mouse;
+        final int heading=direction;
+        float distance=(float)Math.hypot(endX-x,endY-y);
+        float peek=distance<1?0.5f:Math.min(.64f,params.width*.63f/distance);
+        ValueAnimator steps=ValueAnimator.ofFloat(0,1);
+        movement=steps;steps.setDuration(leaving?1050:1370);
+        steps.setInterpolator(new android.view.animation.LinearInterpolator());
+        steps.addUpdateListener(a->{
+            if(mouse!=robot||movement!=steps)return;
             float t=(float)a.getAnimatedValue();
-            boolean still=reduced();
-            orb.lifeScale=still?1:OrbLifecycle.scale(t,entering);
-            orb.lifeAlpha=still?1:OrbLifecycle.opacity(t,entering);
-            orb.lifeFlare=still?0:OrbLifecycle.flare(t,entering);
-            orb.lifeSweep=OrbLifecycle.sweep(t,entering);
-            orb.setAlpha(petOpacity()*orb.lifeAlpha);orb.invalidate();
+            boolean pause=EmoEntrance.pause(t,leaving);
+            travelPose=pause?Pose.CURIOUS:Pose.WALK;
+            direction=leaving&&pause?-heading:heading;
+            float progress=EmoEntrance.position(t,leaving,peek);
+            params.x=x+Math.round((endX-x)*progress);
+            params.y=y+Math.round((endY-y)*progress);
+            try{windows.updateViewLayout(robot,params);robot.invalidate();}
+            catch(RuntimeException error){stopMovement();dropMouse();dropCloud();visible=false;stopSelf();}
         });
-        effect.addListener(new android.animation.AnimatorListenerAdapter(){
-            @Override public void onAnimationEnd(android.animation.Animator animation){
-                if(movement!=effect||mouse!=orb)return;
-                movement=null;walking=false;
-                if(!entering){dropMouse();stopSelf();return;}
-                orb.lifeScale=orb.lifeAlpha=1f;orb.lifeFlare=0f;
-                orb.setAlpha(petOpacity());orb.invalidate();
+        steps.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a){
+                if(movement!=steps||mouse!=robot)return;
+                movement=null;walking=false;direction=heading;
+                if(leaving){dropMouse();stopSelf();return;}
+                react(Pose.WAVE,560);
             }
         });
-        effect.start();
+        steps.start();
     }
     private void animate(int x,int y,int endX,int endY,long ms){
         ValueAnimator move=ValueAnimator.ofFloat(0,1);
@@ -613,7 +624,7 @@ public final class PetService extends Service {
                     prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
             }
             if(mouse!=null){
-                mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
+                mouse.setAlpha(petOpacity());
                 if(!captions())dropCloud();
                 else if(visible&&cloud==null&&!cloudText.isEmpty()&&(cloudUntil==0||SystemClock.uptimeMillis()<cloudUntil))placeCloud(true);
                 if(speaking&&rangeAt==0&&speechPages.size()>1)
@@ -709,7 +720,7 @@ public final class PetService extends Service {
             catch(RuntimeException e){hint("Open Circle & Ask from the Dashboard.");}
             return;
         }
-        if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")||cmd.equals("bye jarvis")){hide();return;}
+        if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")||cmd.equals("bye jarvis")||cmd.equals("bye emo")){hide();return;}
         if(cmd.equals("stop")||cmd.equals("stop talking")){if(tts!=null)tts.stop();finishVoice();return;}
         if(cmd.equals("pause listening")){
             HeyJarvisService.stop(this);
@@ -727,7 +738,7 @@ public final class PetService extends Service {
             case NUMBER:case NAME:
                 try{
                     startActivity(ContactDialActivity.launch(this,contact));
-                    reply("Review the exact contact or number and confirm to call. Jarvis hasn’t placed a call yet.");
+                    reply("Review the exact contact or number and confirm to call. EMO hasn’t placed a call yet.");
                     if(miniChat!=null)miniChat.close();
                 }catch(RuntimeException e){reply("Couldn’t open Android’s contact and dial controls.");}
                 return;
@@ -763,7 +774,7 @@ public final class PetService extends Service {
             reply("I can open apps and Android settings, adjust media volume, set timers, or save notes. Try Start a focus timer or Open Bluetooth settings.");return;
         }
         if(!hasModel()){
-            reply("That needs an offline model. You can import one in JARVIS’s settings, or ask me for a timer, a note, or the time.");return;
+            reply("That needs an offline model. You can import one in EMO’s settings, or ask me for a timer, a note, or the time.");return;
         }
         askLocal(raw,ImageHold.snapshot());
     }
@@ -790,7 +801,7 @@ public final class PetService extends Service {
         try{
             startActivity(new Intent(this,DotHandoffActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
             hide();
-        }catch(RuntimeException e){reply("Open Dot handoff in JARVIS’s app to review it. Nothing was sent.");}
+        }catch(RuntimeException e){reply("Open Dot handoff in EMO’s app to review it. Nothing was sent.");}
         return true;
     }
     private boolean hasModel(){return GemmaModel.installed(this);}
@@ -839,7 +850,7 @@ public final class PetService extends Service {
             case CALENDAR:
                 Intent event=new Intent(Intent.ACTION_INSERT,android.provider.CalendarContract.Events.CONTENT_URI)
                     .putExtra(android.provider.CalendarContract.Events.TITLE,r.payload);
-                openReview(event,"Calendar draft opened. Nothing sent or saved by JARVIS.","No calendar app could open the draft.");
+                openReview(event,"Calendar draft opened. Nothing sent or saved by EMO.","No calendar app could open the draft.");
                 return true;
             case DRAFT:
                 Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,r.payload);
@@ -868,7 +879,7 @@ public final class PetService extends Service {
         if(note!=null){
             if(note.isEmpty())reply("Try saying Take a note, followed by what you want to save.");
             else if(JournalStore.add(this,note))reply("Saved to your voice notes.");
-            else reply("I couldn’t save that note. If your journal is full, remove an old note in JARVIS’s app.");
+            else reply("I couldn’t save that note. If your journal is full, remove an old note in EMO’s app.");
             return true;
         }
         if(cmd.equals("read my note")||cmd.equals("what is my note")||cmd.equals("read my last note")||cmd.equals("read my latest note")){
@@ -973,7 +984,7 @@ public final class PetService extends Service {
                 if(items.isEmpty())reply("Your checklist is empty.");
                 else{
                     List<String> first=items.subList(0,Math.min(7,items.size()));
-                    String other=items.size()>first.size()?". And "+(items.size()-first.size())+" more; the full list is in JARVIS’s settings.":".";
+                    String other=items.size()>first.size()?". And "+(items.size()-first.size())+" more; the full list is in EMO’s settings.":".";
                     reply("On your checklist: "+String.join(", ",first)+other);
                 }
                 return true;
@@ -1089,7 +1100,7 @@ public final class PetService extends Service {
         speechPages=CaptionText.split(line,132);speechPage=-1;rangeAt=0;replyStart=SystemClock.uptimeMillis();
         showSpeechPage(0);
         if(chosenVoice==null){
-            cloud("JARVIS  ·  AUDIO UNAVAILABLE",speechPages.isEmpty()?message:speechPages.get(0).text,4700);
+            cloud("EMO  ·  AUDIO UNAVAILABLE",speechPages.isEmpty()?message:speechPages.get(0).text,4700);
             react(Pose.CONCERN,1200);state("Install an offline Android voice for spoken replies");return;
         }
         utterance="jerry-"+(++voiceSeq);speaking=true;lipTrack.begin(utterance,line);
@@ -1101,7 +1112,7 @@ public final class PetService extends Service {
         if(next<0||next==speechPage)return;
         speechPage=next;
         String pageTag=speechPages.size()>1?"  ·  "+(next+1)+"/"+speechPages.size():"";
-        cloud("JARVIS"+pageTag,speechPages.get(next).text,0);
+        cloud("EMO"+pageTag,speechPages.get(next).text,0);
     }
     private void finishVoice(){
         ui.removeCallbacks(endVoice);speaking=false;utterance="";line="";lipTrack.begin("","");
@@ -1109,8 +1120,7 @@ public final class PetService extends Service {
         touch();react(Pose.PROUD,650);
     }
     private class Mouse extends View{
-        final JarvisCore art=new JarvisCore();
-        float lifeScale=1f,lifeAlpha=1f,lifeFlare,lifeSweep;
+        final EmoArt art=new EmoArt();
         final PetGesture gesture=new PetGesture();
         private int dragX,dragY;
         private float touchX,touchY;
@@ -1143,7 +1153,7 @@ public final class PetService extends Service {
         }
         Mouse(){
             super(PetService.this);
-            setContentDescription("JARVIS. Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
+            setContentDescription("EMO. Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
             setClickable(true);setLongClickable(true);
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         }
@@ -1200,11 +1210,7 @@ public final class PetService extends Service {
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
             Pose current=walking?travelPose:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
-            int layer=c.save();
-            if(lifeScale!=1f)c.scale(lifeScale,lifeScale,getWidth()*.5f,getHeight()*.5f);
             art.drawEnergy(c,getWidth(),getHeight(),now,current,direction,lipTrack.at(now),reduced());
-            c.restoreToCount(layer);
-            if(lifeFlare>0f)art.drawIgnition(c,getWidth(),getHeight(),lifeFlare,lifeSweep);
             if(isShown()){if(reduced()&&!speaking)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
         }
     }
@@ -1220,7 +1226,7 @@ public final class PetService extends Service {
         stopMic();
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);cancelPick();stopMovement();dropCloud();dropMouse();
-        status="JARVIS is tucked away";
+        status="EMO is tucked away";
         HeyJarvisService.orbClosed();
         super.onDestroy();
     }
