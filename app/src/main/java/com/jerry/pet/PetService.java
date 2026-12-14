@@ -797,7 +797,8 @@ public final class PetService extends Service implements ProfileScope.Owner {
         }
     }
     private void openOrbTools(String name,boolean showTools){openOrbTools(name,showTools,false);}
-    private void openOrbTools(String name,boolean showTools,boolean workflow){
+    private void openOrbTools(String name,boolean showTools,boolean workflow){openOrbTools(name,showTools,workflow,null,null);}
+    private void openOrbTools(String name,boolean showTools,boolean workflow,MessageRoute.Decision routed,String original){
         if(!visible||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
         clearGuideMarker();touch();
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
@@ -820,6 +821,22 @@ public final class PetService extends Service implements ProfileScope.Owner {
                         post(()->{if(Objects.equals(workflowChat,overlayChat)&&visible)done.accept(draft);});
                     });
                 });
+            if(routed!=null&&routed.kind==MessageRoute.Kind.WORKFLOW_REVIEW){panel.offerWorkflow(routed.workflowSteps);return;}
+            if(routed!=null&&routed.kind==MessageRoute.Kind.CLOUD_REVIEW){
+                GeminiChoice model=CloudKeyVault.model(this);
+                final boolean textOnly=typedCommand;
+                java.util.concurrent.atomic.AtomicBoolean used=new java.util.concurrent.atomic.AtomicBoolean();
+                panel.offerCloud(model,routed.cloudText,()->{
+                    if(used.compareAndSet(false,true)&&visible&&!closed&&!isGuideLocked()&&!thinking&&!listening&&!capturingScreen
+                        &&!ImageHold.hasImage(this)&&Objects.equals(workflowChat,overlayChat))askCloud(model,routed.cloudText,textOnly,workflowChat);
+                },()->{
+                    if(used.compareAndSet(false,true)&&visible&&!closed&&!thinking&&Objects.equals(workflowChat,overlayChat)){
+                        if(hasModel())askLocal(original,null,textOnly);
+                        else routeReply(textOnly,"No local model is installed. Nothing was sent.");
+                    }
+                });
+                return;
+            }
             if(showTools)panel.tools();else if(workflow)panel.editWorkflow("");
             else if(name==null)panel.library();else panel.open(name);
         }catch(RuntimeException e){hint("Couldn’t open routines over this app.");}
@@ -865,6 +882,19 @@ public final class PetService extends Service implements ProfileScope.Owner {
     private void handle(String raw){
         listening=false;
         if(!visible||raw.isEmpty())return;
+        if(CloudGemini.looksCredential(raw)){
+            nextArchiveTurn=null;hint("That looks like a secret. Enter API keys only in Dashboard → Cloud models.");return;
+        }
+        MessageRoute.Decision route=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),ImageHold.hasImage(this));
+        if(route.kind!=MessageRoute.Kind.LOCAL){
+            archiveRequest(raw);
+            openOrbTools(null,false,false,route,raw);
+            return;
+        }
+        if(MessageRoute.looksMixed(raw)){
+            archiveRequest(raw);reply("I couldn’t make a supported plan for all those actions. Nothing ran. Split the request or use Plan a workflow.");
+            return;
+        }
         String memory=ControlledMemory.answer(this,raw);
         if(memory!=null){nextArchiveTurn=null;deliverMemory(memory);return;}
         archiveRequest(raw);
@@ -988,8 +1018,22 @@ public final class PetService extends Service implements ProfileScope.Owner {
         return true;
     }
     private boolean hasModel(){return GemmaModel.installed(this);}
-    private void askLocal(String question,Bitmap image){
-        final boolean textOnly=typedCommand;
+    private void askCloud(GeminiChoice model,String exactText,boolean textOnly,String chatId){
+        final Context scope=ProfileScope.pin(this);
+        thinking=true;touch();
+        if(miniChat!=null)miniChat.busy(true);
+        if(!textOnly)cloud("THINKING",model.label+" · Google cloud",0);
+        brain.execute(()->{
+            CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope),model,exactText,false);
+            post(()->{
+                thinking=false;if(miniChat!=null)miniChat.busy(false);
+                if(!visible||closed||!Objects.equals(chatId,overlayChat))return;
+                routeReply(textOnly,result.ok()?"[Cloud · "+model.label+"] "+result.text:result.error);
+            });
+        });
+    }
+    private void askLocal(String question,Bitmap image){askLocal(question,image,typedCommand);}
+    private void askLocal(String question,Bitmap image,boolean textOnly){
         final String chatId=overlayChat;
         thinking=true;
         if(miniChat!=null)miniChat.busy(true);

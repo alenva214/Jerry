@@ -11,7 +11,7 @@ assert 'ProfileScope.pin(this)' in body("ChatActivity")
 assert 'look=overlay.profile()' in body("MicSessionService")
 assert 'ProfileScope.prefs(context,"jarvis_routines")' in body("RoutineStore")
 orb=body("OrbRoutines")
-assert 'button("Run reviewed workflow"' in orb and 'reviewed.runConfirmed' in orb
+assert 'button("Run reviewed workflow"' in orb and 'WorkflowAndroid.execute' in orb and 'reviewed.runConfirmed' in body('WorkflowAndroid')
 assert 'BoundedWorkflow.draft' in orb and 'workflowPlanner.accept' in orb
 assert 'params.y=y;' in body("PetService") and 'travelPose=pause?Pose.SHY:Pose.WALK' in body("PetService")
 print("Separate data stores, pinned scope, reviewed workflow and straight Friday arrival")
@@ -28,3 +28,19 @@ engine=body("GraphWorkflowEngine")
 assert "new StateGraph<AgentState>" in engine and ".addConditionalEdges(" in engine and "graph.invoke(" in engine
 assert 'CompileConfig.builder().recursionLimit(20)' in engine and 'cancelled.getAsBoolean()' in engine
 assert 'org.bsc.langgraph4j:langgraph4j-core:1.8.24' in Path("app/build.gradle").read_text()
+
+router=body("GraphMessageRouter")
+pet=body("PetService")
+full=body("ChatActivity")
+network=body("CloudGemini")
+vault=body("CloudKeyVault")
+assert '.addConditionalEdges(' in router and 'if(hasImage)' in router
+assert 'GraphMessageRouter.pick(raw' in pet and 'GraphMessageRouter.pick(raw' in full
+assert 'handle(text);' in pet and 'try{handle(raw);}' in pet
+assert 'panel.offerCloud(' in pet and 'setPositiveButton("Send to Google"' in full
+assert 'CloudGemini.send(CloudKeyVault.load(scope),model,exactText,false)' in pet
+assert 'setInstanceFollowRedirects(false)' in network and 'x-goog-api-key' in network
+assert 'generativelanguage.googleapis.com/v1beta/models/' in network and ':generateContent' in network
+assert 'getNoBackupFilesDir()' in vault and 'AES/GCM/NoPadding' in vault
+assert 'setSaveEnabled(false)' in body("MainActivity") and 'FLAG_SECURE' in body("MainActivity")
+print("Cloud boundary: opt-in current text, confirm tap, fixed TLS endpoint, encrypted local vault")

@@ -13,7 +13,10 @@ fetch org/bsc/async/async-generator/4.3.1/async-generator-4.3.1.jar async.jar 59
 fetch org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar slf4j.jar 0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c
 cp="$out/graph.jar:$out/async.jar:$out/slf4j.jar:$out"
 javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/BoundedWorkflow.java app/src/main/java/com/jerry/pet/GraphWorkflowEngine.java \
- app/src/main/java/com/jerry/pet/WorkflowProposal.java tests/BoundedWorkflowTest.java tests/WorkflowProposalTest.java
+ app/src/main/java/com/jerry/pet/WorkflowProposal.java tests/BoundedWorkflowTest.java tests/WorkflowProposalTest.java \
+ app/src/main/java/com/jerry/pet/MessageRoute.java app/src/main/java/com/jerry/pet/GraphMessageRouter.java tests/MessageRouteTest.java tests/GraphMessageRouterTest.java
 java -cp "$cp" com.jerry.pet.BoundedWorkflowTest
 java -cp "$cp" com.jerry.pet.WorkflowProposalTest
+java -cp "$cp" com.jerry.pet.MessageRouteTest
+java -cp "$cp" com.jerry.pet.GraphMessageRouterTest
 python3 tests/check-profile-workflows.py

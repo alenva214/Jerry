@@ -230,6 +230,61 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private boolean hasModel(){return GemmaModel.installed(this);}
 
     private void send(){
+        String raw=composer.getText().toString().trim();
+        if(CloudGemini.looksCredential(raw)){notice("That looks like a secret. Use Dashboard → Cloud models.");return;}
+        boolean attached=image!=null||(isLive()&&ImageHold.hasImage(this));
+        MessageRoute.Decision decision=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),attached);
+        if(decision.kind==MessageRoute.Kind.WORKFLOW_REVIEW){offerWorkflow(raw,decision);return;}
+        if(decision.kind==MessageRoute.Kind.CLOUD_REVIEW){offerCloud(raw,decision.cloudText);return;}
+        sendLocal();
+    }
+    private void offerWorkflow(String raw,MessageRoute.Decision decision){
+        final String thread=id;
+        BoundedWorkflow plan;
+        try{plan=BoundedWorkflow.draft(decision.workflowSteps);}
+        catch(IllegalArgumentException e){notice("I couldn’t make a supported plan. Nothing ran.");return;}
+        new AlertDialog.Builder(this).setTitle("Review workflow")
+            .setMessage(String.join("\n",plan.preview()))
+            .setNegativeButton("Edit message",null)
+            .setPositiveButton("Run reviewed workflow",(dlg,w)->{
+                if(!reviewMatches(thread,raw)||!reserve(thread))return;
+                try{
+                    ChatArchive.append(this,thread,true,raw);
+                    composer.setText("");hideKeyboard();
+                    ChatArchive.append(this,thread,false,WorkflowAndroid.execute(this,plan,
+                         ()->reviewMatches(thread,"")&&!isFinishing()&&!isDestroyed()));
+                    render(true);
+                }finally{BUSY.remove(thread);}
+            }).show();
+    }
+    private boolean reviewMatches(String thread,String expected){
+        return !isFinishing()&&!isDestroyed()&&Objects.equals(thread,id)&&
+            expected.equals(composer.getText().toString().trim())&&image==null&&!(isLive()&&ImageHold.hasImage(this));
+    }
+    private void offerCloud(String raw,String text){
+        String thread=id;
+        GeminiChoice model=CloudKeyVault.model(this);
+        new AlertDialog.Builder(this).setTitle("Send to "+model.label+"?")
+            .setMessage("Only this text goes to Google. No audio, attachments, or chat history:\n\n"+text)
+            .setNeutralButton("Keep local",(dlg,which)->{if(reviewMatches(thread,raw))sendLocal();})
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Send to Google",(dlg,which)->{
+                if(!reviewMatches(thread,raw)||!reserve(thread))return;
+                Context scope=ProfileScope.pin(this);
+                clearError(thread);
+                ChatArchive.append(this,thread,true,raw);
+                composer.setText("");hideKeyboard();render(true);
+                BRAIN.execute(()->{
+                    try{
+                        if(!hasThread(scope,thread))return;
+                        CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope),model,text,false);
+                        if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+model.label+"] "+result.text);
+                        else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
+                    }finally{BUSY.remove(thread);}
+                });
+            }).show();
+    }
+    private void sendLocal(){
         String question=composer.getText().toString().trim();
         Bitmap attached=image;
         if(question.isEmpty()&&attached==null)return;

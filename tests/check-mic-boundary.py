@@ -21,7 +21,9 @@ assert not (root / "tools/prepare_voice_assets.py").exists()
 print("Mic boundary: tile summons without capture; private one-shot mic service")
 permissions = {el.get(android + "name") for el in manifest.findall("uses-permission")
                if el.get("{http://schemas.android.com/tools}node") != "remove"}
-for unexpected in ("android.permission.INTERNET", "android.permission.SEND_SMS",
+assert "android.permission.INTERNET" in permissions
+assert app.get(android+"usesCleartextTraffic") == "false"
+for unexpected in ("android.permission.SEND_SMS",
                    "android.permission.READ_CALENDAR",
                    "android.permission.WRITE_CALENDAR"):
     assert unexpected not in permissions, f"Unexpected permission: {unexpected}"

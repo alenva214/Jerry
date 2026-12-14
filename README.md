@@ -1,5 +1,11 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.2.0: Local-first message routing and personal Gemini keys
+
+- In either profile's **Dashboard → Cloud models**, save a fresh personal Gemini key, choose a cloud model and tap **Test Gemini connection**. The test sends only “Reply exactly OK”. Keys are encrypted with Android Keystore, kept out of Android backups and not included in source or APKs. Personal BYOK only; shared production credentials belong on a server.
+- Normal typed requests and locally transcribed speech use the same LangGraph4j route. Regular questions stay on-device; a supported multi-action request opens a review; an explicit **Ask Gemini: ...** or an eligible difficult question can offer cloud review. Keep Local, cancel, or approve the **exact current text** before any upload. No attachments, audio, history, tool calls or silent fallback are sent. Suggested cloud routing starts off.
+- The Gemini selections are Flash-Lite and Flash. Google access, quotas and billing depend on the selected model and account. [GitHub Models is retired](https://docs.github.com/en/github-models), so no GitHub token or dead provider is bundled.
+
 ## Friday 8.1.3: LangGraph4j workflow engine
 
 [LangGraph4j](https://github.com/langgraph4j/langgraph4j/tree/c09646571cbe48e611d2d9b71fddcb0ae26b87b1) now runs approved multi-step workflows inside either floating assistant. Gemma proposes a draft through LiteRT-LM; the app validates and displays the ordered steps. After you tap **Run reviewed workflow**, LangGraph4j checks that the session is still active before each action, advances through successful steps, and skips the rest after a failure. The report distinguishes a Settings handoff from changing a setting. No cloud workflow server, arbitrary shell or screen control, automatic retry, or unattended execution is added.

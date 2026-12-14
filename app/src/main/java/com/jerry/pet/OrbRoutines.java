@@ -91,47 +91,21 @@ final class OrbRoutines {
         button("Run reviewed workflow",()->{
             if(!workflowLive.getAsBoolean()){result.accept("This session is no longer available.");return;}
             chat.endInline();
-            StringBuilder report=new StringBuilder("Workflow report");
-            BoundedWorkflow.Report run=reviewed.runConfirmed(step->performStep(step,detail->report.append("\n  "+detail)),
-                ()->!workflowLive.getAsBoolean());
-            if(!run.reason.isEmpty())report.append(" · ").append(run.reason);
-            for(BoundedWorkflow.Outcome outcome:run.outcomes){
-                boolean panel=outcome.step.kind.leavesApp();
-                report.append("\n").append(outcome.status==BoundedWorkflow.Status.DONE?
-                    panel?"Opened: ":"Done: ":outcome.status==BoundedWorkflow.Status.FAILED?"Couldn’t complete: ":"Skipped: ")
-                    .append(outcome.step.label());
-            }
-            result.accept(report.toString());
+            result.accept(WorkflowAndroid.execute(c,reviewed,workflowLive));
         });
         chat.showInline(page);
     }
-    private boolean performStep(BoundedWorkflow.Step step,Consumer<String> detail){
-        switch(step.kind){
-            case CHECKLIST:
-                try{
-                    org.json.JSONArray list=new org.json.JSONArray(ProfileScope.prefs(c).getString("checklist","[]"));
-                    java.util.ArrayList<String> lines=new java.util.ArrayList<>();
-                    for(int i=0;i<Math.min(12,list.length());i++)lines.add(list.getString(i));
-                    detail.accept(lines.isEmpty()?"Checklist is empty.":String.join(" · ",lines));return true;
-                }catch(org.json.JSONException e){return false;}
-            case TIMER:
-                return TimerBell.set(c,"Workflow",step.amount*60,false,false);
-            case VOLUME:
-                android.media.AudioManager audio=c.getSystemService(android.media.AudioManager.class);
-                if(audio==null||audio.isVolumeFixed())return false;
-                int max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-                if(max<=0)return false;
-                int volume=Math.round(max*step.amount/100f);
-                if(android.os.Build.VERSION.SDK_INT>=28)volume=Math.max(audio.getStreamMinVolume(android.media.AudioManager.STREAM_MUSIC),volume);
-                audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,volume,0);
-                return audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)==volume;
-            case WIFI:case BLUETOOTH:case DISPLAY:
-                String action=step.kind==BoundedWorkflow.Kind.WIFI?android.provider.Settings.ACTION_WIFI_SETTINGS:
-                    step.kind==BoundedWorkflow.Kind.BLUETOOTH?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:
-                    android.provider.Settings.ACTION_DISPLAY_SETTINGS;
-                c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));return true;
-            default:return false;
-        }
+    void offerWorkflow(java.util.List<String> steps){
+        String original=String.join("\n",steps);
+        reviewWorkflow(plan(original),original);
+    }
+    void offerCloud(GeminiChoice model,String text,Runnable approved,Runnable local){
+        page("Review cloud message",chat::endInline);
+        label("Send only the text below to "+model.label+" at Google. No files, audio or chat history go with it.",13);
+        label(text,14);
+        button("Send to Google",()->{chat.endInline();approved.run();});
+        button("Keep it local",()->{chat.endInline();local.run();});
+        chat.showInline(page);
     }
     void library(){
         page("Routines",null);
