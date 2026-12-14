@@ -26,6 +26,12 @@ public final class PetService extends Service {
     private static final String IDLE_HINT="Tap to type · Hold to talk";
     private boolean startingMic,micWanted,micLocked,capturingScreen,pointApproval;
     private int screenRequest;
+    private String guideGoal;
+    private DisplayStamp guidanceDisplay;
+    private GuidePointer guidePointer;
+    private int guideOrbX,guideOrbY;
+    private boolean guideOrbMoved;
+    private final Runnable guideExpiry=this::clearGuideMarker;
     private final Runnable screenTimeout=()->finishScreen(screenRequest,null);
     private int micGeneration;
     private TextToSpeech tts;
@@ -143,6 +149,7 @@ public final class PetService extends Service {
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null)return false;
         if(!hasModel()){hint("Import Gemma 4 E2B in Jarvis before using the mic.");return false;}
         HeyJarvisService.stop(this);
+        clearGuideMarker();
         if(miniChat!=null)miniChat.close();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         startingMic=true;micWanted=true;micLocked=locked;
@@ -212,11 +219,19 @@ public final class PetService extends Service {
         micGeneration++;startingMic=false;listening=false;micWanted=false;micLocked=false;unlockGesture();
         stopService(new Intent(this,MicSessionService.class));
     }
-    private void requestScreen(){
-        if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null)return;
-        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in JARVIS before capturing a screenshot.");return;}
+    private void requestScreen(){requestScreen(null);}
+    private void requestScreen(String goal){
+        if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null){
+            if(goal!=null)hint("Wait for Jarvis to finish, then ask for the next pointer.");
+            return;
+        }
+        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jarvis to use screen guidance.");return;}
+        if(goal!=null&&(guideDisplay()==null||isGuideLocked())){hint("Open the screen on your unlocked phone first.");return;}
+        clearGuideMarker();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         if(miniChat!=null)miniChat.close();
+        guideGoal=goal;
+        guidanceDisplay=goal==null?null:guideDisplay();
         capturingScreen=true;touch();clearCloudTask.run();
         final int request=++screenRequest;
         if(mouse!=null)mouse.setVisibility(View.INVISIBLE);
@@ -227,19 +242,124 @@ public final class PetService extends Service {
         }catch(RuntimeException e){finishScreen(request,null);}
     }
     boolean isScreenRequest(int request){return !closed&&visible&&capturingScreen&&screenRequest==request;}
+    boolean isGuideScreenRequest(int request){return guideGoal!=null&&isScreenRequest(request);}
     void finishScreen(int request,Bitmap result){
         if(!isScreenRequest(request)){if(result!=null)result.recycle();return;}
-        capturingScreen=false;
-        ui.removeCallbacks(screenTimeout);
+        String goal=guideGoal;guideGoal=null;
+        DisplayStamp stamp=guidanceDisplay;guidanceDisplay=null;
+        capturingScreen=false;ui.removeCallbacks(screenTimeout);
         if(mouse!=null)mouse.setVisibility(View.VISIBLE);
         if(!visible||result==null){
             if(result!=null)result.recycle();
-            if(visible)hint("No screenshot captured. Your previous image is unchanged.");
+            if(visible)hint(goal==null?"No screenshot captured. Your previous image is unchanged.":"No screen shared. Nothing was captured for guidance.");
             return;
         }
+        if(goal!=null){findGuideTarget(goal,stamp,result);return;}
         ImageHold.supply(result);
         archiveRequest("Describe this screenshot.");
         describeScreen("Describe this screenshot and summarize important visible text. Say if it looks blank or protected.");
+    }
+    private static final class DisplayStamp {
+        final int width,height,rotation;
+        DisplayStamp(int w,int h,int rotation){width=w;height=h;this.rotation=rotation;}
+        boolean same(DisplayStamp other){
+            return other!=null&&width==other.width&&height==other.height&&rotation==other.rotation;
+        }
+    }
+    private DisplayStamp guideDisplay(){
+        try{
+            Display d=windows.getDefaultDisplay();
+            if(d==null||d.getDisplayId()!=Display.DEFAULT_DISPLAY)return null;
+            android.util.DisplayMetrics m=new android.util.DisplayMetrics();d.getRealMetrics(m);
+            return new DisplayStamp(m.widthPixels,m.heightPixels,d.getRotation());
+        }catch(RuntimeException e){return null;}
+    }
+    private boolean isGuideLocked(){
+        android.app.KeyguardManager lock=getSystemService(android.app.KeyguardManager.class);
+        return lock==null||lock.isKeyguardLocked();
+    }
+    private void findGuideTarget(String goal,DisplayStamp stamp,Bitmap frame){
+        if(stamp==null||!stamp.same(guideDisplay())||
+            !GuideTarget.matchingAspect(frame.getWidth(),frame.getHeight(),stamp.width,stamp.height)||isGuideLocked()){
+            frame.recycle();guideNote("The screen size changed or isn’t the full display. Ask again on the screen you want.");return;
+        }
+        long captured=SystemClock.elapsedRealtime();
+        String chat=overlayChat;
+        thinking=true;touch();
+        state("Finding the next tap · microphone off");
+        brain.execute(()->{
+            GuideTarget located=null;
+            try{
+                if(hasGuideDetails(frame))located=GemmaBrain.locate(this,goal,frame);
+            }catch(Exception|LinkageError|OutOfMemoryError ignored){}
+            finally{frame.recycle();}
+            GuideTarget result=located;
+            post(()->{
+                thinking=false;
+                if(!visible||!Objects.equals(chat,overlayChat))return;
+                state(IDLE_HINT);
+                if(isGuideLocked()||!stamp.same(guideDisplay())||!GuideTarget.stillFresh(captured,SystemClock.elapsedRealtime())){
+                    guideNote("The screenshot is no longer current. Ask again on the screen you want.");return;
+                }
+                if(result==null){guideNote("I couldn’t find a clear control for that on this screen. Try its exact label or go to the previous screen.");return;}
+                Rect allowed=safe();
+                int x=result.pixelX(stamp.width),y=result.pixelY(stamp.height);
+                if(!allowed.contains(x,y)){guideNote("The result is outside the app area. I won’t mark system controls or the screen edge.");return;}
+                if(showGuideMarker(x,y))guideNote("Look for the amber pointer: "+result.label+". "+result.step);
+                else guideNote("I couldn’t show the pointer. Look for "+result.label+". "+result.step);
+            });
+        });
+    }
+    private static boolean hasGuideDetails(Bitmap frame){
+        int base=frame.getPixel(frame.getWidth()/2,frame.getHeight()/2)&0xffffff;
+        int w=frame.getWidth(),h=frame.getHeight();
+        for(int y=1;y<12;y++)for(int x=1;x<12;x++)
+            if((frame.getPixel(w*x/12,h*y/12)&0xffffff)!=base)return true;
+        return false;
+    }
+    private void guideNote(String note){
+        touch();archive(overlayChat,false,note);
+        if(guidePointer==null)hint(note);
+        else Toast.makeText(this,note,Toast.LENGTH_LONG).show();
+    }
+    private boolean showGuideMarker(int x,int y){
+        clearGuideMarker();clearCloudTask.run();
+        int size=dp(95);
+        GuidePointer arrow=new GuidePointer(this,reduced(),y<safe().centerY());
+        WindowManager.LayoutParams mark=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,PixelFormat.TRANSLUCENT);
+        mark.gravity=Gravity.TOP|Gravity.LEFT;mark.x=x-size/2;mark.y=y-size/2;mark.alpha=.55f;
+        mark.setTitle("Jarvis guide pointer");
+        try{
+            if(mouse!=null&&params!=null){
+                guideOrbX=params.x;guideOrbY=params.y;
+                Rect orb=new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
+                // Keep the normal touchable orb out of the user's way near the target.
+                if(Rect.intersects(orb,new Rect(x-dp(26),y-dp(26),x+dp(26),y+dp(26)))){
+                    Rect area=safe();
+                    params.x=x<area.centerX()?Math.max(area.left,area.right-params.width):area.left;
+                    params.y=y<area.centerY()?Math.max(area.top,area.bottom-params.height):area.top;
+                    guideOrbMoved=true;
+                }
+                params.flags|=WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+                windows.updateViewLayout(mouse,params);
+            }
+            windows.addView(arrow,mark);guidePointer=arrow;ui.postDelayed(guideExpiry,8_000);return true;
+        }catch(RuntimeException e){clearGuideMarker();return false;}
+    }
+    private void clearGuideMarker(){
+        ui.removeCallbacks(guideExpiry);
+        if(guidePointer!=null){
+            try{windows.removeViewImmediate(guidePointer);}catch(RuntimeException ignored){}
+            guidePointer=null;
+        }
+        if(params!=null&&mouse!=null&&(guideOrbMoved||(params.flags&WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)!=0)){
+            params.flags&=~WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH;
+            if(guideOrbMoved){params.x=guideOrbX;params.y=guideOrbY;}
+            try{windows.updateViewLayout(mouse,params);}catch(RuntimeException ignored){}
+        }
+        guideOrbMoved=false;
     }
     boolean acceptSharedImage(String expectedThreadId,Bitmap image){
         if(image==null||image.isRecycled()||closed||!visible||expectedThreadId==null||
@@ -410,6 +530,7 @@ public final class PetService extends Service {
         else {travelPose=Pose.RUN;nextArrival=Pose.WAVE;walking=true;animate(sx,sy,tx,ty,740,false);}
     }
     private void hide(){
+        clearGuideMarker();
         finishOverlayChat();
         if(miniChat!=null)miniChat.close();
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
@@ -455,8 +576,9 @@ public final class PetService extends Service {
     private final Runnable heartbeat=new Runnable(){
         public void run(){
             if(closed)return;
+            if(guidePointer!=null&&isGuideLocked())clearGuideMarker();
             if(visible){
-                boolean occupied=targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
+                boolean occupied=guidePointer!=null||targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
                 if(occupied)touch();
                 else if(IdleTimeout.elapsed(SystemClock.elapsedRealtime(),lastActivity,
                     prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
@@ -478,7 +600,7 @@ public final class PetService extends Service {
     };
     private void openMiniChat(){
         if(!visible||walking||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
-        touch();
+        clearGuideMarker();touch();
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
         try{miniChat.busy(thinking||fullChatBusy());miniChat.show(anchor);refreshMiniChat();}
         catch(RuntimeException e){hint("Couldn’t open the mini chat over this app.");}
@@ -494,7 +616,7 @@ public final class PetService extends Service {
         try{handle(raw);}finally{typedCommand=false;}
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
-        super.onConfigurationChanged(configuration);if(miniChat!=null)miniChat.reclamp();
+        super.onConfigurationChanged(configuration);clearGuideMarker();if(miniChat!=null)miniChat.reclamp();
     }
     private void requestPointTap(TapPoint point){
         final boolean asText=typedCommand;
@@ -518,6 +640,12 @@ public final class PetService extends Service {
         if(!visible||raw.isEmpty())return;
         archiveRequest(raw);
         touch();
+        String goal=GuideTarget.request(raw);
+        if(goal!=null){
+            if(goal.isEmpty())reply("Tell me what you’re looking for. Try Guide me to Wi-Fi.");
+            else requestScreen(goal);
+            return;
+        }
         String cmd=VoiceIntent.normalize(raw);
         if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")||cmd.equals("bye jarvis")){hide();return;}
         if(cmd.equals("stop")||cmd.equals("stop talking")){if(tts!=null)tts.stop();finishVoice();return;}
@@ -953,6 +1081,7 @@ public final class PetService extends Service {
             int action=e.getActionMasked();
             switch(action){
                 case MotionEvent.ACTION_DOWN:
+                    clearGuideMarker();
                     pointer=e.getPointerId(0);touchX=e.getRawX();touchY=e.getRawY();
                     dragX=params.x;dragY=params.y;touch();apply(gesture.down(when));break;
                 case MotionEvent.ACTION_MOVE:
@@ -975,7 +1104,9 @@ public final class PetService extends Service {
                     apply(gesture.advance(when));apply(gesture.up(when));pointer=-1;break;
                 case MotionEvent.ACTION_CANCEL:case MotionEvent.ACTION_POINTER_DOWN:
                     apply(gesture.cancel());pointer=-1;break;
-                case MotionEvent.ACTION_OUTSIDE:return false;
+                case MotionEvent.ACTION_OUTSIDE:
+                    if(guidePointer!=null)clearGuideMarker();
+                    return false;
                 default:break;
             }
             if(pointer==-1&&dragging){dragging=false;if(!listening&&!speaking)react(Pose.WAVE,420);}
@@ -1002,6 +1133,7 @@ public final class PetService extends Service {
         }
     }
     @Override public void onDestroy(){
+        clearGuideMarker();
         closed=true;ready=false;
         if(active==this)active=null;
         finishOverlayChat();

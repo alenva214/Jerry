@@ -3,6 +3,8 @@ package com.jerry.pet;
 import android.app.Activity;
 import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
+import android.media.projection.MediaProjectionConfig;
+import android.os.Build;
 import android.os.Bundle;
 
 /** Every capture starts here with fresh system consent. No token is retained. */
@@ -13,7 +15,16 @@ public final class AttachmentActivity extends Activity {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         if(state!=null)return;
-        try{startActivityForResult(getSystemService(MediaProjectionManager.class).createScreenCaptureIntent(),PICK);}
+        try{
+            MediaProjectionManager manager=getSystemService(MediaProjectionManager.class);
+            PetService pet=PetService.active;
+            int request=getIntent().getIntExtra(REQUEST,0);
+            boolean guide=pet!=null&&pet.isGuideScreenRequest(request);
+            Intent prompt=guide&&Build.VERSION.SDK_INT>=34
+                ? manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
+                : manager.createScreenCaptureIntent();
+            startActivityForResult(prompt,PICK);
+        }
         catch(RuntimeException e){fail();finish();}
     }
     @Override public void onActivityResult(int request,int result,Intent data){

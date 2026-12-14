@@ -101,6 +101,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   try{startActivity(new Intent("com.android.settings.TTS_SETTINGS"));}catch(ActivityNotFoundException e){
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
  });
+ LinearLayout guide=card();guide.addView(label("Guide me on screen",21,white,true));space(guide,6);
+ guide.addView(label("On the screen you need help with, say or type “Guide me to Wi-Fi” to the floating orb. Android will ask to share the screen once. Jarvis looks for the next visible control and draws an amber pointer. You do the tapping. Ask again after you reach a new screen.",13,muted,false));
  LinearLayout device=card();device.addView(label("Phone controls",22,white,true));
  device.addView(label("Type or say “Call [name]” for Android’s dialer, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
  action(device,"Exact-point tap setup",false,()->startActivity(PointTapSetupActivity.launch(this)));

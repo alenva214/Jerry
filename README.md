@@ -1,5 +1,11 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.8: show me where to tap
+
+Wake the floating orb on the screen you are using. Say or type **“Guide me to Wi-Fi”** (or name the control you’re looking for). Approve Android’s one-time screen sharing prompt, then leave that page open. Gemma looks at **one frame**, and Jarvis draws a short-lived amber pointer on a visible match. Tap the real control yourself. Ask again for the next screen. If Gemma cannot locate a clear match, Jarvis won’t show a pointer.
+
+The pointer does not receive or inject touches, and guide captures are not saved as originals. The pointer expires in eight seconds and is removed on rotation or locking; an outside tap can dismiss it sooner. Guidance is not continuous screen monitoring. Android may prevent capturing a secure screen. Keep the page still while Jarvis works.
+
 ## Jarvis 6.7: summon without Jarvis listening
 
 - Keep Google as your default assistant. In **Dashboard → Summon without a listening mic**, enable **Show the orb when I open Jarvis**. Say **“Hey Google, open Jarvis”** where your phone allows Google to open apps. Jarvis only shows the orb; it does not record until you press it or explicitly start the wake trial. The phone may require unlocking.

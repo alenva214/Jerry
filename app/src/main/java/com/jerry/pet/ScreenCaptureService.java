@@ -37,7 +37,7 @@ public final class ScreenCaptureService extends Service {
                 .setSmallIcon(android.R.drawable.ic_menu_camera).setOngoing(true).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(43,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(43,notice);
-            capture=new OneShotScreen(ui,requestedThread!=null&&LocalChatMedia.enabled(this),this::complete);
+            capture=new OneShotScreen(ui,requestedThread!=null&&!acceptedOwner.isGuideScreenRequest(request)&&LocalChatMedia.enabled(this),this::complete);
             // Let the Android consent dialog and the transparent bridge leave the screen first.
             ui.postDelayed(()->{
                 if(!finished&&isCurrentRequest())
