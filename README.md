@@ -1,5 +1,9 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.1.3: LangGraph4j workflow engine
+
+[LangGraph4j](https://github.com/langgraph4j/langgraph4j/tree/c09646571cbe48e611d2d9b71fddcb0ae26b87b1) now runs approved multi-step workflows inside either floating assistant. Gemma proposes a draft through LiteRT-LM; the app validates and displays the ordered steps. After you tap **Run reviewed workflow**, LangGraph4j checks that the session is still active before each action, advances through successful steps, and skips the rest after a failure. The report distinguishes a Settings handoff from changing a setting. No cloud workflow server, arbitrary shell or screen control, automatic retry, or unattended execution is added.
+
 ## Friday 8.1.2: Character instructions and agent guidance
 
 Every fresh Gemma chat starts with instructions for the selected profile. Jarvis stays precise and understated; Friday is warmer and more playful. Both identify the goal, ask when a detail matters, and distinguish a plan from what actually ran. Workflow drafting uses a separate bounded prompt. Transcription and pointer detection retain their narrow machine prompts. Read the prompts in [CompanionPrompts.java](app/src/main/java/com/jerry/pet/CompanionPrompts.java).

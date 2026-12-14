@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")/.."
+out="$(mktemp -d)"
+trap 'rm -rf "$out"' EXIT
+maven=https://maven-central.storage-download.googleapis.com/maven2
+fetch(){
+  curl -fsSL --retry 3 --max-time 45 "$maven/$1" -o "$out/$2"
+  printf '%s  %s\n' "$3" "$out/$2" | sha256sum -c -
+}
+fetch org/bsc/langgraph4j/langgraph4j-core/1.8.24/langgraph4j-core-1.8.24.jar graph.jar 9cbe772b840fbd12c59ee9b4971a6b685fdb01d4983161f3601e3338256fd195
+fetch org/bsc/async/async-generator/4.3.1/async-generator-4.3.1.jar async.jar 59561296ca50b1717697f1182f70c787993c295bb31ec4c5a189769edc8cd70b
+fetch org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar slf4j.jar 0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c
+cp="$out/graph.jar:$out/async.jar:$out/slf4j.jar:$out"
+javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/BoundedWorkflow.java app/src/main/java/com/jerry/pet/GraphWorkflowEngine.java \
+ app/src/main/java/com/jerry/pet/WorkflowProposal.java tests/BoundedWorkflowTest.java tests/WorkflowProposalTest.java
+java -cp "$cp" com.jerry.pet.BoundedWorkflowTest
+java -cp "$cp" com.jerry.pet.WorkflowProposalTest
+python3 tests/check-profile-workflows.py

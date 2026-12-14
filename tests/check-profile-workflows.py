@@ -23,3 +23,8 @@ assert 'runConfirmed' not in gemma
 assert 'CompanionPrompts.chat(ProfileScope.of(c))' in gemma
 assert 'CompanionPrompts.planner(ProfileScope.of(c))' in gemma
 assert 'new ConversationConfig(instructions,Collections.emptyList(),tools' in gemma
+
+engine=body("GraphWorkflowEngine")
+assert "new StateGraph<AgentState>" in engine and ".addConditionalEdges(" in engine and "graph.invoke(" in engine
+assert 'CompileConfig.builder().recursionLimit(20)' in engine and 'cancelled.getAsBoolean()' in engine
+assert 'org.bsc.langgraph4j:langgraph4j-core:1.8.24' in Path("app/build.gradle").read_text()

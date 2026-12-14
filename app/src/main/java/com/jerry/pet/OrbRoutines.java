@@ -86,14 +86,16 @@ final class OrbRoutines {
         page("Review workflow",()->editWorkflow(original));
         int n=1;
         for(String step:reviewed.preview())label((n++)+". "+step,14);
-        label("Actions run in order. A failure skips the remaining steps.",12);
+        label("LangGraph4j runs the reviewed steps on this phone. A failure skips the remaining steps.",12);
         button("Edit steps",()->editWorkflow(original));
         button("Run reviewed workflow",()->{
             if(!workflowLive.getAsBoolean()){result.accept("This session is no longer available.");return;}
             chat.endInline();
             StringBuilder report=new StringBuilder("Workflow report");
-            for(BoundedWorkflow.Outcome outcome:reviewed.runConfirmed(step->performStep(step,detail->report.append("\n  "+detail)),
-                ()->!workflowLive.getAsBoolean())){
+            BoundedWorkflow.Report run=reviewed.runConfirmed(step->performStep(step,detail->report.append("\n  "+detail)),
+                ()->!workflowLive.getAsBoolean());
+            if(!run.reason.isEmpty())report.append(" · ").append(run.reason);
+            for(BoundedWorkflow.Outcome outcome:run.outcomes){
                 boolean panel=outcome.step.kind.leavesApp();
                 report.append("\n").append(outcome.status==BoundedWorkflow.Status.DONE?
                     panel?"Opened: ":"Done: ":outcome.status==BoundedWorkflow.Status.FAILED?"Couldn’t complete: ":"Skipped: ")

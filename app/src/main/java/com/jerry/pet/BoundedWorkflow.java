@@ -79,20 +79,17 @@ final class BoundedWorkflow {
         for(Step step:steps)labels.add(step.label());
         return Collections.unmodifiableList(labels);
     }
+    static final class Report {
+        final List<Outcome> outcomes;
+        final String reason;
+        Report(List<Outcome> outcomes,String reason){
+            this.outcomes=Collections.unmodifiableList(new ArrayList<>(outcomes));this.reason=reason;
+        }
+    }
     /** Call only from the positive button of the matching immutable plan's preview. */
-    List<Outcome> runConfirmed(Action action,BooleanSupplier cancelled){
+    Report runConfirmed(Action action,BooleanSupplier cancelled){
         Objects.requireNonNull(action);Objects.requireNonNull(cancelled);
         if(!consumed.compareAndSet(false,true))throw new IllegalStateException("Plan already used; review again.");
-        List<Outcome> results=new ArrayList<>();
-        boolean stop=false;
-        for(Step step:steps){
-            if(stop||cancelled.getAsBoolean()){stop=true;results.add(new Outcome(step,Status.SKIPPED));continue;}
-            boolean ok;
-            try{ok=action.perform(step);}
-            catch(RuntimeException failure){ok=false;}
-            results.add(new Outcome(step,ok?Status.DONE:Status.FAILED));
-            stop=!ok;
-        }
-        return Collections.unmodifiableList(results);
+        return GraphWorkflowEngine.run(steps,action,cancelled);
     }
 }
