@@ -52,3 +52,13 @@ assert 'put("allow_fallbacks",false)' in network
 assert "api.groq.com" not in network and "generativelanguage.googleapis.com" not in network
 assert not (src/"CloudGemini.java").exists()
 print("Only OpenRouter Free; zero-price limits, no cloud fallback")
+
+# Removing a saved routine is inline, explicitly confirmed, keyed by ID, and does not stop timers.
+remove_view=orb.split("private void confirmRemove",1)[1].split("private EditText",1)[0]
+remove_store=body("RoutineStore").split("String remove",1)[1].split("String save",1)[0]
+assert 'button("Keep routine"' in remove_view and 'button("Remove routine"' in remove_view
+assert "store.remove(r.id)" in remove_view and "routines.remove(r.id)" in body("RoutineActivity")
+assert "row.id.equals(id)" in remove_store and "RoutineShortcutActivity.disable(context,id)" in remove_store
+assert "TimerBell" not in remove_view+remove_store
+assert "chat.showInline(page)" in remove_view
+print("Orb routine removal: confirm, scope by ID, preserve running timers")

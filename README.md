@@ -1,5 +1,9 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.2.4: Manage saved routines in the floating companion
+
+Open **Tools → Teach or run a routine → Review routine** to preview, edit, or remove it without opening Dashboard. Removal requires a separate confirmation, disables the pinned shortcut, and leaves running timers alone.
+
 ## Friday 8.2.3: Automatic Free routing and live model catalog
 
 Turn on **Automatically use OpenRouter for eligible hard requests** once in Dashboard to remove the per-message cloud prompt. Use **Ask OpenRouter: …** for an explicit one-off request. Requests with a screenshot, a sensitive-text flag, or phone actions do not auto-route to cloud; approved workflow execution is unchanged. The app sends only eligible current text.

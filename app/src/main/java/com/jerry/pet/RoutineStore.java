@@ -39,6 +39,14 @@ final class RoutineStore {
         return prefs().edit().putString(KEY,a.toString()).commit();
     }
 
+    String remove(String id){
+        List<RoutineSpec> rows=read();
+        if(!rows.removeIf(row->row.id.equals(id)))return "This routine was already removed.";
+        if(!store(rows))return "Couldn’t remove this routine.";
+        RoutineShortcutActivity.disable(context,id);
+        return null;
+    }
+
     String save(RoutineSpec item,boolean replacing){
         List<RoutineSpec> rows=read();
         boolean present=false;

@@ -55,9 +55,8 @@ public final class RoutineActivity extends Activity  implements ProfileScope.Own
             button("Delete "+r.name,()->new AlertDialog.Builder(this).setTitle("Delete "+r.name+"?")
                 .setMessage("This removes the saved routine, not any timer that is already running.")
                 .setPositiveButton("Delete",(d,w)->{
-                    List<RoutineSpec> rows=routines.read();
-                    rows.removeIf(x->RoutineSpec.key(x.name).equals(RoutineSpec.key(r.name)));
-                    if(routines.store(rows)){RoutineShortcutActivity.disable(this,r.id);showLibrary();}else toast("Couldn’t save the change.");
+                    String failure=routines.remove(r.id);
+                    if(failure==null)showLibrary();else toast(failure);
                 }).setNegativeButton("Cancel",null).show());
         }
     }

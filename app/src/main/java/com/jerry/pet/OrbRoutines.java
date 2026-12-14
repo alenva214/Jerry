@@ -102,7 +102,9 @@ final class OrbRoutines {
     void library(){
         page("Routines",null);
         label("Bundle actions you use together. Friday previews them before it changes anything.",13);
-        for(RoutineSpec r:store.read()){
+        java.util.List<RoutineSpec> routines=store.read();
+        if(routines.isEmpty())label("No routines yet. Pick a template below or teach your own.",13);
+        for(RoutineSpec r:routines){
             card(r.name);
             label(summary(r),12);
             button("Review routine",()->preview(r));
@@ -179,6 +181,20 @@ final class OrbRoutines {
         if(r.jarvisTimer())button("Stop Friday timer",()->result.accept(TimerBell.cancel(c,r.timerName())?
             "Routine timer stopped.":"No active timer for this routine."));
         if(r.phoneTimer())label("Pause or cancel this timer in Phone Clock.",13);
+        button("Remove saved routine…",()->confirmRemove(r));
+        chat.showInline(page);
+    }
+    private void confirmRemove(RoutineSpec r){
+        page("Remove "+r.name+"?",()->preview(r));
+        label("This removes the saved routine and disables its Home screen shortcut. Running timers won’t stop.",13);
+        TextView note=label("",13);
+        button("Keep routine",()->preview(r));
+        button("Remove routine",()->{
+            String failure=store.remove(r.id);
+            if(failure!=null){note.setText(failure);return;}
+            library();
+            result.accept("Removed the routine "+r.name+".");
+        });
         chat.showInline(page);
     }
     private EditText field(String hint,int limit,int type){
