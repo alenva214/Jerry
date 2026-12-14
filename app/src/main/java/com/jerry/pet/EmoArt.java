@@ -11,6 +11,11 @@ final class EmoArt {
     private final Path path=new Path();
     private static final LinearGradient SHELL=new LinearGradient(0,29,0,137,
         new int[]{0xfffcfaff,0xffe8e7f4,0xffa6aac8},null,Shader.TileMode.CLAMP);
+    private static final LinearGradient PEARL_SIDE=new LinearGradient(-7,-5,9,18,
+        new int[]{0xfffcfbff,0xffe8e7f4,0xffa0a5bf},new float[]{0,.48f,1},Shader.TileMode.CLAMP);
+    private static final LinearGradient CHEST=new LinearGradient(66,102,132,138,
+        new int[]{0xffb7b8cf,0xfff0f0fb,0xffabb0cb},new float[]{0,.51f,1},Shader.TileMode.CLAMP);
+    private static final LinearGradient SHOE=new LinearGradient(0,143,0,173,0xfff9f7ff,0xffb9c0da,Shader.TileMode.CLAMP);
     private static final LinearGradient SCREEN=new LinearGradient(0,38,0,108,0xff121c2e,0xff080f19,Shader.TileMode.CLAMP);
 
     void drawEnergy(Canvas c,int w,int h,long ms,Pose pose,int direction,LipTrack.Frame lip,boolean reduced){
@@ -32,7 +37,10 @@ final class EmoArt {
         foot(c,133-stride*7,153+Math.min(0,stride)*10,stride*8);
         int core=c.save();
         c.translate(stride*2,-lift*4+breath*.8f);
-        rounded(c,66,104,134,133,13,0xffa7a8c4);
+        round(c,65,104,135,137,15,CHEST);
+        outline(c,65,104,135,137,15,0xff9a9fb9,1f);
+        arm(c,68,120,-1,pose,t,stride,reduced);
+        arm(c,132,120,1,pose,t,stride,reduced);
         float tilt=(moving?stride*3.5f:pose==Pose.CURIOUS?4f:pose==Pose.DRAG?direction*5f:0);
         if(sleep)tilt=3;
         c.rotate(reduced?0:tilt,100,104);
@@ -46,7 +54,9 @@ final class EmoArt {
         rounded(c,177,66,181,86,2,0xffb3f5ff);
         round(c,27,26,173,123,32,SHELL);
         outline(c,27,26,173,123,32,0xffe9eaff,1.15f);
-        rounded(c,35,34,165,116,28,0xffb5bad2);
+        outline(c,30,28,170,121,30,0xfff9f7ff,2f);
+        rounded(c,35,37,165,119,28,0xff9a9fb9);
+        rounded(c,35,34,165,116,28,0xffc2c5dc);
         round(c,39,39,161,111,25,SCREEN);
         outline(c,39,39,161,111,25,0xff617596,1.15f);
         rounded(c,59,44,142,46,1,0xff27364e);
@@ -59,7 +69,13 @@ final class EmoArt {
             rounded(c,48,88,59,92,2,0xffaf74d1);
             rounded(c,141,88,152,92,2,0xffaf74d1);
         }
-        if(talking){
+        if(pose==Pose.WINK||pose==Pose.LAUGH||(talking&&lip!=null&&lip.shape==LipTrack.Shape.TONGUE)){
+            float chuckle=reduced?0:pose==Pose.LAUGH?Math.abs(sin(t*13))*2:0;
+            rounded(c,91,92,110,103+chuckle,6,0xff19283d);
+            outline(c,91,92,110,103+chuckle,6,CYAN,1.55f);
+            rounded(c,98,97,107,106+chuckle,4.6f,0xfff588b8);
+            rounded(c,100,98,105,100+chuckle,1,0xffffc2dd);
+        }else if(talking){
             float depth=3+10*talk;
             rounded(c,92,95-depth*.2f,108,98+depth*.55f,5,CYAN);
         }else if(sleep)rounded(c,95,97,105,99,1,0xff668fc4);
@@ -76,12 +92,36 @@ final class EmoArt {
         c.restoreToCount(mark);
     }
 
+    private void arm(Canvas c,float x,float y,int side,Pose pose,float t,float stride,boolean reduced){
+        float reach=12,height=17,twist=0;
+        if(pose==Pose.WAVE&&side>0){reach=44;height=-25;twist=reduced?-19:-19+sin(t*11)*28;}
+        else if(pose==Pose.CHEER||pose==Pose.HOP){reach=37;height=-12;twist=reduced?0:sin(t*8)*11;}
+        else if(pose==Pose.SHY||pose==Pose.LOVE){reach=-11;height=10;twist=side*-19;}
+        else if(pose==Pose.POINT&&side>0){reach=36;height=2;twist=-71;}
+        else if(pose==Pose.SHRUG){reach=22;height=-1;twist=-26;}
+        else if(pose==Pose.THINK&&side>0){reach=12;height=-12;twist=-17;}
+        else if(pose==Pose.STRETCH){reach=36;height=5;twist=-63;}
+        else if(pose==Pose.DRAG){reach=16;height=11;twist=-24;}
+        else if(pose==Pose.WALK||pose==Pose.RUN||pose==Pose.SNEAK){reach=12+side*stride*3;height=13-side*stride*5;twist=side*stride*13;}
+        int layer=c.save();c.translate(x,y);c.scale(side,1);
+        float hx=reach,hy=height;
+        stroke(0xff838caa,10);c.drawLine(0,0,hx,hy,paint);
+        stroke(0xffdfe0ee,6.2f);c.drawLine(0,-1,hx,hy-1,paint);
+        c.translate(hx,hy);c.rotate(twist);
+        round(c,-7,-8,7,9,5.8f,PEARL_SIDE);
+        outline(c,-7,-8,7,9,5.8f,0xff969db6,1);
+        rounded(c,-3,-6,4,-4,1,0xfffefcff);
+        rounded(c,-3,4,3,5.6f,.8f,0xff86cfde);
+        c.restoreToCount(layer);
+    }
+
     private void foot(Canvas c,float x,float y,float tilt){
         int layer=c.save();c.rotate(tilt,x,y+3);
         rounded(c,x-15,y-41,x+15,y+10,12,0xffa9aec9);
         rounded(c,x-11,y-41,x+10,y+9,10,0xffececf8);
         rounded(c,x-25,y-3,x+25,y+20,11,0xff8ca6c1);
-        rounded(c,x-24,y-6,x+24,y+15,10,0xfff2f1fa);
+        round(c,x-24,y-6,x+24,y+15,10,SHOE);
+        rounded(c,x-18,y-4,x+18,y-2,1,0xfffdfaff);
         rounded(c,x-21,y+14,x+21,y+18,2,0xff9de9f3);
         rounded(c,x-2,y-9,x+2,y-2,2,0xff8ee9f3);
         c.restoreToCount(layer);

@@ -29,6 +29,11 @@ final class NativeClockCommand {
             if(ampm!=null)h=h%12+(ampm.equals("pm")?12:0);
             return new NativeClockCommand(Kind.ALARM,h,m,0);
         }
+        // Keep unqualified timers local. Accept only explicit Clock destination suffixes.
+        Matcher guided=Pattern.compile("^guide me to (?:set|start) (?:a )?timer for (.+)$").matcher(text);
+        if(guided.matches())text="phone timer for "+guided.group(1);
+        Matcher routed=Pattern.compile("^(?:(?:set|start) )?(?:a )?timer (?:for )?(.+) (?:in|on) (?:the )?(?:phone )?clock(?: app)?$").matcher(text);
+        if(routed.matches())text="phone timer for "+routed.group(1);
         Matcher timer=TIMER.matcher(text);
         if(!timer.matches())return null;
         String duration=timer.group(1);

@@ -760,15 +760,15 @@ public final class PetService extends Service {
         if(memory!=null){nextArchiveTurn=null;deliverMemory(memory);return;}
         archiveRequest(raw);
         touch();
+        if(NativeClockCommand.parse(raw)!=null){
+            try{startActivity(NativeClockActivity.launch(this,raw));}
+            catch(RuntimeException e){hint("Open the phone Clock action in the Dashboard.");}
+            return;
+        }
         String goal=GuideTarget.request(raw);
         if(goal!=null){
             if(goal.isEmpty())reply("Tell me what you’re looking for. Try Guide me to Wi-Fi.");
             else requestScreen(goal);
-            return;
-        }
-        if(NativeClockCommand.parse(raw)!=null){
-            try{startActivity(NativeClockActivity.launch(this,raw));}
-            catch(RuntimeException e){hint("Open the phone Clock action in the Dashboard.");}
             return;
         }
         String routine=RoutineSpec.request(raw);

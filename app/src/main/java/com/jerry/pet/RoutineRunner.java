@@ -29,7 +29,7 @@ final class RoutineRunner {
         if(r.phoneTimer()){
             try{
                 c.startActivity(NativeClockActivity.routineTimer(c,r.minutes));
-                outcomes.add("Sent a "+r.minutes+"-minute request to Phone Clock. Check Clock for the countdown.");
+                outcomes.add("Opened the "+r.minutes+"-minute Phone Clock handoff. Check Clock for the countdown.");
             }catch(RuntimeException e){outcomes.add("Couldn’t send the timer request to Phone Clock.");}
             return String.join("\n",outcomes);
         }

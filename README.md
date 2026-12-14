@@ -1,5 +1,11 @@
 # EMO · offline Android desk-robot companion
 
+## EMO 8.0.2 preview
+
+- EMO retains the pearl-white shell and cyan face, with shaded articulated arms, expressive hand poses, a playful tongue, and more visible depth on the visor and feet. It still uses native 2D drawing with perspective-like shading, not a full 3D model.
+- Try **“Guide me to set a timer for four minutes.”** EMO reviews a four-minute phone Clock request directly, without guessing the home screen or pressing buttons. If Clock shows a draft, tap **Start**. EMO does not report a running countdown it cannot verify. Other visual guide requests still use the existing screen-consent path.
+- The installed offline Android voice remains the default. No LivingAI audio or new voice model is bundled.
+
 ## EMO 8.0.1: two-dimensional walking
 
 EMO enters and leaves along diagonal, curved paths. Say or type **Explore the screen** to see it walk to another part of the display, or **Move here** to show it an exact spot. Only EMO’s own overlay moves; it doesn’t tap or read apps. Reduced Motion still skips travel animations.
