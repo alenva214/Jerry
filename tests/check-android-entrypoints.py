@@ -40,3 +40,15 @@ assert assistant_route.index('ACTION_VOICE_INPUT_SETTINGS')<assistant_route.inde
 assert 'startActivity(new Intent(action))' in assistant_route and 'ActivityNotFoundException|SecurityException' in assistant_route
 assert 'Open digital assistant settings' in settings
 print('Default assistant: public settings route, OEM fallbacks, no automatic role change')
+
+runner=(java/'RoutineRunner.java').read_text()
+assert runner.index('if(r.phoneTimer()){')<runner.index('if(r.jarvisTimer()){')
+assert 'NativeClockActivity.routineTimer(c,r.minutes)' in runner and 'No timer was requested' in runner
+assert 'sendToClock(timerRequest(minutes*60))' in clock and 'AlarmClock.ACTION_SET_TIMER' in clock
+assert 'if(r.jarvisTimer())button("Stop Jarvis timer"' in panel
+print('Routine timer: Phone Clock receives duration; no duplicate Jarvis timer or false Clock confirmation')
+
+assert 'DeviceControls.run(c,"Set media volume to "' in runner
+assert 'button("Study sprint · Checklist + 25 min"' in panel and 'button("Quiet work · Media + phone settings"' in panel
+assert 'j.optInt("volume",-1)' in (java/'RoutineStore.java').read_text()
+print("Routine workshop: no auto-run templates, reviewed media, existing routine compatibility")

@@ -1,5 +1,11 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 7.2.1: routine workshop and timer fix
+
+Choose a duration and **Phone Clock** in a routine to request a countdown in your built-in Clock. Confirm in Clock if your phone asks. Choosing another screen or no screen instead uses a Jarvis timer (say **List my timers**). **Phone Clock** with no duration just opens Clock.
+
+The orb workshop includes **Study sprint** and **Quiet work** starter templates, optional media volume, clearer previews, and a report for each action attempted. Templates are editable drafts, never auto-run. The workflow review pattern was inspired by [Cue](https://github.com/Rujul-Rumale/Cue); Jarvis does not import its code or permissions.
+
 ## Jarvis 7.2: floating tools, opt-in wake, and assistant settings
 
 - Tap the floating orb, then **≡ → Teach or run a routine**. Choose a checklist, timer, or supported screen visually, save, and review the exact steps. Existing routines stay available; voiced and typed `Run routine <name>` open the same in-orb review. The full Dashboard still supports pinning and deleting routines.

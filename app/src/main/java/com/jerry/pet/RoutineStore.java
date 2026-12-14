@@ -20,7 +20,7 @@ final class RoutineStore {
                     JSONObject j=rows.getJSONObject(i);
                     String name=j.getString("name");
                     result.add(new RoutineSpec(j.optString("id",RoutineSpec.legacyId(name)),name,j.optString("timer",name),j.getBoolean("checklist"),
-                        j.getInt("minutes"),RoutineSpec.Target.valueOf(j.getString("target"))));
+                        j.getInt("minutes"),RoutineSpec.Target.valueOf(j.getString("target")),j.optInt("volume",-1)));
                 }catch(RuntimeException|JSONException ignored){}
             }
         }catch(JSONException ignored){}
@@ -34,7 +34,7 @@ final class RoutineStore {
         JSONArray a=new JSONArray();
         try{
             for(RoutineSpec r:rows)a.put(new JSONObject().put("id",r.id).put("timer",r.timerLabel).put("name",r.name).put("checklist",r.checklist)
-                .put("minutes",r.minutes).put("target",r.target.name()));
+                .put("minutes",r.minutes).put("target",r.target.name()).put("volume",r.volume));
         }catch(JSONException e){return false;}
         return prefs().edit().putString(KEY,a.toString()).commit();
     }

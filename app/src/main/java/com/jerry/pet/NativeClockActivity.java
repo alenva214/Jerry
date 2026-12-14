@@ -19,9 +19,19 @@ import java.util.Map;
 /** A private, reviewed bridge to the phone's system Clock app. */
 public final class NativeClockActivity extends Activity {
     private static final String EXTRA="com.jerry.pet.explicit_clock_request";
+    private static final String ROUTINE_MINUTES="com.jerry.pet.reviewed_routine_minutes";
+    static Intent routineTimer(Context c,int minutes){
+        if(minutes<1||minutes>120)throw new IllegalArgumentException("Invalid routine timer");
+        return new Intent(c,NativeClockActivity.class).putExtra(ROUTINE_MINUTES,minutes).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
     static Intent launch(Context c,String raw){return new Intent(c,NativeClockActivity.class).putExtra(EXTRA,raw).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        if(getIntent().hasExtra(ROUTINE_MINUTES)){
+            int minutes=getIntent().getIntExtra(ROUTINE_MINUTES,0);
+            if(state!=null||minutes<1||minutes>120){finish();return;}
+            sendToClock(timerRequest(minutes*60));return;
+        }
         String text=getIntent().getStringExtra(EXTRA);
         NativeClockCommand cmd=NativeClockCommand.parse(text);
         if(cmd==null||cmd.kind==NativeClockCommand.Kind.PICK){
@@ -30,14 +40,16 @@ public final class NativeClockActivity extends Activity {
         }else if(cmd.kind==NativeClockCommand.Kind.SHOW)sendToClock(new Intent(AlarmClock.ACTION_SHOW_ALARMS));
         else if(cmd.kind==NativeClockCommand.Kind.ALARM)alarm(cmd.hour,cmd.minute);
         else if(cmd.kind==NativeClockCommand.Kind.TIMER){
-            Intent timer=new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH,cmd.seconds)
-                .putExtra(AlarmClock.EXTRA_SKIP_UI,false);
-            review("Start a phone timer?",TimerBook.remaining(cmd.seconds*1000L),timer);
+            review("Start a phone timer?",TimerBook.remaining(cmd.seconds*1000L),timerRequest(cmd.seconds));
         }else{
             new AlertDialog.Builder(this).setTitle("Phone Clock")
                 .setMessage("Say “Phone alarm at 7:30 am” or “Phone timer for 5 minutes.” Use AM/PM or a 24-hour time with minutes.")
                 .setPositiveButton("Close",(d,w)->finish()).setOnCancelListener(d->finish()).show();
         }
+    }
+    private static Intent timerRequest(int seconds){
+        return new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH,seconds)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI,false);
     }
     private void alarm(int h,int m){
         Calendar time=Calendar.getInstance();time.set(Calendar.HOUR_OF_DAY,h);time.set(Calendar.MINUTE,m);

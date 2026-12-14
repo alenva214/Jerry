@@ -48,7 +48,7 @@ public final class RoutineActivity extends Activity {
             button("Preview "+r.name,()->preview(r));
             button("Edit "+r.name,()->edit(r));
             button("Add "+r.name+" to Home screen",()->pin(r));
-            if(r.minutes>0)button("Stop timer for "+r.name,()->toast(TimerBell.cancel(this,r.timerName())?"Routine timer stopped.":"No active timer for this routine."));
+            if(r.jarvisTimer())button("Stop Jarvis timer for "+r.name,()->toast(TimerBell.cancel(this,r.timerName())?"Routine timer stopped.":"No active timer for this routine."));
             button("Delete "+r.name,()->new AlertDialog.Builder(this).setTitle("Delete "+r.name+"?")
                 .setMessage("This removes the saved routine, not any timer that is already running.")
                 .setPositiveButton("Delete",(d,w)->{
@@ -67,6 +67,9 @@ public final class RoutineActivity extends Activity {
         CheckBox checklist=new CheckBox(this);checklist.setText("Show my checklist first");form.addView(checklist);
         EditText duration=new EditText(this);duration.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         duration.setHint("Timer minutes (0 to skip)");duration.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(3)});form.addView(duration);
+        EditText volume=new EditText(this);
+        volume.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        volume.setHint("Media volume 0–100% (optional)");form.addView(volume);
         Spinner spinner=new Spinner(this);
         RoutineSpec.Target[] targets=RoutineSpec.Target.values();
         String[] names=Arrays.stream(targets).map(t->t.label).toArray(String[]::new);
@@ -74,6 +77,7 @@ public final class RoutineActivity extends Activity {
         choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(choices);form.addView(spinner);
         if(existing!=null){
             name.setText(existing.name);checklist.setChecked(existing.checklist);
+            if(existing.volume>=0)volume.setText(Integer.toString(existing.volume));
             duration.setText(String.valueOf(existing.minutes));spinner.setSelection(existing.target.ordinal());
 
         }
@@ -85,11 +89,11 @@ public final class RoutineActivity extends Activity {
                 String title=name.getText().toString();
                 RoutineSpec r=new RoutineSpec(existing==null?UUID.randomUUID().toString():existing.id,
                     title,existing==null?title:existing.timerLabel,checklist.isChecked(),
-                    text.isEmpty()?0:Integer.parseInt(text),targets[spinner.getSelectedItemPosition()]);
+                    text.isEmpty()?0:Integer.parseInt(text),targets[spinner.getSelectedItemPosition()],volume.length()==0?-1:Integer.parseInt(volume.getText().toString()));
                 String error=routines.save(r,existing!=null);
                 if(error==null){dialog.dismiss();showLibrary();}
                 else name.setError(error);
-            }catch(IllegalArgumentException e){toast("Use a name, at least one step, and 0 to 120 timer minutes.");}
+            }catch(IllegalArgumentException e){toast("Pick at least one step. Timer: 0–120 minutes. Volume: 0–100%.");}
         }));
         dialog.show();
     }

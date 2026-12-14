@@ -14,6 +14,11 @@ public final class RoutineSpecTest {
         check(renamed.id.equals(prior.id)&&renamed.timerName().equals(prior.timerName()));
         check(!prior.id.equals(new RoutineSpec("Morning",true,0,RoutineSpec.Target.NONE).id));
         check(RoutineSpec.validId(RoutineSpec.legacyId("Before")));
+        RoutineSpec phone = new RoutineSpec("Tea",false,5,RoutineSpec.Target.CLOCK);
+        RoutineSpec local = new RoutineSpec("Focus",false,25,RoutineSpec.Target.NONE);
+        RoutineSpec open = new RoutineSpec("Clock",false,0,RoutineSpec.Target.CLOCK);
+        if(!phone.phoneTimer()||phone.jarvisTimer()||local.phoneTimer()||!local.jarvisTimer()
+            ||open.phoneTimer()||open.jarvisTimer())throw new AssertionError("Routine timer routing");
         System.out.println("Routine exact opt-in grammar and allowlisted steps passed");
     }
     private static void check(boolean value){if(!value)throw new AssertionError();}
