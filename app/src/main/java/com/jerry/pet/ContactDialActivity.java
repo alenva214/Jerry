@@ -9,6 +9,9 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import android.telecom.TelecomManager;
+import android.telephony.TelephonyManager;
 import android.provider.ContactsContract;
 import android.provider.ContactsContract.CommonDataKinds.Phone;
 import android.view.WindowManager;
@@ -18,11 +21,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 
-/** No call access: open Android's dialer, where the user decides whether to call. */
+/** A single, explicitly reviewed outgoing call or the Android dialer. */
 public final class ContactDialActivity extends Activity {
     private static final String QUERY="com.jerry.pet.CONTACT_QUERY";
-    private static final int PERMISSION=1,PICK=2;
+    private static final int PERMISSION=1,PICK=2,CALL_PERMISSION=3;
     private int pending;
+    private boolean submitted;
+    private String reviewNumber,reviewLabel;
     private String name;
     private AlertDialog dialog;
 
@@ -35,14 +40,18 @@ public final class ContactDialActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         ContactCommand command=ContactCommand.parse(getIntent().getStringExtra(QUERY));
         pending=state==null?0:state.getInt("pending");
-        if(command.kind==ContactCommand.Kind.NUMBER){dial(command.target);return;}
+        reviewNumber=state==null?null:state.getString("review_number");
+        reviewLabel=state==null?null:state.getString("review_label");
+        if(pending==CALL_PERMISSION)return;
+        if(reviewNumber!=null){reviewCall(reviewLabel,reviewNumber);return;}
+        if(command.kind==ContactCommand.Kind.NUMBER){reviewCall(null,command.target);return;}
         if(command.kind!=ContactCommand.Kind.NAME){fail("Say Call followed by a contact name or ordinary phone number.");return;}
         name=command.target;
         if(pending!=0)return;
         if(checkSelfPermission(Manifest.permission.READ_CONTACTS)==PackageManager.PERMISSION_GRANTED)lookup();
         else consent();
     }
-    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("pending",pending);}
+    @Override protected void onSaveInstanceState(Bundle state){super.onSaveInstanceState(state);state.putInt("pending",pending);state.putString("review_number",reviewNumber);state.putString("review_label",reviewLabel);}
     @Override protected void onDestroy(){if(dialog!=null)dialog.dismiss();super.onDestroy();}
 
     private void consent(){
@@ -64,6 +73,12 @@ public final class ContactDialActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){
         super.onRequestPermissionsResult(request,permissions,results);
+        if(request==CALL_PERMISSION){
+            pending=0;
+            // A permission result may update the screen, but it never places a call.
+            reviewCall(reviewLabel,reviewNumber);
+            return;
+        }
         if(request!=PERMISSION)return;
         pending=0;
         if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)lookup();
@@ -89,7 +104,7 @@ public final class ContactDialActivity extends Activity {
             }catch(RuntimeException ignored){}
             String number=selected;
             runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){
-                if(number==null)fail("The picker didn’t return a single ordinary phone number.");else dial(number);
+                if(number==null)fail("The picker didn’t return a single ordinary phone number.");else reviewCall("Selected contact",number);
             }});
         },"JARVIS selected contact").start();
     }
@@ -134,21 +149,65 @@ public final class ContactDialActivity extends Activity {
         if(matches.isEmpty()){offerPicker("No exact contact name with an ordinary phone number was found.");return;}
         if(matches.size()==1){
             Match one=matches.get(0);
-            dialog=new AlertDialog.Builder(this).setTitle("Review contact").setMessage(one.label)
-                .setPositiveButton("Open dialer",(d,w)->dial(one.number))
-                .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
+            reviewCall(one.label,one.number);
             return;
         }
         CharSequence[] labels=new CharSequence[matches.size()];
         for(int i=0;i<labels.length;i++)labels[i]=matches.get(i).label;
         dialog=new AlertDialog.Builder(this).setTitle("Choose the contact number")
-            .setItems(labels,(d,i)->dial(matches.get(i).number)).setNegativeButton("Cancel",(d,w)->finish())
+            .setItems(labels,(d,i)->reviewCall(matches.get(i).label,matches.get(i).number)).setNegativeButton("Cancel",(d,w)->finish())
             .setNeutralButton("Use contacts picker",(d,w)->pick()).setOnCancelListener(d->finish()).show();
     }
     private void offerPicker(String message){
         dialog=new AlertDialog.Builder(this).setTitle("Find a phone number").setMessage(message)
             .setPositiveButton("Pick a contact",(d,w)->pick()).setNegativeButton("Cancel",(d,w)->finish())
             .setOnCancelListener(d->finish()).show();
+    }
+
+    private boolean canCall(String number){
+        if(Build.VERSION.SDK_INT<29||!DirectCallPolicy.ordinary(number))return false;
+        try{
+            TelephonyManager telephony=getSystemService(TelephonyManager.class);
+            return telephony!=null&&getSystemService(TelecomManager.class)!=null&&
+                !telephony.isEmergencyNumber(number);
+        }catch(RuntimeException unavailable){return false;}
+    }
+
+    private void reviewCall(String label,String value){
+        String number=value==null?null:ContactCommand.phoneNumber(value);
+        if(number==null){fail("There is no confirmed ordinary phone number.");return;}
+        reviewNumber=number;reviewLabel=label;
+        AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("Review phone call")
+            .setMessage((label==null?"":label+"\n")+number)
+            .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish());
+        if(!canCall(number)){
+            b.setMessage((label==null?"":label+"\n")+number+"\n\nThis number must be called from the phone app.")
+                .setPositiveButton("Open dialer",(d,w)->dial(number));
+        }else if(checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
+            b.setNeutralButton("Open dialer",(d,w)->dial(number));
+            b.setPositiveButton("Allow calls",(d,w)->{
+                pending=CALL_PERMISSION;
+                try{requestPermissions(new String[]{Manifest.permission.CALL_PHONE},CALL_PERMISSION);}
+                catch(RuntimeException e){pending=0;dial(number);}
+            });
+        }else{
+            b.setNeutralButton("Open dialer",(d,w)->dial(number));
+            b.setPositiveButton("Call now",(d,w)->placeReviewedCall(number));
+        }
+        dialog=b.show();
+    }
+
+    private void placeReviewedCall(String number){
+        if(submitted||isFinishing())return;
+        if(!number.equals(reviewNumber)||!canCall(number)||
+            checkSelfPermission(Manifest.permission.CALL_PHONE)!=PackageManager.PERMISSION_GRANTED){
+            dial(number);return;
+        }
+        submitted=true;
+        try{
+            getSystemService(TelecomManager.class).placeCall(Uri.fromParts("tel",number,null),new Bundle());
+            finish();
+        }catch(RuntimeException unavailable){dial(number);}
     }
 
     private void dial(String value){

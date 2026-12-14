@@ -20,30 +20,31 @@ final class LocalChatMedia {
     static final class Entry {
         final File file;
         final boolean audio;
-        final String kind;
+        final String kind,turn;
         final long time;
         Entry(File file){
             this.file=file;
             String[] parts=file.getName().split("_",3);
             audio="voice".equals(parts[0]);
             kind=audio?"Voice recording":"screen".equals(parts[0])?"Screenshot":"Shared image";
-            time=Long.parseLong(parts[1]);
+            time=Long.parseLong(parts[1]);turn=parts[2].substring(0,parts[2].lastIndexOf('.'));
         }
     }
     static boolean enabled(Context c){return c.getSharedPreferences("pet",0).getBoolean(KEY,false);}
 
-    static boolean saveVoice(Context c,String id,short[] pcm,int count,int rate){
-        return save(c,id,"voice","wav",4L*1024*1024,out->RawChatWav.write(out,pcm,count,rate));
+    static String newTurn(){return UUID.randomUUID().toString();}
+    static boolean saveVoice(Context c,String id,String turn,short[] pcm,int count,int rate){
+        return save(c,id,turn,"voice","wav",4L*1024*1024,out->RawChatWav.write(out,pcm,count,rate));
     }
-    static boolean saveScreenshot(Context c,String id,Bitmap image){
+    static boolean saveScreenshot(Context c,String id,String turn,Bitmap image){
         if(image==null||image.isRecycled()||(long)image.getWidth()*image.getHeight()>PIXEL_LIMIT)return false;
-        return save(c,id,"screen","png",IMAGE_LIMIT,out->{
+        return save(c,id,turn,"screen","png",IMAGE_LIMIT,out->{
             if(!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Cannot encode screenshot");
         });
     }
-    static boolean saveSelected(Context c,String id,Uri uri){
+    static boolean saveSelected(Context c,String id,String turn,Uri uri){
         if(uri==null||!"content".equals(uri.getScheme()))return false;
-        return save(c,id,"image","img",IMAGE_LIMIT,out->{
+        return save(c,id,turn,"image","img",IMAGE_LIMIT,out->{
             try(InputStream in=c.getContentResolver().openInputStream(uri)){
                 if(in==null)throw new IOException("Image unavailable");
                 byte[] bytes=new byte[16_384];
@@ -72,7 +73,7 @@ final class LocalChatMedia {
     }
 
     private interface Writer{void write(OutputStream out)throws IOException;}
-    private static boolean save(Context c,String id,String kind,String extension,long max,Writer writer){
+    private static boolean save(Context c,String id,String turn,String kind,String extension,long max,Writer writer){
         if(!enabled(c)||id==null)return false;
         synchronized(MUTEX){
             File dir=directory(c,id);
@@ -81,7 +82,8 @@ final class LocalChatMedia {
             long room=TOTAL_LIMIT-used(root(c));
             long allowed=Math.min(room,max);
             if(allowed<64)return false;
-            String name=kind+"_"+System.currentTimeMillis()+"_"+UUID.randomUUID()+"."+extension;
+            String fileTurn=turn!=null&&turn.matches(THREAD)?turn:newTurn();
+            String name=kind+"_"+System.currentTimeMillis()+"_"+fileTurn+"."+extension;
             File draft=new File(dir,name+".part");
             try{
                 try(OutputStream file=new BufferedOutputStream(new FileOutputStream(draft));

@@ -22,7 +22,7 @@ print("Mic boundary: tile summons without capture; private one-shot mic service"
 permissions = {el.get(android + "name") for el in manifest.findall("uses-permission")
                if el.get("{http://schemas.android.com/tools}node") != "remove"}
 for unexpected in ("android.permission.INTERNET", "android.permission.SEND_SMS",
-                   "android.permission.CALL_PHONE", "android.permission.READ_CALENDAR",
+                   "android.permission.READ_CALENDAR",
                    "android.permission.WRITE_CALENDAR"):
     assert unexpected not in permissions, f"Unexpected permission: {unexpected}"
 pet = (sources / "PetService.java").read_text()
@@ -77,6 +77,8 @@ print("Device control boundary: scoped voice commands and Android-owned privacy/
 assert by_name[".ContactDialActivity"].get(android + "exported") == "false"
 dial = (sources / "ContactDialActivity.java").read_text()
 assert "Intent.ACTION_DIAL" in dial and "Intent.ACTION_CALL" not in dial
+assert "TelecomManager.class).placeCall" in dial and "telephony.isEmergencyNumber" in dial
+assert 'setPositiveButton("Call now"' in dial
 assert by_name[".PointTapSetupActivity"].get(android + "exported") == "false"
 assert by_name[".PointTapService"].get(android + "permission") == "android.permission.BIND_ACCESSIBILITY_SERVICE"
 tap = (sources / "PointTapService.java").read_text()

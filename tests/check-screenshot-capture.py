@@ -16,7 +16,7 @@ assert "Objects.equals(requestedThread,PetService.activeChatId())" in service
 assert "requestedThread!=null&&LocalChatMedia.enabled(this)" in service
 assert "pet.isScreenRequest(request)" in service
 assert "finally{original.recycle();}" in service
-assert "if(LocalChatMedia.enabled(application))LocalChatMedia.saveScreenshot(application,thread,original);" in service
+assert "if(LocalChatMedia.enabled(application))LocalChatMedia.saveScreenshot(application,thread,turn,original);" in service
 geometry = one[one.index("final class CaptureDimensions {"):]
 body = """
 public class CaptureSizeTest {

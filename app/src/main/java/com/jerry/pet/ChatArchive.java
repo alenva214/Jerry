@@ -13,18 +13,19 @@ final class ChatArchive extends SQLiteOpenHelper {
         if(instance==null)instance=new ChatArchive(c.getApplicationContext());
         return instance;
     }
-    private ChatArchive(Context c){super(c,"assistant-chats.db",null,1);}
+    private ChatArchive(Context c){super(c,"assistant-chats.db",null,2);}
     @Override public void onConfigure(SQLiteDatabase db){db.setForeignKeyConstraintsEnabled(true);}
     @Override public void onCreate(SQLiteDatabase db){
         db.execSQL("CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, overlay INTEGER NOT NULL, "+
             "created INTEGER NOT NULL, updated INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0, auto_title INTEGER NOT NULL DEFAULT 1)");
         db.execSQL("CREATE TABLE messages (sequence INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT NOT NULL "+
-            "REFERENCES chats(id) ON DELETE CASCADE, user INTEGER NOT NULL, body TEXT NOT NULL)");
+            "REFERENCES chats(id) ON DELETE CASCADE, user INTEGER NOT NULL, body TEXT NOT NULL, turn TEXT)");
         db.execSQL("CREATE INDEX messages_chat ON messages(chat_id, sequence)");
         db.execSQL("CREATE INDEX chats_recent ON chats(updated, created)");
     }
     @Override public void onUpgrade(SQLiteDatabase db,int oldVersion,int newVersion){
-        throw new IllegalStateException("No chat database migration for this version.");
+        if(oldVersion==1&&newVersion==2)db.execSQL("ALTER TABLE messages ADD COLUMN turn TEXT");
+        else throw new IllegalStateException("Unsupported chat database migration");
     }
     static final class ThreadInfo {
         final String id,title;
@@ -35,8 +36,10 @@ final class ChatArchive extends SQLiteOpenHelper {
         }
     }
     static final class Message {
-        final boolean user;final String text;
-        Message(boolean user,String text){this.user=user;this.text=text;}
+        final boolean user;final String text,turn;final long sequence;
+        Message(boolean user,String text,long sequence,String turn){
+            this.user=user;this.text=text;this.sequence=sequence;this.turn=turn;
+        }
     }
     static String create(Context c,boolean overlay){
         String id=UUID.randomUUID().toString();
@@ -70,13 +73,14 @@ final class ChatArchive extends SQLiteOpenHelper {
     static List<Message> read(Context c,String id){
         ArrayList<Message> result=new ArrayList<>();
         if(id==null)return result;
-        try(Cursor r=store(c).getReadableDatabase().query("messages",new String[]{"user","body"},
+        try(Cursor r=store(c).getReadableDatabase().query("messages",new String[]{"user","body","sequence","turn"},
                 "chat_id=?",new String[]{id},null,null,"sequence ASC")){
-            while(r.moveToNext())result.add(new Message(r.getInt(0)!=0,r.getString(1)));
+            while(r.moveToNext())result.add(new Message(r.getInt(0)!=0,r.getString(1),r.getLong(2),r.getString(3)));
         }
         return result;
     }
-    static void append(Context c,String id,boolean user,String value){
+    static void append(Context c,String id,boolean user,String value){append(c,id,user,value,null);}
+    static void append(Context c,String id,boolean user,String value,String turn){
         String clean=ChatHistoryText.message(value);
         if(id==null||clean.isEmpty())return;
         SQLiteDatabase db=store(c).getWritableDatabase();
@@ -89,6 +93,7 @@ final class ChatArchive extends SQLiteOpenHelper {
             }
             ContentValues message=new ContentValues();
             message.put("chat_id",id);message.put("user",user?1:0);message.put("body",clean);
+            if(turn!=null)message.put("turn",turn);
             db.insertOrThrow("messages",null,message);
             ContentValues chat=new ContentValues();chat.put("updated",System.currentTimeMillis());
             if(user&&auto){chat.put("title",ChatHistoryText.title(clean));chat.put("auto_title",0);}

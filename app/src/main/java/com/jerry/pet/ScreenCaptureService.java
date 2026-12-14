@@ -65,7 +65,7 @@ public final class ScreenCaptureService extends Service {
             if(pet!=null&&pet==acceptedOwner&&pet.isScreenRequest(request))pet.finishScreen(request,null);
         }else{
             if(frame!=null&&frame.original!=null){
-                if(requestedThread!=null&&LocalChatMedia.enabled(this))enqueueSave(getApplicationContext(),requestedThread,frame.original);
+                if(requestedThread!=null&&LocalChatMedia.enabled(this))enqueueSave(getApplicationContext(),requestedThread,pet.screenshotTurn(request),frame.original);
                 else frame.original.recycle();
             }
             pet.finishScreen(request,frame==null?null:frame.vision);
@@ -73,11 +73,11 @@ public final class ScreenCaptureService extends Service {
         stopSelf();
     }
 
-    private static void enqueueSave(Context application,String thread,Bitmap original){
+    private static void enqueueSave(Context application,String thread,String turn,Bitmap original){
         try{
             new Thread(()->{
                 try{
-                    if(LocalChatMedia.enabled(application))LocalChatMedia.saveScreenshot(application,thread,original);
+                    if(LocalChatMedia.enabled(application))LocalChatMedia.saveScreenshot(application,thread,turn,original);
                 }catch(RuntimeException|OutOfMemoryError ignored){
                     // A storage error must not block the vision response.
                 }finally{original.recycle();}

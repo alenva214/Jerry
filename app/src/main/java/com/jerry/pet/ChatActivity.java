@@ -21,7 +21,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private static final String EXTRA="com.jerry.pet.MANUAL_THREAD";
     private static final String IMAGE_NOTE="\n[Image attached; not saved]";
     private static final String PREF="manual_chat_open";
-    private static final int PICK=74;
+    private static final int PICK=74,EXPORT=75;
     private static final int INK=0xff0b0907, SURFACE=0xff231c16, EDGE=0xff594133,
         WHITE=0xfffbf2e8, MUTED=0xffc7b09b, GOLD=0xffffbc73, USER=0xff31241a;
     private static final int MAX_TEXT=2200;
@@ -36,12 +36,13 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private EditText composer;
     private Button send;
     private String id;
-    private String pickThread;
+    private String pickThread,exportThread;
     private Bitmap image;
     private int selection;
     private boolean decodingImage,oldBusy,oldLive;
     private long revision=-1;
     private ChatArchive.ThreadInfo threadInfo;
+    private final Map<Long,View> messageRows=new HashMap<>();
     private MediaPlayer originalPlayer;
     private android.app.AlertDialog originalDialog;
     private Uri originalPickedUri;
@@ -71,7 +72,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         build();
         if(saved!=null){
             composer.setText(saved.getString("draft",""));
-            pickThread=saved.getString("pick");
+            pickThread=saved.getString("pick");exportThread=saved.getString("export");
         }
         remember();
         attachSharedDraft(getIntent());
@@ -97,7 +98,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     @Override protected void onSaveInstanceState(Bundle saved){
         saved.putString("thread",id);saved.putString("draft",composer.getText().toString());
-        saved.putString("pick",pickThread);super.onSaveInstanceState(saved);
+        saved.putString("pick",pickThread);saved.putString("export",exportThread);super.onSaveInstanceState(saved);
     }
     @Override protected void onStart(){super.onStart();ui.removeCallbacks(refresh);ui.post(refresh);}
     @Override protected void onResume(){super.onResume();if(id!=null)render(false);}
@@ -176,7 +177,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         title.setText("Jarvis");
         String mode=oldLive?"Live":threadInfo!=null&&threadInfo.overlay?"Floating":"On device";
         subtitle.setText(threadInfo==null?mode:mode+" · "+threadInfo.title);
-        messages.removeAllViews();
+        messages.removeAllViews();messageRows.clear();
         if(all.isEmpty()){
             LinearLayout hero=new LinearLayout(this);hero.setOrientation(1);hero.setGravity(Gravity.CENTER);
             hero.setPadding(dp(18),dp(34),dp(18),dp(22));
@@ -209,7 +210,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         View.OnLongClickListener actions=v->{messageActions(item.text);return true;};
         tile.setOnLongClickListener(actions);body.setOnLongClickListener(actions);
         LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-2,-2);
-        layout.gravity=item.user?Gravity.END:Gravity.START;layout.bottomMargin=dp(17);messages.addView(tile,layout);
+        layout.gravity=item.user?Gravity.END:Gravity.START;layout.bottomMargin=dp(17);messages.addView(tile,layout);messageRows.put(item.sequence,tile);
     }
     private void updateComposer(){
         if(send==null||id==null)return;
@@ -235,9 +236,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         Uri originalUri=picked&&LocalChatMedia.enabled(this)?originalPickedUri:null;originalPickedUri=null;
         if(!picked&&isLive())attached=ImageHold.snapshot();
         String earlier=ChatArchive.context(this,current);
-        ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question);
+        String turn=originalUri==null?null:LocalChatMedia.newTurn();
+        ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question,turn);
         image=null;composer.setText("");hideKeyboard();
-        generate(current,question,earlier,attached,originalUri);
+        generate(current,question,earlier,attached,originalUri,turn);
         render(true);
     }
     private boolean reserve(String current){
@@ -245,15 +247,15 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(BUSY.size()>=3){notice("Finish an existing reply first.");return false;}
         return BUSY.add(current);
     }
-    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri){
+    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn){
         Context app=getApplicationContext();
         BRAIN.execute(()->{
             try{
-                if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,originalUri)&&hasThread(app,thread))
+                if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
                     FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
                 String answer=GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
-                ChatArchive.append(app,thread,false,answer.trim());
+                ChatArchive.append(app,thread,false,answer.trim(),turn);
             }catch(Exception|LinkageError|OutOfMemoryError e){
                 if(hasThread(app,thread))FAILURES.put(thread,"Jarvis couldn’t finish offline. Check the model and try again.");
             }finally{
@@ -271,7 +273,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(last.text.endsWith(IMAGE_NOTE)){notice("Attach that image again to ask for another answer.");return;}
         if(!reserve(id))return;
         clearError(id);
-        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null);
+        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null,null);
         updateComposer();
     }
     private void clearError(String thread){FAILURES.remove(thread);}
@@ -285,6 +287,11 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     @Override protected void onActivityResult(int request,int code,Intent data){
         super.onActivityResult(request,code,data);
+        if(request==EXPORT){
+            String thread=exportThread;exportThread=null;
+            if(thread!=null&&code==RESULT_OK&&data!=null&&data.getData()!=null)writeTranscript(thread,data.getData());
+            return;
+        }
         if(request!=PICK)return;
         String thread=pickThread;pickThread=null;
         if(code!=RESULT_OK||data==null||data.getData()==null||!Objects.equals(id,thread))return;
@@ -376,17 +383,32 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     @Override public void onBackPressed(){if(drawer!=null)closeDrawer();else super.onBackPressed();}
     private void mediaHistory(){
-        List<LocalChatMedia.Entry> entries=LocalChatMedia.list(this,id);
+        String thread=id;
+        List<LocalChatMedia.Entry> entries=LocalChatMedia.list(this,thread);
         if(entries.isEmpty()){
-            new AlertDialog.Builder(this).setTitle("Saved media")
+            new AlertDialog.Builder(this).setTitle("Session replay")
                 .setMessage("No original recordings or screenshots are saved in this chat. Enable this for future captures in Dashboard → Chat storage.")
                 .setPositiveButton("Close",null).show();return;
         }
+        Map<String,ChatArchive.Message> replies=new HashMap<>();
+        for(ChatArchive.Message item:ChatArchive.read(this,thread))if(!item.user&&item.turn!=null)
+            replies.putIfAbsent(item.turn,item);
         DateFormat time=DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT);
-        String[] items=entries.stream().map(e->e.kind+" · "+time.format(new Date(e.time))).toArray(String[]::new);
-        new AlertDialog.Builder(this).setTitle("Saved media").setItems(items,(dialog,index)->{
-            if(entries.get(index).audio)openAudio(entries.get(index));
-            else openImage(entries.get(index));
+        String[] items=entries.stream().map(e->e.kind+" · "+time.format(new Date(e.time))+
+            (replies.containsKey(e.turn)?"  ›":"" )).toArray(String[]::new);
+        new AlertDialog.Builder(this).setTitle("Session replay").setItems(items,(dialog,index)->{
+            LocalChatMedia.Entry entry=entries.get(index);
+            ChatArchive.Message answer=replies.get(entry.turn);
+            Runnable open=()->{if(entry.audio)openAudio(entry);else openImage(entry);};
+            if(answer==null){open.run();return;}
+            new AlertDialog.Builder(this).setTitle(entry.kind)
+                .setMessage("Jarvis replied: "+ChatHistoryText.take(answer.text,170))
+                .setPositiveButton("Jump to reply",(v,w)->{
+                    if(!Objects.equals(thread,id))return;
+                    View row=messageRows.get(answer.sequence);
+                    if(row!=null){scroller.smoothScrollTo(0,row.getTop());row.announceForAccessibility("Linked Jarvis reply");}
+                }).setNeutralButton(entry.audio?"Play recording":"View image",(v,w)->open.run())
+                .setNegativeButton("Close",null).show();
         }).setNegativeButton("Close",null).show();
     }
     private void openAudio(LocalChatMedia.Entry entry){
@@ -464,14 +486,50 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(dialog!=null)dialog.dismiss();
         releaseOriginal();
     }
+    private void exportChat(){
+        String thread=id;
+        if(thread==null||ChatArchive.read(this,thread).isEmpty()){notice("This chat has nothing to export.");return;}
+        new AlertDialog.Builder(this).setTitle("Save a text copy of this chat?")
+            .setMessage("This saves the conversation text only, not the original images or recordings. Android lets you choose the location; choose a folder on this device if you don’t want a cloud copy.")
+            .setNegativeButton("Cancel",null).setPositiveButton("Choose where to save",(v,w)->{
+                exportThread=thread;
+                try{
+                    startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TITLE,"Jarvis conversation.txt"),EXPORT);
+                }catch(RuntimeException e){exportThread=null;notice("This phone couldn’t open the file picker.");}
+            }).show();
+    }
+    private void writeTranscript(String thread,Uri destination){
+        Context app=getApplicationContext();
+        new Thread(()->{
+            boolean saved=false;
+            ChatArchive.ThreadInfo header=ChatArchive.find(app,thread);
+            if(header!=null)try(java.io.OutputStream stream=app.getContentResolver().openOutputStream(destination,"wt")){
+                if(stream!=null){
+                    try(java.io.Writer out=new java.io.OutputStreamWriter(stream,java.nio.charset.StandardCharsets.UTF_8)){
+                        out.write(header.title);out.write("\n\n");
+                        for(ChatArchive.Message message:ChatArchive.read(app,thread)){
+                            out.write(message.user?"You: ":"Jarvis: ");
+                            out.write(message.text);out.write("\n\n");
+                        }
+                    }
+                    saved=true;
+                }
+            }catch(Exception ignored){}
+            String outcome=saved?"Text copy saved.":"Couldn’t finish saving this chat.";
+            ui.post(()->{if(!isFinishing()&&!isDestroyed())notice(outcome);});
+        },"Jarvis transcript export").start();
+    }
     private void menu(){
-        String[] options={"New chat","Rename chat","Generate another reply","Delete chat"};
+        String[] options={"New chat","Rename chat","Generate another reply","Save chat as text","Delete chat"};
         new AlertDialog.Builder(this).setTitle("Chat options").setItems(options,(d,choice)->{
             switch(choice){
                 case 0:newThread();break;
                 case 1:rename();break;
                 case 2:regenerate();break;
-                case 3:delete();break;
+                case 3:exportChat();break;
+                case 4:delete();break;
                 default:break;
             }
         }).show();

@@ -19,14 +19,14 @@ final class VoiceLoop implements Runnable {
 
     private final Context context;
     private final Events events;
-    private final String mediaThread; // The private, active floating chat captured by the service.
+    private final String mediaThread,mediaTurn; // The private, active floating chat captured by the service.
     static final int MAX_SECONDS=28; // Shorter than the Gemma single-clip limit with audio padding.
     private volatile boolean ending;
     private boolean closing;
     private AudioRecord recorder;
 
-    VoiceLoop(Context context, String mediaThread, Events events) {
-        this.context=context; this.mediaThread=mediaThread; this.events=events;
+    VoiceLoop(Context context, String mediaThread, String mediaTurn, Events events) {
+        this.context=context; this.mediaThread=mediaThread; this.mediaTurn=mediaTurn; this.events=events;
     }
 
     private synchronized boolean cancelled() { return closing; }
@@ -93,7 +93,7 @@ final class VoiceLoop implements Runnable {
             if(original!=null){
                 try{
                     if(!cancelled()&&LocalChatMedia.enabled(context)
-                        && !LocalChatMedia.saveVoice(context,mediaThread,original,used,rate)
+                        && !LocalChatMedia.saveVoice(context,mediaThread,mediaTurn,original,used,rate)
                         && !cancelled()&&LocalChatMedia.enabled(context))events.saveFailed();
                 }catch(RuntimeException e){if(!cancelled())events.saveFailed();}
                 finally{Arrays.fill(original,(short)0);original=null;}

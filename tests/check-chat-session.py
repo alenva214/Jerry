@@ -12,7 +12,7 @@ full = (sources / "ChatActivity.java").read_text()
 
 db = sqlite3.connect(":memory:")
 db.execute("PRAGMA foreign_keys=ON")
-for stmt in re.findall(r'db\.execSQL\((.*?)\);', archive, re.S):
+for stmt in re.findall(r'db\.execSQL\((.*?)\);', archive.split('    @Override public void onUpgrade')[0], re.S):
     db.execute("".join(json.loads(lit) for lit in re.findall(r'"(?:\\.|[^"\\])*"', stmt)))
 
 revision_query = re.search(r'"(SELECT COALESCE\(MAX\(messages.sequence\).*?)"', archive)[1]
@@ -32,15 +32,22 @@ assert messages("awake")==turns and messages("next")==[] and rev("next")== (0,)
 db.execute("DELETE FROM chats WHERE id='awake'")
 assert not messages("awake") and rev("awake") is None
 
-assert "else handle(text);" in floating and "try{handle(raw);}" in floating
+assert "handle(text);" in floating and "try{handle(raw);}" in floating
 assert 'archiveRequest("Describe this screenshot.");' in floating
 assert "archiveRequest(raw);" in floating and "archive(overlayChat,false,message);" in floating
 assert "ChatArchive.context(this,overlayChat)" in floating
 assert "miniChat.sync(ChatArchive.read(this,overlayChat))" in floating
 assert "openFull.run()" in mini and "ChatActivity.launch(this,overlayChat)" in floating
 assert "requested=PetService.activeChatId()" in full
-assert "ChatArchive.append(app,thread,false,answer.trim())" in full
+assert "ChatArchive.append(app,thread,false,answer.trim(),turn)" in full
 assert "if(!picked&&isLive())attached=ImageHold.snapshot();" in full
 assert "ImageHold.clear();try{ChatArchive.end(this,id);}" in floating
 assert "ChatArchive.revision" in full and "fullChatBusy()" in floating
+assert 'ALTER TABLE messages ADD COLUMN turn TEXT' in archive
+row_sql="SELECT body FROM messages WHERE chat_id=? AND user=0 AND turn=?"
+db.execute("INSERT INTO messages(chat_id,user,body,turn) VALUES ('next',1,'new question','t1')")
+db.execute("INSERT INTO messages(chat_id,user,body,turn) VALUES ('next',0,'new reply','t1')")
+db.execute("INSERT INTO messages(chat_id,user,body,turn) VALUES ('next',0,'unrelated reply','t2')")
+assert db.execute(row_sql,('next','t1')).fetchone()==('new reply',)
+assert "replies.get(entry.turn)" in full and "messageRows.get(answer.sequence)" in full
 print("Chat session: shared chronological text, live revisions, no next-session leakage, cascade deletion")

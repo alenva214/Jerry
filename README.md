@@ -1,5 +1,14 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.9: offline workshop and reviewed phone calls
+
+- **Circle & Ask:** select a photo or your current one-shot capture from Dashboard, draw an oval or rectangle, and ask about just that part. Only the selected crop goes to on-device Gemma.
+- **Teach a routine:** name a shortcut in Dashboard; choose reviewed actions such as a timer, checklist, or a specific settings panel. Say **“Run routine Study mode”** to review and run that routine. Jarvis never invents extra actions.
+- **Memory you control:** say **“Remember that [fact]”**, say **“Show memory”** or open **Dashboard → Manage saved memory** to edit or forget facts. Memory is separate from chat and not automatically learned from your messages.
+- **Session replay:** open a chat and tap its media button. New original recordings and images are linked to the reply they produced when one exists. Older media can still be played or viewed, but does not have a reply link.
+- **Save chat as text:** choose this from a chat’s menu and pick the destination in Android. It does not include media files. The destination can be local or cloud, depending on what you choose.
+- **Phone calls:** say or type **“Call [name or number]”**, confirm the full number in Jarvis, then tap **Call now**. Android asks for optional phone permission and never calls merely because you grant it. On older devices or where direct calling is unavailable, use the dialer.
+
 ## Jarvis 6.8: show me where to tap
 
 Wake the floating orb on the screen you are using. Say or type **“Guide me to Wi-Fi”** (or name the control you’re looking for). Approve Android’s one-time screen sharing prompt, then leave that page open. Gemma looks at **one frame**, and Jarvis draws a short-lived amber pointer on a visible match. Tap the real control yourself. Ask again for the next screen. If Gemma cannot locate a clear match, Jarvis won’t show a pointer.

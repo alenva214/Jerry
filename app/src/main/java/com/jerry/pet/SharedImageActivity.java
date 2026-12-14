@@ -222,7 +222,8 @@ public final class SharedImageActivity extends Activity {
     private void sendReviewed(){
         if(expectedThread==null){openManual();return;}
         PetService service=PetService.active;
-        if(service!=null&&expectedThread.equals(PetService.activeChatId())&&service.acceptSharedImage(expectedThread,pending)){
+        final String turn=reviewedUri!=null&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
+        if(service!=null&&expectedThread.equals(PetService.activeChatId())&&service.acceptSharedImage(expectedThread,pending,turn)){
             preview.setImageDrawable(null);pending=null;
             if(reviewedUri!=null&&LocalChatMedia.enabled(this)){
                 final String chat=expectedThread;final Uri uri=reviewedUri;
@@ -230,7 +231,7 @@ public final class SharedImageActivity extends Activity {
                 busy=true;action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
                 status.setText("Saving the original in this chat…");
                 new Thread(()->{
-                    boolean saved=LocalChatMedia.saveSelected(app,chat,uri);
+                    boolean saved=LocalChatMedia.saveSelected(app,chat,turn,uri);
                     runOnUiThread(()->{
                         if(isDestroyed()||isFinishing())return;
                         if(!saved)android.widget.Toast.makeText(this,"Couldn’t save the original. The screenshot description still works.",android.widget.Toast.LENGTH_LONG).show();

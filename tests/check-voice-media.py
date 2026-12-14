@@ -13,7 +13,7 @@ assert voice.index("System.arraycopy(pcm,0,original,used,n)") < voice.index("fro
 assert voice.index("releaseRecording();", voice.index("while(!cancelled()")) < voice.index("LocalChatMedia.saveVoice") < voice.index("GemmaBrain.transcribe")
 assert "if(!announced){events.phrase(\"\");return;}" in voice
 assert "LocalChatMedia.enabled(context)" in voice
-assert "saveVoice(context,mediaThread,original,used,rate)" in voice
+assert "saveVoice(context,mediaThread,mediaTurn,original,used,rate)" in voice
 assert "Arrays.fill(original,(short)0)" in voice and "Arrays.fill(pcm,(short)0)" in voice
 assert "static final int MAX_SECONDS=28" in voice
 for src in java.glob("*.java"):

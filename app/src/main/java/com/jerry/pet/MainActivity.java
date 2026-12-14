@@ -104,7 +104,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout guide=card();guide.addView(label("Guide me on screen",21,white,true));space(guide,6);
  guide.addView(label("On the screen you need help with, say or type “Guide me to Wi-Fi” to the floating orb. Android will ask to share the screen once. Jarvis looks for the next visible control and draws an amber pointer. You do the tapping. Ask again after you reach a new screen.",13,muted,false));
  LinearLayout device=card();device.addView(label("Phone controls",22,white,true));
- device.addView(label("Type or say “Call [name]” for Android’s dialer, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
+ device.addView(label("Type or say “Call [name]” to review the number before placing a call, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
  action(device,"Exact-point tap setup",false,()->startActivity(PointTapSetupActivity.launch(this)));
  LinearLayout model=card();model.setTag("gemma");
  model.addView(label("Gemma 4 E2B",22,white,true));space(model,6);
@@ -132,6 +132,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  keepOriginals.setMinHeight(dp(49));keepOriginals.setChecked(LocalChatMedia.enabled(this));media.addView(keepOriginals);
  keepOriginals.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LocalChatMedia.KEY,on).apply());
  media.addView(label("Maximum: 512 MB for saved media, 32 MB per image.",12,muted,false));
+ LinearLayout workshop=card();workshop.addView(label("Jarvis workshop",22,white,true));space(workshop,6);
+ workshop.addView(label("Select part of an image, teach Jarvis a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
+ action(workshop,"Circle & Ask",false,()->startActivity(CircleAskActivity.launch(this)));
+ action(workshop,"Teach or run a routine",false,()->startActivity(RoutineActivity.launch(this,null)));
+ action(workshop,"Manage saved memory",false,()->ControlledMemory.show(this));
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));

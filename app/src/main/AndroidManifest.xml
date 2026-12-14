@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
@@ -41,6 +42,8 @@
             </intent-filter>
         </activity>
         <activity android:name=".ChatActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"/>
+        <activity android:name=".CircleAskActivity" android:exported="false"/>
+        <activity android:name=".RoutineActivity" android:exported="false"/>
         <activity android:name=".ContactDialActivity" android:exported="false" android:excludeFromRecents="true"/>
         <activity android:name=".DotHandoffActivity" android:exported="false"/>
         <service android:name=".WakeJerryTile" android:exported="true"

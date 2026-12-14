@@ -16,6 +16,7 @@ public final class MicSessionService extends Service {
     private ResultReceiver receiver;
     private VoiceLoop loop;
     private boolean finished;
+    private String mediaTurn;
     private final Runnable timeout=()->end(ERROR,"JARVIS timed out. Try holding or double-tapping him again.");
 
     @Override public IBinder onBind(Intent i){return null;}
@@ -49,7 +50,8 @@ public final class MicSessionService extends Service {
         }
         // Use only the live, authorized floating session; never a chat ID passed in an Intent.
         String thread=LocalChatMedia.enabled(this)?PetService.activeChatId():null;
-        loop=new VoiceLoop(this,thread,new VoiceLoop.Events(){
+        mediaTurn=thread==null?null:LocalChatMedia.newTurn();
+        loop=new VoiceLoop(this,thread,mediaTurn,new VoiceLoop.Events(){
             public void ready(){ui.post(()->emit(READY,null));}
             public void hearing(){ui.post(()->emit(HEARING,null));}
             public void decoding(){ui.post(()->{
@@ -78,6 +80,7 @@ public final class MicSessionService extends Service {
         if(finished||receiver==null)return;
         Bundle data=new Bundle();
         if(text!=null)data.putString("text",text);
+        if(event==DONE&&mediaTurn!=null)data.putString("media_turn",mediaTurn);
         receiver.send(event,data);
     }
 

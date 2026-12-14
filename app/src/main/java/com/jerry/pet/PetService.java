@@ -26,7 +26,7 @@ public final class PetService extends Service {
     private static final String IDLE_HINT="Tap to type · Hold to talk";
     private boolean startingMic,micWanted,micLocked,capturingScreen,pointApproval;
     private int screenRequest;
-    private String guideGoal;
+    private String guideGoal,captureMediaTurn,nextArchiveTurn,replyArchiveTurn;
     private DisplayStamp guidanceDisplay;
     private GuidePointer guidePointer;
     private int guideOrbX,guideOrbY;
@@ -59,6 +59,7 @@ public final class PetService extends Service {
     private String savedEarlier="";
     private void archiveRequest(String text){
         try{savedEarlier=ChatArchive.context(this,overlayChat);}catch(RuntimeException e){savedEarlier=dialogue.context();archiveWarning();}
+        replyArchiveTurn=nextArchiveTurn;nextArchiveTurn=null;
         archive(overlayChat,true,text);
     }
     private void viewFullChat(){
@@ -124,7 +125,7 @@ public final class PetService extends Service {
         return START_NOT_STICKY;
     }
     private void startOverlayChat(){
-        finishOverlayChat();archiveError=false;dialogue.clear();savedEarlier="";
+        finishOverlayChat();archiveError=false;dialogue.clear();savedEarlier="";nextArchiveTurn=null;replyArchiveTurn=null;
         if(miniChat!=null)miniChat.clear();
         try{overlayChat=ChatArchive.create(this,true);}
         catch(RuntimeException e){archiveWarning();}
@@ -137,7 +138,7 @@ public final class PetService extends Service {
         if(!archiveError){archiveError=true;hint("Couldn’t save this chat. Check your phone’s free storage.");}
     }
     private void archive(String id,boolean user,String line){
-        if(id!=null)try{ChatArchive.append(this,id,user,line);refreshMiniChat();}catch(RuntimeException e){archiveWarning();}
+        if(id!=null)try{ChatArchive.append(this,id,user,line,replyArchiveTurn);refreshMiniChat();}catch(RuntimeException e){archiveWarning();}
     }
     private void sendWakeResult(ResultReceiver response,boolean ok,String message){
         if(response==null)return;
@@ -203,7 +204,10 @@ public final class PetService extends Service {
                     touch();state(IDLE_HINT);
                     if(code==MicSessionService.ERROR)hint(text);
                     else if(text.isEmpty())hint("I didn’t catch that. Hold to talk or double-tap to lock.");
-                    else handle(text);
+                    else {
+                        nextArchiveTurn=data==null?null:data.getString("media_turn");
+                        handle(text);
+                    }
                 }
             }
         };
@@ -231,6 +235,7 @@ public final class PetService extends Service {
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         if(miniChat!=null)miniChat.close();
         guideGoal=goal;
+        captureMediaTurn=goal==null&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
         guidanceDisplay=goal==null?null:guideDisplay();
         capturingScreen=true;touch();clearCloudTask.run();
         final int request=++screenRequest;
@@ -242,10 +247,12 @@ public final class PetService extends Service {
         }catch(RuntimeException e){finishScreen(request,null);}
     }
     boolean isScreenRequest(int request){return !closed&&visible&&capturingScreen&&screenRequest==request;}
+    String screenshotTurn(int request){return isScreenRequest(request)?captureMediaTurn:null;}
     boolean isGuideScreenRequest(int request){return guideGoal!=null&&isScreenRequest(request);}
     void finishScreen(int request,Bitmap result){
         if(!isScreenRequest(request)){if(result!=null)result.recycle();return;}
         String goal=guideGoal;guideGoal=null;
+        String turn=captureMediaTurn;captureMediaTurn=null;
         DisplayStamp stamp=guidanceDisplay;guidanceDisplay=null;
         capturingScreen=false;ui.removeCallbacks(screenTimeout);
         if(mouse!=null)mouse.setVisibility(View.VISIBLE);
@@ -256,6 +263,7 @@ public final class PetService extends Service {
         }
         if(goal!=null){findGuideTarget(goal,stamp,result);return;}
         ImageHold.supply(result);
+        nextArchiveTurn=turn;
         archiveRequest("Describe this screenshot.");
         describeScreen("Describe this screenshot and summarize important visible text. Say if it looks blank or protected.");
     }
@@ -361,13 +369,14 @@ public final class PetService extends Service {
         }
         guideOrbMoved=false;
     }
-    boolean acceptSharedImage(String expectedThreadId,Bitmap image){
+    boolean acceptSharedImage(String expectedThreadId,Bitmap image,String turn){
         if(image==null||image.isRecycled()||closed||!visible||expectedThreadId==null||
             !expectedThreadId.equals(overlayChat)||walking||startingMic||listening||thinking||
             fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null||!hasModel())return false;
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         touch();clearCloudTask.run();
         ImageHold.supply(image);
+        nextArchiveTurn=turn;
         archiveRequest("Describe this shared image.");
         describeScreen("Describe this shared image and summarize important visible text. Say if it looks blank.");
         return true;
@@ -638,6 +647,8 @@ public final class PetService extends Service {
     private void handle(String raw){
         listening=false;
         if(!visible||raw.isEmpty())return;
+        String memory=ControlledMemory.answer(this,raw);
+        if(memory!=null){nextArchiveTurn=null;deliverMemory(memory);return;}
         archiveRequest(raw);
         touch();
         String goal=GuideTarget.request(raw);
@@ -646,7 +657,18 @@ public final class PetService extends Service {
             else requestScreen(goal);
             return;
         }
+        String routine=RoutineSpec.request(raw);
+        if(routine!=null){
+            try{startActivity(RoutineActivity.launch(this,routine));}
+            catch(RuntimeException e){hint("Open Dashboard to run that routine.");}
+            return;
+        }
         String cmd=VoiceIntent.normalize(raw);
+        if(cmd.equals("circle and ask")||cmd.equals("circle ask")){
+            try{if(miniChat!=null)miniChat.close();startActivity(CircleAskActivity.launch(this));}
+            catch(RuntimeException e){hint("Open Circle & Ask from the Dashboard.");}
+            return;
+        }
         if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")||cmd.equals("bye jarvis")){hide();return;}
         if(cmd.equals("stop")||cmd.equals("stop talking")){if(tts!=null)tts.stop();finishVoice();return;}
         if(cmd.equals("pause listening")){
@@ -664,7 +686,7 @@ public final class PetService extends Service {
             case NUMBER:case NAME:
                 try{
                     startActivity(ContactDialActivity.launch(this,contact));
-                    reply("Review the contact or number in Android. JARVIS hasn’t placed a call.");
+                    reply("Review the exact contact or number and confirm to call. Jarvis hasn’t placed a call yet.");
                     if(miniChat!=null)miniChat.close();
                 }catch(RuntimeException e){reply("Couldn’t open Android’s contact and dial controls.");}
                 return;
@@ -1003,6 +1025,14 @@ public final class PetService extends Service {
             }
             if(!pending.isEmpty()){String message=pending;pending="";if(visible)speakReply(message);}
         }),engine);
+    }
+    private void deliverMemory(String message){
+        touch();
+        if(typedCommand){
+            // For explicit memory reads, show facts transiently rather than insert a second saved copy.
+            if(miniChat!=null)miniChat.close();
+            cloud("SAVED MEMORY",message,12_000);
+        }else speakReply(message);
     }
     private void reply(String message){routeReply(typedCommand,message);}
     private void routeReply(boolean textOnly,String message){

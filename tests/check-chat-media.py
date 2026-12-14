@@ -15,10 +15,10 @@ assert 'ChatArchive.find(c,id)==null' in store and 'draft.renameTo' in store
 assert 'TOTAL_LIMIT' in store and 'IMAGE_LIMIT' in store and 'Limited' in store
 assert 'LocalChatMedia.deleteAll(c,id)' in archive
 assert 'Saved recordings and screenshots' in full and 'new MediaPlayer()' in full
-assert 'LocalChatMedia.list(this,id)' in full and 'FLAG_SECURE' in full
+assert 'LocalChatMedia.list(this,thread)' in full and 'FLAG_SECURE' in full
 assert 'Save original media with chats' in dashboard
-assert 'service.acceptSharedImage(expectedThread,pending)' in share
-assert 'LocalChatMedia.saveSelected(app,chat,uri)' in share
+assert 'service.acceptSharedImage(expectedThread,pending,turn)' in share
+assert 'LocalChatMedia.saveSelected(app,chat,turn,uri)' in share
 manifest = (root / "app/src/main/AndroidManifest.xml").read_text()
 assert 'READ_MEDIA_IMAGES' not in manifest and 'WRITE_EXTERNAL_STORAGE' not in manifest
 assert 'android:allowBackup="false"' in manifest
