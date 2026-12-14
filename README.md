@@ -1,5 +1,12 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.7: summon without Jarvis listening
+
+- Keep Google as your default assistant. In **Dashboard → Summon without a listening mic**, enable **Show the orb when I open Jarvis**. Say **“Hey Google, open Jarvis”** where your phone allows Google to open apps. Jarvis only shows the orb; it does not record until you press it or explicitly start the wake trial. The phone may require unlocking.
+- Long-press the launcher icon for **Wake Jarvis** or **Open Dashboard**. The Quick Settings tile still works.
+- On supported Android 10+ devices, **Use Android’s assistant shortcut** offers the system chooser. If you approve replacing Google with Jarvis, your device’s supported assistant gesture/button can open the orb without listening. This does not grant third-party enrollment of a custom hardware wake phrase.
+- The direct **“Hey Jarvis”** phrase continues to use the existing opt-in five-minute test. On consumer Android, ordinary apps cannot enroll their own keyphrase into the manufacturer’s system hotword path; see [Android Sound Trigger](https://source.android.com/docs/core/audio/sound-trigger) and [assistant role qualification](https://developer.android.com/reference/androidx/core/role/RoleManagerCompat#ROLE_ASSISTANT()).
+
 ## Jarvis 6.6: optional original chat media
 
 Enable **Dashboard → Chat storage → Save original media with chats** to keep future voice recordings and screenshots. In **Chat**, open the conversation and tap the saved media icon in the header to replay or view originals. When disabled (the default), the chat saves just its text. Wake-word audio is never saved. No originals are uploaded or included in Android backups; deleting a chat removes its stored media.

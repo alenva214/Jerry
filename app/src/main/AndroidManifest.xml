@@ -17,8 +17,13 @@
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
     <application android:label="Jarvis" android:icon="@drawable/ic_jarvis" android:theme="@style/Theme.Material3.Dark.NoActionBar" android:allowBackup="false">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/launcher_shortcuts"/>
+        </activity>
+        <activity android:name=".AssistWakeActivity" android:exported="true" android:noHistory="true"
+            android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.assist" android:theme="@style/JerryWakeTheme">
+            <intent-filter><action android:name="android.intent.action.ASSIST"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
         </activity>
         <activity android:name=".WakeJerryActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.wake"

@@ -8,6 +8,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  private ScrollView cockpit,config;
  private SectionNav nav;
  private int selected;
+ private boolean launcherWakePending;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
@@ -58,6 +59,17 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   if(message!=null&&!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_LONG).show();
  });
  action(wake,"Stop wake listening",false,()->{HeyJarvisService.stop(this);Toast.makeText(this,"Wake listening stopped.",Toast.LENGTH_SHORT).show();});
+ LinearLayout summon=card();
+ summon.addView(label("Summon without a listening mic",21,white,true));space(summon,6);
+ summon.addView(label("Keep Google and say “Hey Google, open Jarvis,” or long-press the Jarvis app icon for Wake Jarvis and Open Dashboard. Android may ask you to unlock first.",13,muted,false));
+ Switch autoWake=new Switch(this);autoWake.setText("Show the orb when I open Jarvis");autoWake.setTextColor(white);
+ autoWake.setMinHeight(dp(50));autoWake.setChecked(getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false));
+ summon.addView(autoWake);
+ autoWake.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LauncherWake.PREF,on).apply());
+ if(AssistWakeActivity.eligible(this)){
+  action(summon,"Use Android’s assistant shortcut",false,this::chooseAssistantShortcut);
+  summon.addView(label("Optional: replace Google on the system assistant gesture/button. This does not enable the “Hey Jarvis” wake phrase.",13,muted,false));
+ }
  LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
  setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold JARVIS to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
@@ -131,7 +143,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  addJournalCard();
  addExpressionGallery();
  root.addView(label("Wake with the tile. Tap the floating core to type or hold to talk.",12,muted,false));
- selectSection(b==null?getIntent().getIntExtra(SECTION,SectionNav.HOME):b.getInt(SECTION,SectionNav.HOME));
+ if(b==null)routeLaunch(getIntent());else selectSection(b.getInt(SECTION,SectionNav.HOME));
  }
  private ScrollView buildCockpit(){
   ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
@@ -169,7 +181,45 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   config.setVisibility(selected==SectionNav.DASHBOARD?View.VISIBLE:View.GONE);
  }
  @Override protected void onSaveInstanceState(Bundle state){state.putInt(SECTION,selected);super.onSaveInstanceState(state);}
- @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);selectSection(i.getIntExtra(SECTION,SectionNav.HOME));}
+ @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);routeLaunch(i);}
+ private void routeLaunch(Intent i){
+  if(i==null)return;
+  if(LauncherWake.DASHBOARD.equals(i.getAction())){launcherWakePending=false;selectSection(SectionNav.DASHBOARD);return;}
+  selectSection(i.getIntExtra(SECTION,SectionNav.HOME));
+  launcherWakePending=LauncherWake.shouldWake(i.getAction(),i.hasCategory(Intent.CATEGORY_LAUNCHER),
+    getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false),isScreenLocked());
+  deliverLauncherWake();
+ }
+ private boolean isScreenLocked(){
+  KeyguardManager keyguard=getSystemService(KeyguardManager.class);
+  return keyguard==null||keyguard.isKeyguardLocked();
+ }
+ private void deliverLauncherWake(){
+  if(!launcherWakePending||!hasWindowFocus())return;
+  launcherWakePending=false;
+  if(!isScreenLocked())startActivity(WakeJerryActivity.launch(this));
+ }
+ @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)deliverLauncherWake();}
+ private void chooseAssistantShortcut(){
+  if(android.os.Build.VERSION.SDK_INT<29||!AssistWakeActivity.eligible(this))return;
+  if(AssistWakeActivity.selected(this)){
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Jarvis is your Android assistant")
+    .setMessage("Use your phone’s assistant gesture or button while unlocked. To switch back, open Android’s default app settings.")
+    .setNegativeButton("Close",null).setPositiveButton("Open default apps",(d,w)->{
+      try{startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));}
+      catch(ActivityNotFoundException e){Toast.makeText(this,"Search Android Settings for Default apps.",Toast.LENGTH_LONG).show();}
+    }).show();
+   return;
+  }
+  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose Jarvis for the assistant shortcut?")
+   .setMessage("This replaces Google as the default assistant if you approve in Android. It lets a supported button or gesture summon the orb without listening. It does not enable “Hey Jarvis.”")
+   .setNegativeButton("Keep Google",null).setPositiveButton("Open Android chooser",(d,w)->{
+     android.app.role.RoleManager manager=getSystemService(android.app.role.RoleManager.class);
+     if(manager==null)return;
+     try{startActivityForResult(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT),95);}
+     catch(RuntimeException e){Toast.makeText(this,"Your phone did not offer the assistant role.",Toast.LENGTH_LONG).show();}
+   }).show();
+ }
  @Override public void onBackPressed(){if(selected==SectionNav.DASHBOARD)selectSection(SectionNav.HOME);else super.onBackPressed();}
 
  final Handler settingsUi=new Handler(Looper.getMainLooper());
