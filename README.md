@@ -1,5 +1,10 @@
 # EMO · offline Android desk-robot companion
 
+## EMO 8.0.3
+
+- Tap floating EMO → **≡ → Choose screenshot or photo** → **Preview image → Read QR code**. Shows one code as plain text and offers explicit **Copy QR text**. No camera, Gemma, or network required. EMO never follows a QR link or adds the result to chat automatically.
+- Uses [ZXing Core 3.5.4](https://github.com/zxing/zxing/tree/f651b0a0375676e47144f73397dddff8868b0e4c) (Apache-2.0); its license and notices are included in the app assets.
+
 ## EMO 8.0.2 preview
 
 - EMO retains the pearl-white shell and cyan face, with shaded articulated arms, expressive hand poses, a playful tongue, and more visible depth on the visor and feet. It still uses native 2D drawing with perspective-like shading, not a full 3D model.

@@ -684,7 +684,6 @@ public final class PetService extends Service {
     }
     private void chooseFloatingImage(){
         if(!visible||overlayChat==null||floatingImagePickerPending())return;
-        if(!hasModel()){hint("Import Gemma 4 E2B before choosing an image.");return;}
         if(startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval){
             hint("Wait for the current action to finish.");return;
         }

@@ -3,6 +3,7 @@ package com.jerry.pet;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -14,6 +15,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.view.DragAndDropPermissions;
 import android.view.DragEvent;
 import android.view.Gravity;
@@ -32,10 +34,11 @@ public class SharedImageActivity extends Activity {
     private static final int PICK=82;
     private static final String DROP="com.jerry.pet.DROP_SHARED_IMAGE";
     private static final int BG=0xff10141b, PANEL=0xff202933, BORDER=0xff52616f, LIT=0xffe39652;
-    private TextView status,zone;
+    private TextView status,zone,qrResult;
     private ImageView preview;
     private String expectedThread;
-    private Button action,pick;
+    private Button action,pick,scanQr,copyQr;
+    private String qrText;
     private Uri candidate,reviewedUri;
     private DragAndDropPermissions dropGrant;
     private Bitmap pending;
@@ -86,6 +89,12 @@ public class SharedImageActivity extends Activity {
         col.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));
         action=new Button(this);action.setAllCaps(false);action.setText("Preview image");
         action.setVisibility(View.GONE);action.setOnClickListener(v->{if(pending!=null)sendReviewed();else decodeReviewed();});col.addView(action);
+        scanQr=new Button(this);scanQr.setAllCaps(false);scanQr.setText("Read QR code");
+        scanQr.setVisibility(View.GONE);scanQr.setOnClickListener(v->scanQr());col.addView(scanQr);
+        qrResult=text("",14);qrResult.setAutoLinkMask(0);qrResult.setLinksClickable(false);
+        qrResult.setPadding(0,dp(8),0,dp(8));qrResult.setVisibility(View.GONE);col.addView(qrResult);
+        copyQr=new Button(this);copyQr.setAllCaps(false);copyQr.setText("Copy QR text");
+        copyQr.setVisibility(View.GONE);copyQr.setOnClickListener(v->copyQr());col.addView(copyQr);
         if(drop||floating){
             pick=new Button(this);pick.setAllCaps(false);pick.setText(floating?"Choose image":"Choose an image instead");
             pick.setOnClickListener(v->pickImage());col.addView(pick);
@@ -180,10 +189,6 @@ public class SharedImageActivity extends Activity {
 
     private void decodeReviewed(){
         if(busy||candidate==null)return;
-        if(!GemmaModel.installed(this)){
-            status.setText("Import Gemma 4 E2B in EMO before describing screenshots or photos.");
-            return;
-        }
         String floating=floatingPickerChat();
         expectedThread=floating!=null?floating:PetService.activeChatId();
         final Uri imageUri=candidate;
@@ -204,6 +209,7 @@ public class SharedImageActivity extends Activity {
                 preview.setImageBitmap(image);preview.setVisibility(View.VISIBLE);
                 if(expectedThread!=null&&!expectedThread.equals(PetService.activeChatId()))expectedThread=null;
                 refreshAction();
+                scanQr.setEnabled(true);scanQr.setVisibility(View.VISIBLE);
                 action.setEnabled(true);action.setVisibility(View.VISIBLE);
             });
         },"EMO approved shared image").start();
@@ -234,6 +240,53 @@ public class SharedImageActivity extends Activity {
         return SharedImagePolicy.bounded(in,SharedImagePolicy.MAX_BYTES);
     }
 
+    private void scanQr(){
+        if(busy||pending==null)return;
+        final int w=pending.getWidth(),h=pending.getHeight();
+        final int[] pixels;
+        try{
+            pixels=new int[w*h];
+            pending.getPixels(pixels,0,w,0,0,w,h);
+        }catch(RuntimeException|OutOfMemoryError e){
+            qrResult.setText("Couldn’t read this image. Try a smaller screenshot.");
+            qrResult.setVisibility(View.VISIBLE);return;
+        }
+        busy=true;scanQr.setEnabled(false);action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
+        qrText=null;copyQr.setVisibility(View.GONE);
+        qrResult.setText("Reading QR on this phone…");qrResult.setVisibility(View.VISIBLE);
+        new Thread(()->{
+            String value=null;
+            try{value=ScreenshotQr.decode(w,h,pixels);}catch(RuntimeException|OutOfMemoryError ignored){}
+            final String result=value;
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                busy=false;scanQr.setEnabled(true);action.setEnabled(true);if(pick!=null)pick.setEnabled(true);
+                qrText=result;
+                qrResult.setText(result==null?"No readable QR code. Try a sharper image or crop closer.":
+                    "QR contents. Links are not opened.\n\n"+result);
+                copyQr.setVisibility(result==null?View.GONE:View.VISIBLE);
+            });
+        },"EMO local QR reader").start();
+    }
+
+    private void copyQr(){
+        if(qrText==null||busy)return;
+        try{
+            ClipData clip=ClipData.newPlainText("QR contents",qrText);
+            if(Build.VERSION.SDK_INT>=33){
+                PersistableBundle extras=new PersistableBundle();
+                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE,true);
+                clip.getDescription().setExtras(extras);
+            }
+            ClipboardManager clipboard=getSystemService(ClipboardManager.class);
+            if(clipboard==null)throw new IllegalStateException();
+            clipboard.setPrimaryClip(clip);
+            if(Build.VERSION.SDK_INT<33)android.widget.Toast.makeText(this,"QR text copied",android.widget.Toast.LENGTH_SHORT).show();
+        }catch(RuntimeException e){
+            android.widget.Toast.makeText(this,"Couldn’t copy QR text",android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void refreshAction(){
         boolean live=expectedThread!=null&&expectedThread.equals(PetService.activeChatId());
         status.setText(live?"Describe this image in the current floating chat.":
@@ -241,6 +294,11 @@ public class SharedImageActivity extends Activity {
         action.setText(live?"Describe in floating chat":"Open manual chat with image");
     }
     private void sendReviewed(){
+        if(busy||pending==null)return;
+        if(!GemmaModel.installed(this)){
+            status.setText("Import Gemma 4 E2B to describe the image. Read QR code works without a model.");
+            return;
+        }
         if(expectedThread==null){openManual();return;}
         PetService service=PetService.active;
         final String turn=reviewedUri!=null&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
@@ -295,7 +353,10 @@ public class SharedImageActivity extends Activity {
         dropGrant=null;
     }
     private void discardPending(){
-        candidate=null;expectedThread=null;reviewedUri=null;
+        candidate=null;expectedThread=null;reviewedUri=null;qrText=null;
+        if(scanQr!=null)scanQr.setVisibility(View.GONE);
+        if(qrResult!=null){qrResult.setText("");qrResult.setVisibility(View.GONE);}
+        if(copyQr!=null)copyQr.setVisibility(View.GONE);
         if(preview!=null){preview.setImageDrawable(null);preview.setVisibility(View.GONE);}
         recycle(pending);pending=null;
     }
