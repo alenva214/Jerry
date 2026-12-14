@@ -1,5 +1,11 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.6: optional original chat media
+
+Enable **Dashboard → Chat storage → Save original media with chats** to keep future voice recordings and screenshots. In **Chat**, open the conversation and tap the saved media icon in the header to replay or view originals. When disabled (the default), the chat saves just its text. Wake-word audio is never saved. No originals are uploaded or included in Android backups; deleting a chat removes its stored media.
+
+Captured voice is the original mono PCM from Android in a WAV file. Consented screenshots are saved as lossless PNG at the original dimensions exposed by Android, within the safe capture limits; protected or unavailable images are not saved. Picked/shared images are copied unchanged when the app can still read the granted URI. Saved images are capped at 32 MB each and originals together at 512 MB; old files are not automatically deleted.
+
 ## Jarvis 6.5: opt-in “Hey Jarvis” pilot
 
 Open **Dashboard → Wake Word → Test Hey Jarvis for 5 minutes** and grant microphone access if prompted. The pilot listens locally with a visible foreground notification and **Stop**, never rearms itself, and ends on timeout or the first match. A match summons the orb only: press or double-tap the core to record a real command. No raw audio is saved or uploaded. The Quick Settings tile still works without the wake microphone.
@@ -23,7 +29,7 @@ The [LiveKit v2.1.4 model](https://github.com/livekit/livekit-wakeword/tree/v2.1
 ## Jarvis 6.2: one conversation per appearance
 
 - Speak to Jarvis, type in mini chat, open the same chat full-screen with ↗, or ask about a captured screenshot. The text of each turn goes into the same thread until Jarvis sleeps. The next appearance starts a fresh thread. Open the **Chat** tab from the launcher to find previous conversations or start a separate manual chat.
-- Full chat has a dark theme, a rounded composer, photo attachments, search in the left sidebar, and message actions on long press. Manual chat does not start device actions. Only text is saved; audio and original images are not kept in history.
+- Full chat has a dark theme, a rounded composer, photo attachments, search in the left sidebar, and message actions on long press. Manual chat does not start device actions. Text is saved by default; keeping original media is optional in Dashboard.
 - The same **Gemma 4 E2B** download handles voice transcripts, typed inputs, screenshot understanding, and text generation. No separate ASR or legacy general-purpose model ships. Offline Android TTS is still separate for speaking replies.
 
 ## Offline spoken replies
@@ -35,7 +41,7 @@ Jarvis can choose an installed Android speech engine without changing the system
 - The launcher name is **Jarvis**. The animated orange core has separate visual states for listening, working, speaking, greeting, success, attention, concern, amusement, focus, movement, standby and rest. Quick Settings has a matching monochrome icon.
 - Every appearance of the floating assistant opens its own saved thread. Spoken transcripts, typed messages from its mini chat and replies are written to local chat history. It closes when the assistant goes away; dismissing the assistant does not delete the thread.
 - Open the launcher app and tap **Chat** to start a full typed conversation or reopen a floating session. The full-screen chat supports history, new chats, rename/delete, copying or sharing a message, image attachments for Gemma, and requesting an alternate answer. This is offline local chat, not a connection to ChatGPT's saved chats, web tools, or account history.
-- Chat history keeps text only. Voice recordings and screenshot/image contents are not written into the archive; answers may still contain text read from an image. To remove a chat, delete it from the in-app history.
+- Chat history keeps text only. Without original-media saving enabled, voice recordings and screenshot/image contents are not written into the archive; answers may still contain text read from an image. To remove a chat, delete it from the in-app history.
 - The default offline voice uses a lower pitch. **Preview and choose an offline voice** lets you choose among the voices installed by Android. Voice inventory depends on the phone; Jarvis doesn't use a paid voice API or clone a performer.
 
 ## Mini chat and Android actions (v5.9)
@@ -69,7 +75,7 @@ The Quick Settings tile summons Jarvis without turning on the microphone. The wa
 2. In Jerry, tap **Wake Jarvis now** to set up floating display and notification permissions. Return to Jerry after granting overlay permission and tap again.
 3. Tap **Add Wake Jarvis tile** or add it through Android’s Quick Settings **Edit** panel. The tile shows Jerry from another app without opening a mic session. One tap makes him react without listening, and you can drag him to a better spot.
 4. Double-tap Jerry to talk. Grant microphone permission the first time. Wait for his listening pose, then say **“Set a timer for five minutes”**, **“What time is it?”**, **“Take a note buy milk”**, **“Read my note”**, or **“Open Chrome”**. Double-tap again for a follow-up.
-5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jarvis** in his notification closes him directly. Release a held recording or tap once to stop a locked recording. The recording is capped at 28 seconds. Raw audio is never saved or uploaded.
+5. Jerry runs off after a minute of inactivity or if you tell him to go away. **Dismiss Jarvis** in his notification closes him directly. Release a held recording or tap once to stop a locked recording. The recording is capped at 28 seconds. Wake audio is never saved. User-recorded raw audio is saved only when its chat opts in; it is never uploaded.
 
 Use an installed offline English Android voice for spoken replies. Import Gemma 4 E2B for voice input and open-ended replies. Android may delay timers when the phone is deeply asleep. Timers and reminders are not restored after reboot. No automatic ChatGPT or Dot delivery is included.
 

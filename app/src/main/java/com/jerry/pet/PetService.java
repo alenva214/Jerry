@@ -226,7 +226,7 @@ public final class PetService extends Service {
             ui.postDelayed(screenTimeout,60_000);
         }catch(RuntimeException e){finishScreen(request,null);}
     }
-    boolean isScreenRequest(int request){return !closed&&capturingScreen&&screenRequest==request;}
+    boolean isScreenRequest(int request){return !closed&&visible&&capturingScreen&&screenRequest==request;}
     void finishScreen(int request,Bitmap result){
         if(!isScreenRequest(request)){if(result!=null)result.recycle();return;}
         capturingScreen=false;

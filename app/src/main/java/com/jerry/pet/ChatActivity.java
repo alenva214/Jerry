@@ -5,6 +5,8 @@ import android.content.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.media.MediaPlayer;
+import android.media.AudioAttributes;
 import android.os.*;
 import android.text.InputType;
 import android.view.*;
@@ -40,6 +42,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private boolean decodingImage,oldBusy,oldLive;
     private long revision=-1;
     private ChatArchive.ThreadInfo threadInfo;
+    private MediaPlayer originalPlayer;
+    private android.app.AlertDialog originalDialog;
+    private Uri originalPickedUri;
     private final Runnable refresh=new Runnable(){
         @Override public void run(){
             if(isFinishing()||isDestroyed())return;
@@ -83,7 +88,12 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(token==null)return;
         incoming.removeExtra(SharedImageDraft.EXTRA);
         Bitmap staged=SharedImageDraft.take(token);
-        if(staged!=null){clearImage();image=staged;updateComposer();}
+        if(staged!=null){
+            clearImage();image=staged;
+            ClipData held=incoming.getClipData();
+            if(held!=null&&held.getItemCount()==1)originalPickedUri=held.getItemAt(0).getUri();
+            updateComposer();
+        }
     }
     @Override protected void onSaveInstanceState(Bundle saved){
         saved.putString("thread",id);saved.putString("draft",composer.getText().toString());
@@ -91,7 +101,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     @Override protected void onStart(){super.onStart();ui.removeCallbacks(refresh);ui.post(refresh);}
     @Override protected void onResume(){super.onResume();if(id!=null)render(false);}
-    @Override protected void onStop(){ui.removeCallbacks(refresh);super.onStop();}
+    @Override protected void onStop(){ui.removeCallbacks(refresh);closeOriginal();super.onStop();}
     @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);clearImage();super.onDestroy();}
 
     private void build(){
@@ -111,6 +121,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         subtitle=label("",11,MUTED,false);subtitle.setSingleLine(true);subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);caption.addView(subtitle);
         bar.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
         Button create=button("＋",this::newThread);create.setContentDescription("New chat");bar.addView(create);
+        Button media=button("▧",this::mediaHistory);media.setContentDescription("Saved recordings and screenshots");bar.addView(media);
         Button more=button("⋮",this::menu);more.setContentDescription("Chat options");bar.addView(more);
         root.addView(bar);
 
@@ -221,11 +232,12 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(!reserve(current))return;
         clearError(current);
         boolean picked=attached!=null;
+        Uri originalUri=picked&&LocalChatMedia.enabled(this)?originalPickedUri:null;originalPickedUri=null;
         if(!picked&&isLive())attached=ImageHold.snapshot();
         String earlier=ChatArchive.context(this,current);
         ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question);
         image=null;composer.setText("");hideKeyboard();
-        generate(current,question,earlier,attached);
+        generate(current,question,earlier,attached,originalUri);
         render(true);
     }
     private boolean reserve(String current){
@@ -233,10 +245,12 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(BUSY.size()>=3){notice("Finish an existing reply first.");return false;}
         return BUSY.add(current);
     }
-    private void generate(String thread,String question,String earlier,Bitmap attached){
+    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri){
         Context app=getApplicationContext();
         BRAIN.execute(()->{
             try{
+                if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,originalUri)&&hasThread(app,thread))
+                    FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
                 String answer=GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
                 ChatArchive.append(app,thread,false,answer.trim());
@@ -257,7 +271,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(last.text.endsWith(IMAGE_NOTE)){notice("Attach that image again to ask for another answer.");return;}
         if(!reserve(id))return;
         clearError(id);
-        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null);
+        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null);
         updateComposer();
     }
     private void clearError(String thread){FAILURES.remove(thread);}
@@ -287,12 +301,12 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 decodingImage=false;
                 if(decoded==null){notice("Couldn’t open that image.");updateComposer();return;}
                 if(image!=null)image.recycle();
-                image=decoded;updateComposer();
+                image=decoded;originalPickedUri=uri;updateComposer();
             });
         },"Jarvis chat image picker").start();
     }
     private void clearImage(){
-        selection++;decodingImage=false;
+        selection++;decodingImage=false;originalPickedUri=null;
         if(image!=null){image.recycle();image=null;}
         updateComposer();
     }
@@ -361,6 +375,95 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         main.requestFocus();
     }
     @Override public void onBackPressed(){if(drawer!=null)closeDrawer();else super.onBackPressed();}
+    private void mediaHistory(){
+        List<LocalChatMedia.Entry> entries=LocalChatMedia.list(this,id);
+        if(entries.isEmpty()){
+            new AlertDialog.Builder(this).setTitle("Saved media")
+                .setMessage("No original recordings or screenshots are saved in this chat. Enable this for future captures in Dashboard → Chat storage.")
+                .setPositiveButton("Close",null).show();return;
+        }
+        DateFormat time=DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT);
+        String[] items=entries.stream().map(e->e.kind+" · "+time.format(new Date(e.time))).toArray(String[]::new);
+        new AlertDialog.Builder(this).setTitle("Saved media").setItems(items,(dialog,index)->{
+            if(entries.get(index).audio)openAudio(entries.get(index));
+            else openImage(entries.get(index));
+        }).setNegativeButton("Close",null).show();
+    }
+    private void openAudio(LocalChatMedia.Entry entry){
+        closeOriginal();
+        LinearLayout controls=new LinearLayout(this);controls.setOrientation(1);
+        controls.setPadding(dp(19),0,dp(19),dp(15));
+        TextView info=label("Original recording · On this phone",13,MUTED,false);controls.addView(info);
+        Button play=button("Preparing…",()->{});play.setEnabled(false);controls.addView(play);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Voice recording").setView(controls)
+            .setNegativeButton("Close",null).create();
+        originalDialog=dialog;dialog.setOnDismissListener(d->{if(originalDialog==dialog){originalDialog=null;releaseOriginal();}});
+        dialog.show();
+        try{
+            MediaPlayer player=new MediaPlayer();originalPlayer=player;
+            player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            player.setDataSource(entry.file.getAbsolutePath());
+            player.setOnPreparedListener(p->{
+                if(originalPlayer!=p||!dialog.isShowing())return;
+                play.setText("Play");play.setEnabled(true);
+                play.setOnClickListener(v->{
+                    if(originalPlayer!=p)return;
+                    if(p.isPlaying()){p.pause();play.setText("Resume");}
+                    else{p.start();play.setText("Pause");}
+                });
+            });
+            player.setOnCompletionListener(p->{if(originalPlayer==p){play.setText("Replay");p.seekTo(0);}});
+            player.setOnErrorListener((p,what,extra)->{if(originalPlayer==p){play.setEnabled(false);info.setText("Couldn’t play this recording.");releaseOriginal();}return true;});
+            player.prepareAsync();
+        }catch(Exception e){releaseOriginal();info.setText("Couldn’t open this recording.");}
+    }
+    private void openImage(LocalChatMedia.Entry entry){
+        closeOriginal();
+        android.widget.ImageView preview=new android.widget.ImageView(this);preview.setAdjustViewBounds(true);
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);preview.setContentDescription(entry.kind);
+        preview.setMinimumHeight(dp(140));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(entry.kind).setView(preview)
+            .setNegativeButton("Close",null).create();
+        originalDialog=dialog;
+        final Bitmap[] shown={null};
+        dialog.setOnDismissListener(d->{
+            if(originalDialog==dialog)originalDialog=null;
+            preview.setImageDrawable(null);
+            if(shown[0]!=null)shown[0].recycle();
+        });
+        dialog.show();
+        if(dialog.getWindow()!=null)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        new Thread(()->{
+            Bitmap result=null;
+            try{
+                BitmapFactory.Options size=new BitmapFactory.Options();size.inJustDecodeBounds=true;
+                BitmapFactory.decodeFile(entry.file.getAbsolutePath(),size);
+                if(size.outWidth>0&&size.outHeight>0){
+                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=1;
+                    while(Math.max(size.outWidth,size.outHeight)/opts.inSampleSize>1440)opts.inSampleSize*=2;
+                    result=BitmapFactory.decodeFile(entry.file.getAbsolutePath(),opts);
+                }
+            }catch(RuntimeException|OutOfMemoryError ignored){}
+            final Bitmap decoded=result;
+            ui.post(()->{
+                if(originalDialog!=dialog||!dialog.isShowing()){
+                    if(decoded!=null)decoded.recycle();return;
+                }
+                if(decoded==null){dialog.dismiss();notice("Couldn’t open this image.");return;}
+                shown[0]=decoded;preview.setImageBitmap(decoded);
+            });
+        },"Jarvis media preview").start();
+    }
+    private void releaseOriginal(){
+        MediaPlayer player=originalPlayer;originalPlayer=null;
+        if(player!=null)try{player.release();}catch(RuntimeException ignored){}
+    }
+    private void closeOriginal(){
+        AlertDialog dialog=originalDialog;originalDialog=null;
+        if(dialog!=null)dialog.dismiss();
+        releaseOriginal();
+    }
     private void menu(){
         String[] options={"New chat","Rename chat","Generate another reply","Delete chat"};
         new AlertDialog.Builder(this).setTitle("Chat options").setItems(options,(d,choice)->{
@@ -388,7 +491,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         String thread=id;
         if(isLive()){notice("Let Jarvis go to sleep before deleting this live chat.");return;}
         new AlertDialog.Builder(this).setTitle("Delete this chat?")
-            .setMessage("This permanently removes its saved messages from Jarvis on this phone.")
+            .setMessage("This permanently removes its saved messages and original media from Jarvis on this phone.")
             .setPositiveButton("Delete",(d,w)->{
                 ChatArchive.delete(this,thread);clearError(thread);
                 String next=mostRecent();if(next==null)next=ChatArchive.create(this,false);

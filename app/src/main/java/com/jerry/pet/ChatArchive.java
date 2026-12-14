@@ -103,10 +103,16 @@ final class ChatArchive extends SQLiteOpenHelper {
         store(c).getWritableDatabase().update("chats",v,"id=?",new String[]{id});
     }
     static void delete(Context c,String id){
-        if(id!=null)store(c).getWritableDatabase().delete("chats","id=?",new String[]{id});
+        if(id!=null){
+            store(c).getWritableDatabase().delete("chats","id=?",new String[]{id});
+            LocalChatMedia.deleteAll(c,id);
+        }
     }
     static void clearMessages(Context c,String id){
-        if(id!=null)store(c).getWritableDatabase().delete("messages","chat_id=?",new String[]{id});
+        if(id!=null){
+            store(c).getWritableDatabase().delete("messages","chat_id=?",new String[]{id});
+            LocalChatMedia.deleteAll(c,id);
+        }
     }
     static ThreadInfo find(Context c,String id){
         if(id==null)return null;

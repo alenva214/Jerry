@@ -4,6 +4,7 @@ import android.app.*;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.*;
+import android.widget.Toast;
 
 /** Separate microphone foreground service exists only for an explicit hold or double-tap gesture. */
 public final class MicSessionService extends Service {
@@ -24,7 +25,8 @@ public final class MicSessionService extends Service {
         receiver=i==null?null:i.getParcelableExtra(EXTRA);
         if(receiver==null){stopSelf();return START_NOT_STICKY;}
         int token=i.getIntExtra(WakeJerryActivity.EXTRA_SESSION,0);
-        if(PetService.active==null||!PetService.active.wantsMic(token)){
+        PetService overlay=PetService.active;
+        if(overlay==null||!overlay.wantsMic(token)){
             end(DONE,"");return START_NOT_STICKY;
         }
         active=this;
@@ -45,7 +47,9 @@ public final class MicSessionService extends Service {
             end(ERROR,"Import Gemma 4 E2B in JARVIS before using the microphone.");
             return START_NOT_STICKY;
         }
-        loop=new VoiceLoop(this,new VoiceLoop.Events(){
+        // Use only the live, authorized floating session; never a chat ID passed in an Intent.
+        String thread=LocalChatMedia.enabled(this)?PetService.activeChatId():null;
+        loop=new VoiceLoop(this,thread,new VoiceLoop.Events(){
             public void ready(){ui.post(()->emit(READY,null));}
             public void hearing(){ui.post(()->emit(HEARING,null));}
             public void decoding(){ui.post(()->{
@@ -60,6 +64,10 @@ public final class MicSessionService extends Service {
             });}
             public void phrase(String phrase){ui.post(()->end(DONE,phrase));}
             public void failed(String message){ui.post(()->end(ERROR,message));}
+            public void saveFailed(){ui.post(()->{
+                if(!finished&&LocalChatMedia.enabled(MicSessionService.this))
+                    Toast.makeText(MicSessionService.this,"Couldn’t save the original voice clip.",Toast.LENGTH_SHORT).show();
+            });}
         });
         ui.postDelayed(timeout,34_000);
         new Thread(loop,"JARVIS one-shot audio").start();

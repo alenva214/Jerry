@@ -14,17 +14,19 @@ final class VoiceLoop implements Runnable {
         void decoding();
         void phrase(String phrase);
         void failed(String message);
+        default void saveFailed(){}
     }
 
     private final Context context;
     private final Events events;
+    private final String mediaThread; // The private, active floating chat captured by the service.
     static final int MAX_SECONDS=28; // Shorter than the Gemma single-clip limit with audio padding.
     private volatile boolean ending;
     private boolean closing;
     private AudioRecord recorder;
 
-    VoiceLoop(Context context, Events events) {
-        this.context=context; this.events=events;
+    VoiceLoop(Context context, String mediaThread, Events events) {
+        this.context=context; this.mediaThread=mediaThread; this.events=events;
     }
 
     private synchronized boolean cancelled() { return closing; }
@@ -45,7 +47,8 @@ final class VoiceLoop implements Runnable {
     }
 
     @Override public void run() {
-        float[] command=null;
+        float[] command=null,chunk=null;
+        short[] pcm=null,original=null;
         try {
             int rate=TapCapture.RATE;
             synchronized(this){
@@ -62,9 +65,10 @@ final class VoiceLoop implements Runnable {
 
             events.ready();
             QuietMic frontEnd=new QuietMic();
-            short[] pcm=new short[TapCapture.CHUNK];
+            pcm=new short[TapCapture.CHUNK];
             command=new float[rate*MAX_SECONDS];
-            float[] chunk=new float[TapCapture.CHUNK];
+            chunk=new float[TapCapture.CHUNK];
+            if(mediaThread!=null)original=new short[command.length];
             int used=0,audible=0;
             boolean announced=false;
             while(!cancelled()&&!ending&&used<command.length){
@@ -72,7 +76,8 @@ final class VoiceLoop implements Runnable {
                 if(cancelled())return;
                 if(n<0){if(ending)break;throw new IllegalStateException();}
                 if(n==0)continue;
-                if(chunk.length!=n)chunk=new float[n];
+                if(original!=null)System.arraycopy(pcm,0,original,used,n);
+                if(chunk.length!=n){Arrays.fill(chunk,0f);chunk=new float[n];}
                 if(frontEnd.read(pcm,chunk)){
                     audible+=n;
                     if(!announced&&audible>=rate/10){announced=true;events.hearing();}
@@ -83,6 +88,17 @@ final class VoiceLoop implements Runnable {
             if(cancelled())return;
             if(!announced){events.phrase("");return;}
             events.decoding();
+            // Only completed, audible, explicitly started commands are eligible.
+            // A fresh opt-in check here also honors turning the setting off mid-capture.
+            if(original!=null){
+                try{
+                    if(!cancelled()&&LocalChatMedia.enabled(context)
+                        && !LocalChatMedia.saveVoice(context,mediaThread,original,used,rate)
+                        && !cancelled()&&LocalChatMedia.enabled(context))events.saveFailed();
+                }catch(RuntimeException e){if(!cancelled())events.saveFailed();}
+                finally{Arrays.fill(original,(short)0);original=null;}
+            }
+            if(cancelled())return;
             String text=GemmaBrain.transcribe(context,command,used);
             if(!cancelled())events.phrase(text);
         }catch(java.io.IOException failure){
@@ -91,8 +107,13 @@ final class VoiceLoop implements Runnable {
             if(!cancelled())events.failed("Couldn’t capture audio. Check the microphone permission, then hold or double-tap JARVIS again.");
 
         }finally{
-            releaseRecording();
-            if(command!=null)Arrays.fill(command,0f);
+            try{releaseRecording();}
+            finally{
+                if(command!=null)Arrays.fill(command,0f);
+                if(chunk!=null)Arrays.fill(chunk,0f);
+                if(pcm!=null)Arrays.fill(pcm,(short)0);
+                if(original!=null)Arrays.fill(original,(short)0);
+            }
         }
     }
 }

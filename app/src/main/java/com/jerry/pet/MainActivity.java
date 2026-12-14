@@ -112,6 +112,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  toggle(look,"Cloud captions","cloud_captions",true,preview);
  toggle(look,"Reduce motion","reduced_motion",false,preview);
  look.addView(preview,new LinearLayout.LayoutParams(-1,dp(158)));
+ LinearLayout media=card();media.addView(label("Chat storage",22,white,true));space(media,6);
+ media.addView(label("Keep original recordings and captured screenshots with the chat. Saved media stays on this phone and is not backed up. Off by default. Turning it off stops future saves; delete a chat to remove its existing media.",13,muted,false));space(media,7);
+ Switch keepOriginals=new Switch(this);keepOriginals.setText("Save original media with chats");keepOriginals.setTextColor(white);
+ keepOriginals.setMinHeight(dp(49));keepOriginals.setChecked(LocalChatMedia.enabled(this));media.addView(keepOriginals);
+ keepOriginals.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LocalChatMedia.KEY,on).apply());
+ media.addView(label("Maximum: 512 MB for saved media, 32 MB per image.",12,muted,false));
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));

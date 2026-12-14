@@ -36,7 +36,7 @@ public final class SharedImageActivity extends Activity {
     private ImageView preview;
     private String expectedThread;
     private Button action,pick;
-    private Uri candidate;
+    private Uri candidate,reviewedUri;
     private DragAndDropPermissions dropGrant;
     private Bitmap pending;
     private boolean busy;
@@ -166,9 +166,7 @@ public final class SharedImageActivity extends Activity {
         }
         expectedThread=PetService.activeChatId();
         final Uri imageUri=candidate;
-        candidate=null;busy=true;
-        final DragAndDropPermissions grant=dropGrant;
-        dropGrant=null;
+        reviewedUri=candidate;candidate=null;busy=true;
         action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
         status.setText("Reading the image on this phone…");
         Context app=getApplicationContext();
@@ -178,7 +176,6 @@ public final class SharedImageActivity extends Activity {
             catch(Exception|OutOfMemoryError ignored){}
             Bitmap image=decoded;
             runOnUiThread(()->{
-                if(grant!=null)try{grant.release();}catch(RuntimeException ignored){}
                 if(isFinishing()||isDestroyed()){recycle(image);return;}
                 busy=false;if(pick!=null)pick.setEnabled(true);
                 if(image==null){error("Couldn’t read this image. Choose a supported image under 24 MB.");return;}
@@ -226,7 +223,22 @@ public final class SharedImageActivity extends Activity {
         if(expectedThread==null){openManual();return;}
         PetService service=PetService.active;
         if(service!=null&&expectedThread.equals(PetService.activeChatId())&&service.acceptSharedImage(expectedThread,pending)){
-            preview.setImageDrawable(null);pending=null;finish();return;
+            preview.setImageDrawable(null);pending=null;
+            if(reviewedUri!=null&&LocalChatMedia.enabled(this)){
+                final String chat=expectedThread;final Uri uri=reviewedUri;
+                final Context app=getApplicationContext();
+                busy=true;action.setEnabled(false);if(pick!=null)pick.setEnabled(false);
+                status.setText("Saving the original in this chat…");
+                new Thread(()->{
+                    boolean saved=LocalChatMedia.saveSelected(app,chat,uri);
+                    runOnUiThread(()->{
+                        if(isDestroyed()||isFinishing())return;
+                        if(!saved)android.widget.Toast.makeText(this,"Couldn’t save the original. The screenshot description still works.",android.widget.Toast.LENGTH_LONG).show();
+                        finish();
+                    });
+                },"Jarvis save reviewed image").start();
+            }else finish();
+            return;
         }
         expectedThread=null;
         refreshAction();
@@ -238,8 +250,14 @@ public final class SharedImageActivity extends Activity {
         catch(RuntimeException e){status.setText("Couldn’t create a chat. Free some storage and try again.");return;}
         preview.setImageDrawable(null);pending=null;
         String token=SharedImageDraft.stage(image);
-        try{startActivity(ChatActivity.launch(this,thread).putExtra(SharedImageDraft.EXTRA,token));finish();}
-        catch(RuntimeException e){SharedImageDraft.discard(token);error("Couldn’t open the manual chat.");}
+        try{
+            Intent i=ChatActivity.launch(this,thread).putExtra(SharedImageDraft.EXTRA,token);
+            if(reviewedUri!=null){
+                i.setClipData(ClipData.newRawUri("Pending chat image",reviewedUri));
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            }
+            startActivity(i);finish();
+        }catch(RuntimeException e){SharedImageDraft.discard(token);error("Couldn’t open the manual chat.");}
     }
 
     private void error(String message){
@@ -251,7 +269,7 @@ public final class SharedImageActivity extends Activity {
         dropGrant=null;
     }
     private void discardPending(){
-        candidate=null;expectedThread=null;
+        candidate=null;expectedThread=null;reviewedUri=null;
         if(preview!=null){preview.setImageDrawable(null);preview.setVisibility(View.GONE);}
         recycle(pending);pending=null;
     }
