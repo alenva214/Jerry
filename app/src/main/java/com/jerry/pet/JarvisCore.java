@@ -79,9 +79,24 @@ final class JarvisCore {
     private final int[] pointCount=new int[4];
     private float yaw,rotation;
     private final SpeechPulse voicePulse=new SpeechPulse();
+    private final OrbDepth.Camera orbitCamera=new OrbDepth.Camera();
+    private final float[] orbitQuad=new float[6];
+    private final Path[] orbitFilaments=new Path[5], orbitRibbon=new Path[5];
+    private static final RadialGradient EMBER=radial(0,0,5,new int[]{0xfaffd99a,0x8bf59034,0x17f77721,0x00ed4f0d},
+        new float[]{0,.22f,.62f,1});
+    private static final int ORBIT_STEPS=88;
+    private static final float[] ORB_COS=new float[ORBIT_STEPS+1],ORB_SIN=new float[ORBIT_STEPS+1];
+    static{
+        for(int i=0;i<=ORBIT_STEPS;i++){
+            float phi=i*TWO_PI/ORBIT_STEPS;ORB_COS[i]=cos(phi);ORB_SIN[i]=sin(phi);
+        }
+    }
     private long lastTime;
 
-    JarvisCore(){for(int i=0;i<tubes.length;i++)tubes[i]=new Path();}
+    JarvisCore(){
+        for(int i=0;i<tubes.length;i++)tubes[i]=new Path();
+        for(int i=0;i<orbitFilaments.length;i++){orbitFilaments[i]=new Path();orbitRibbon[i]=new Path();}
+    }
 
     static Mode modeFor(Pose pose){
         if(pose==null)return Mode.IDLE;
@@ -110,7 +125,13 @@ final class JarvisCore {
     void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,boolean reduced){
         draw(c,width,height,ms,pose,direction,voice,0,reduced);
     }
+    void drawEnergy(Canvas c,int width,int height,long ms,Pose pose,int direction,LipTrack.Frame frame,boolean reduced){
+        draw(c,width,height,ms,pose,direction,frame==null?0:frame.energy,frame==null?0:frame.pitchHz,reduced,true);
+    }
     private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced){
+        draw(c,width,height,ms,pose,direction,voice,pitchHz,reduced,false);
+    }
+    private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced,boolean energy){
         if(width<1||height<1)return;
         Mode mode=modeFor(pose);
         float dt=lastTime==0?0:Math.min(.06f,Math.max(0,(ms-lastTime)*.001f));
@@ -131,6 +152,7 @@ final class JarvisCore {
         c.translate(width*.5f,height*.5f);
         c.scale(scale,scale);
 
+        if(energy){energyOrb(c,angle,phase,mode,signal,ambient,reduced);c.restoreToCount(saved);return;}
         // Every shader terminates in zero alpha; no opaque plate behind the graphic.
         gradient(c,100,ATMOSPHERE,ambient);
         rays(c,angle*.30f,power,ambient);
@@ -153,6 +175,128 @@ final class JarvisCore {
             for(int i=0;i<2;i++)arc(c,92+lift,a+i*180,27+12*signal,shade(mode.ring,190,ambient),1.45f);
         }
         c.restoreToCount(saved);
+    }
+
+    private static final RadialGradient ENERGY_LIGHT=radial(0,0,98,
+        new int[]{0xffffdfa0,0xfff9c17c,0xcde7882c,0x83a84717,0x328a2b09,0x25ee6924,0x00d44608},
+        new float[]{0,.055f,.114f,.190f,.38f,.70f,1});
+    private static final RadialGradient SUN=radial(0,0,19,
+        new int[]{0xfffffff1,0xffffe9ba,0xffffbd70,0x9ef98630,0x00ff8c09},
+        new float[]{0,.25f,.43f,.64f,1});
+    private static final LinearGradient HEAT_RAY=new LinearGradient(0,0,100,0,
+        new int[]{0xfffffb91,0xffff9a18,0xcbff7511,0x2cf85200,0x00ff6a04},
+        new float[]{0,.15f,.36f,.83f,1},Shader.TileMode.CLAMP);
+    private static final float[] LASERS={-169,-152,-136,-112,-93,-79,-64,-48,-30,-13,5,18,37,54,77,101,126,142,157};
+    private static final float[] REACH={84,71,97,89,96,66,95,77,93,98,79,88,93,98,69,99,89,76,99};
+    private static final int DUST=440;
+    private static final float[] DUST_A=new float[DUST],DUST_R=new float[DUST],DUST_F=new float[DUST];
+    static{
+        Random random=new Random(0x454e455247594cL);
+        for(int i=0;i<DUST;i++){
+            float a=random.nextFloat()*TWO_PI,p=random.nextFloat();
+            DUST_A[i]=a;DUST_F[i]=random.nextFloat();
+            DUST_R[i]=(i<330?57+25*p:34+62*p)+3*sin(a*3)+2*cos(a*7);
+        }
+    }
+    private void energyOrb(Canvas c,float angle,float phase,Mode mode,float signal,float ambient,boolean reduced){
+        gradient(c,98,ENERGY_LIGHT,ambient);
+        orbitDepth(c,angle,phase,ambient,reduced,false);
+        for(int i=0;i<LASERS.length;i++){
+            float w=(i%4==0?1.35f:i%3==0?.89f:.56f);
+            int layer=c.save();c.rotate(LASERS[i]+(reduced?0:angle*.08f));
+            fill(WHITE);paint.setShader(HEAT_RAY);paint.setAlpha(Math.round((i%3==0?188:108)*ambient));
+            path.rewind();path.moveTo(9,-w);path.lineTo(REACH[i],-.14f);path.lineTo(REACH[i],.15f);path.lineTo(9,w);path.close();
+            c.drawPath(path,paint);paint.setShader(null);
+            if(i%3==0){
+                stroke(shade(ORANGE,160,ambient),.43f);
+                c.drawLine(15,1.15f,REACH[i]*.76f,.68f,paint);
+            }
+            c.restoreToCount(layer);
+        }
+        // Amber globe: two finer projected meshes, not an opaque face or placeholder symbol.
+        for(int layer=0;layer<2;layer++){
+            OrbMesh.project((reduced?-.59f:yaw-.59f)+layer*.77f,.38f+layer*.47f,.12f-layer*.29f,layer==0?56:54,x,y,z);
+            for(Path line:tubes)line.rewind();
+            for(int i=0;i<OrbMesh.LINE.length;i+=2){
+                int a=OrbMesh.LINE[i],b=OrbMesh.LINE[i+1];
+                int tier=Math.max(0,Math.min(TIERS-1,(int)((z[a]+z[b]+2)*1.75f)));
+                if(layer==1&&(i%6==0||tier<2))continue;
+                tubes[tier].moveTo(x[a],y[a]);tubes[tier].lineTo(x[b],y[b]);
+            }
+            for(int i=0;i<TIERS;i++){
+                stroke(shade(i>4?AMBER:i>2?ORANGE:RED,layer==0?112+i*13:60+i*9,ambient),layer==0?.68f:.49f);
+                c.drawPath(tubes[i],paint);
+            }
+        }
+        for(int i=0;i<DUST;i++){
+            float a=DUST_A[i]+angle*.001f,f=DUST_F[i],r=DUST_R[i]*(1+(reduced?0:.014f*sin(phase*1.8f+a*3)));
+            float dx=cos(a),dy=sin(a);
+            float flutter=reduced?.85f:.82f+.18f*sin(phase*2.7f+f*81);
+            if(f>.979f){
+                int pin=c.save();c.translate(dx*r,dy*r);
+                gradient(c,5,EMBER,ambient*flutter*.8f);
+                c.restoreToCount(pin);
+            }
+            if(f>.93f){
+                stroke(shade(f>.978f?WHITE:AMBER,92+(int)(120*f),ambient*flutter),f>.978f?.94f:.48f);
+                c.drawLine(dx*(r-3.15f*f),dy*(r-3.15f*f),dx*r,dy*r,paint);
+            }else{
+                fill(shade(f>.70f?GOLD:f>.36f?AMBER:ORANGE,41+(int)(145*f),ambient*flutter));
+                c.drawCircle(dx*r,dy*r,.22f+.87f*f,paint);
+            }
+        }
+        // Draw nearby rail faces last; they cross in front of the globe, not under the wireframe.
+        orbitDepth(c,angle,phase,ambient,reduced,true);
+        int nucleus=c.save();
+        float flare=1+.12f*signal+(reduced?0:.035f*sin(phase*3));
+        c.scale(flare,flare);
+        gradient(c,19,SUN,ambient);
+        fill(shade(0xfffff2ca,247,ambient));c.drawCircle(0,0,6.5f,paint);
+        c.restoreToCount(nucleus);
+    }
+
+    private void orbitDepth(Canvas c,float angle,float phase,float ambient,boolean reduced,boolean near){
+        float time=reduced?0:phase;
+        // One continuous ring. Its orbit plane leans in two axes, rather than rotating a flat sprite.
+        orbitRail(c,78.5f,3.55f,.57f+.24f*cos(time*TWO_PI/10f),
+            .48f*sin(time*TWO_PI/12f+.55f),.22f*sin(time*TWO_PI/15f+.9f),
+            angle*.017453293f,ambient,near);
+    }
+    private void orbitRail(Canvas c,float radius,float width,float tilt,float yRot,float roll,float spin,
+                           float ambient,boolean near){
+        orbitCamera.orient(tilt,yRot,roll);
+        for(int i=0;i<orbitFilaments.length;i++){orbitFilaments[i].rewind();orbitRibbon[i].rewind();}
+        float sc=cos(spin),ss=sin(spin);
+        int previousLane=-1,previousRibbon=-1;
+        for(int i=0;i<ORBIT_STEPS;i++){
+            int j=i+1;
+            float x0=ORB_COS[i]*sc-ORB_SIN[i]*ss, y0=ORB_SIN[i]*sc+ORB_COS[i]*ss;
+            float x1=ORB_COS[j]*sc-ORB_SIN[j]*ss, y1=ORB_SIN[j]*sc+ORB_COS[j]*ss;
+            orbitCamera.project(x0*radius,y0*radius,0,orbitQuad,0);
+            orbitCamera.project(x1*radius,y1*radius,0,orbitQuad,3);
+            float z=(orbitQuad[2]+orbitQuad[5])*.5f;
+            if((z>=0)!=near){previousLane=-1;previousRibbon=-1;continue;}
+            int layer=Math.min(4,(int)(clamp((z+52f)/104f)*5));
+            Path wire=orbitFilaments[layer];
+            if(previousLane!=layer)wire.moveTo(orbitQuad[0],orbitQuad[1]);
+            wire.lineTo(orbitQuad[3],orbitQuad[4]);previousLane=layer;
+            // The bright arc travels along the same filament, never creating a second track.
+            boolean lit=(i>=75||i<=13);
+            if(lit){
+                Path ribbon=orbitRibbon[layer];
+                if(previousRibbon!=layer)ribbon.moveTo(orbitQuad[0],orbitQuad[1]);
+                ribbon.lineTo(orbitQuad[3],orbitQuad[4]);previousRibbon=layer;
+            }else previousRibbon=-1;
+        }
+        for(int i=0;i<orbitFilaments.length;i++){
+            float size=width*(.82f+i*.105f);
+            int wire=near?90+i*23:39+i*13, light=near?149+i*21:55+i*15;
+            stroke(shade(AMBER,wire,ambient),.53f+i*.075f);c.drawPath(orbitFilaments[i],paint);
+            stroke(shade(ORANGE,near?22+i*6:12+i*3,ambient),size*(near?2.85f:1.94f));c.drawPath(orbitRibbon[i],paint);
+            stroke(shade(ORANGE,near?49+i*11:22+i*9,ambient),size*2.05f);c.drawPath(orbitRibbon[i],paint);
+            stroke(shade(0xffffb460,light,ambient),size);c.drawPath(orbitRibbon[i],paint);
+            stroke(shade(0xffffdda3,near?75+i*23:28+i*14,ambient),Math.max(.45f,size*.32f));c.drawPath(orbitRibbon[i],paint);
+        }
     }
 
     private void rays(Canvas c,float orientation,float power,float strength){

@@ -1,5 +1,9 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 7.0: one amber orbit
+
+The Home core and transparent floating orb use one continuous ring. It tilts through changing angles, with the close part drawn in front of the wireframe and the far part drawn behind it. The core stays centered, the speech pulse and reduced-motion setting still work, and the launcher icon stays the same.
+
 ## Jarvis 6.9: offline workshop and reviewed phone calls
 
 - **Circle & Ask:** select a photo or your current one-shot capture from Dashboard, draw an oval or rectangle, and ask about just that part. Only the selected crop goes to on-device Gemma.

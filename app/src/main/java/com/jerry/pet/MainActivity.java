@@ -493,8 +493,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     float factor=.66f+prefs.getInt("size",45)*.0034f;
     int step=c.saveLayerAlpha(0,0,w,h,Math.max(64,Math.min(255,Math.round(prefs.getInt("pet_opacity",88)*2.55f))));
     c.scale(factor,factor,w/2f,h/2f);
-    art.draw(c,w,h,now,pose,1,-1,reduced);c.restoreToCount(step);
-   }else art.draw(c,getWidth(),getHeight(),now,pose,1,-1,reduced);
+    art.drawEnergy(c,w,h,now,pose,1,null,reduced);c.restoreToCount(step);
+   }else art.drawEnergy(c,getWidth(),getHeight(),now,pose,1,null,reduced);
    if(isShown()&&getWindowVisibility()==View.VISIBLE){if(reduced)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
   }
  }

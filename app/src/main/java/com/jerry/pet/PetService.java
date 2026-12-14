@@ -1158,7 +1158,7 @@ public final class PetService extends Service {
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
             Pose current=walking?travelPose:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
-            art.draw(c,getWidth(),getHeight(),now,current,direction,lipTrack.at(now),reduced());
+            art.drawEnergy(c,getWidth(),getHeight(),now,current,direction,lipTrack.at(now),reduced());
             if(isShown()){if(reduced()&&!speaking)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
         }
     }
