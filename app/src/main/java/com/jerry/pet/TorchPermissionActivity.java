@@ -18,7 +18,7 @@ public final class TorchPermissionActivity extends Activity {
         pending=saved!=null&&saved.getBoolean("torch_permission_pending");
         if(pending)return;
         rationale=new AlertDialog.Builder(this).setTitle("Allow the flashlight?")
-            .setMessage("EMO uses the camera permission only to switch the flashlight. EMO doesn’t open the camera or take a photo for this command.")
+            .setMessage("Friday uses the camera permission only to switch the flashlight. Friday doesn’t open the camera or take a photo for this command.")
             .setPositiveButton("Continue",(d,w)->{
                 pending=true;
                 requestPermissions(new String[]{Manifest.permission.CAMERA},TORCH_PERMISSION);

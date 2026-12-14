@@ -95,7 +95,7 @@ assert by_name[".ChatActivity"].get(android + "exported") == "false"
 archive = (sources / "ChatArchive.java").read_text()
 manual = (sources / "ChatActivity.java").read_text()
 manifest_source = (root / "app/src/main/AndroidManifest.xml").read_text()
-assert 'android:label="EMO"' in manifest_source and '@drawable/ic_emo' in manifest_source
+assert 'android:label="Friday"' in manifest_source and '@drawable/ic_emo' in manifest_source
 assert "REFERENCES chats(id) ON DELETE CASCADE" in archive
 assert "ChatArchive.create(this,true)" in pet and "ChatArchive.end(this,id)" in pet
 assert "archiveRequest(raw)" in pet and "archive(overlayChat,false,message)" in pet

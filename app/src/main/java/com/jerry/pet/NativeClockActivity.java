@@ -61,8 +61,8 @@ public final class NativeClockActivity extends Activity {
     private void review(String title,String value,Intent request){
         new AlertDialog.Builder(this).setTitle(title)
             .setMessage(value+"\n\n"+(AlarmClock.ACTION_SET_TIMER.equals(request.getAction())?
-                "EMO will send this exact duration to Clock. Check the countdown there; if Clock displays a draft, tap Start.":
-                "Continuing lets your phone’s Clock set it. EMO won’t set a separate alarm."))
+                "Friday will send this exact duration to Clock. Check the countdown there; if Clock displays a draft, tap Start.":
+                "Continuing lets your phone’s Clock set it. Friday won’t set a separate alarm."))
             .setPositiveButton("Continue to Clock",(d,w)->sendToClock(request))
             .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
     }
@@ -99,7 +99,7 @@ public final class NativeClockActivity extends Activity {
         if(AlarmClock.ACTION_SET_TIMER.equals(request.getAction())){
             String length=TimerBook.remaining(request.getIntExtra(AlarmClock.EXTRA_LENGTH,0)*1000L);
             new AlertDialog.Builder(this).setTitle("Clock didn’t receive the timer")
-                .setMessage("Open your Clock app, switch to Timer, enter "+length+", then tap Start and check the countdown. EMO hasn’t started a timer.")
+                .setMessage("Open your Clock app, switch to Timer, enter "+length+", then tap Start and check the countdown. Friday hasn’t started a timer.")
                 .setPositiveButton("Done",(d,w)->finish()).setOnCancelListener(d->finish()).show();
         }else{
             Toast.makeText(this,"No compatible built-in Clock app was available.",Toast.LENGTH_LONG).show();finish();

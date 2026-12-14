@@ -44,50 +44,50 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  wakeTile=dashboardTile(second,"WAKE WORD","Legacy wake","Off",()->focusSetting("wake_test"));
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
- sleep.addView(label("How long EMO stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
+ sleep.addView(label("How long Friday stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
  idleSlider(sleep);
  LinearLayout shortcuts=card();shortcuts.addView(label("Floating assistant",20,white,true));
- action(shortcuts,"Add Wake EMO tile",false,this::addWakeTile);
- action(shortcuts,"Dismiss EMO",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
+ action(shortcuts,"Add Wake Friday tile",false,this::addWakeTile);
+ action(shortcuts,"Dismiss Friday",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  status=label("",13,muted,false);shortcuts.addView(status);
  LinearLayout wake=card();wake.setTag("wake_test");
  wake.addView(label("Legacy wake phrase",21,white,true));space(wake,6);
- wake.addView(label("This detector still listens for “Hey Jarvis”, not “Hey EMO”. Try it for up to five minutes. A notification shows when the mic is on. A match only summons the robot; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
+ wake.addView(label("This detector still listens for “Hey Jarvis”, not “Hey Friday”. Try it for up to five minutes. A notification shows when the mic is on. A match only summons the robot; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
  wakeStatus=label("Off",13,gold,true);wake.addView(wakeStatus);
  action(wake,"Test legacy “Hey Jarvis”",true,()->{
   String message=HeyJarvisService.activate(this);
   if(message!=null&&!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_LONG).show();
  });
- wake.addView(label("Background mode keeps the mic on for the offline wake word, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent. EMO pauses the wake mic while the robot is open.",13,muted,false));
+ wake.addView(label("Background mode keeps the mic on for the offline wake word, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent. Friday pauses the wake mic while the robot is open.",13,muted,false));
  action(wake,"Start legacy wake listening",false,()->Toast.makeText(this,HeyJarvisService.activate(this,true),Toast.LENGTH_LONG).show());
  action(wake,"Stop wake listening",false,()->{HeyJarvisService.stop(this);Toast.makeText(this,"Wake listening stopped.",Toast.LENGTH_SHORT).show();});
  LinearLayout summon=card();
  summon.addView(label("Summon without a listening mic",21,white,true));space(summon,6);
- summon.addView(label("Keep Google and say “Hey Google, open EMO,” or long-press the EMO app icon for Wake EMO and Open Dashboard. Android may ask you to unlock first.",13,muted,false));
- Switch autoWake=new Switch(this);autoWake.setText("Show the robot when I open EMO");autoWake.setTextColor(white);
+ summon.addView(label("Keep Google and say “Hey Google, open Friday,” or long-press the Friday app icon for Wake Friday and Open Dashboard. Android may ask you to unlock first.",13,muted,false));
+ Switch autoWake=new Switch(this);autoWake.setText("Show the robot when I open Friday");autoWake.setTextColor(white);
  autoWake.setMinHeight(dp(50));autoWake.setChecked(getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false));
  summon.addView(autoWake);
  autoWake.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LauncherWake.PREF,on).apply());
  if(android.os.Build.VERSION.SDK_INT>=29){
   action(summon,"Open digital assistant settings",false,this::chooseAssistantShortcut);
-  summon.addView(label("Choose EMO in Android to replace Google for the assistant button or gesture. If needed: Settings → Apps → Default apps → Digital assistant app. Voice wake is separate.",13,muted,false));
+  summon.addView(label("Choose Friday in Android to replace Google for the assistant button or gesture. If needed: Settings → Apps → Default apps → Digital assistant app. Voice wake is separate.",13,muted,false));
  }
  LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
- setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold EMO to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
+ setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold Friday to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
  action(setup,"Choose screenshot or image",false,()->{
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),92);}
   catch(ActivityNotFoundException e){Toast.makeText(this,"No image picker is available.",Toast.LENGTH_SHORT).show();}
  });
  action(setup,"Drop a screenshot or photo",false,()->startActivity(SharedImageActivity.launchDrop(this)));
- setup.addView(label("Use Share → EMO from your screenshot preview or gallery. For drag and drop, open the drop screen beside a compatible app in split screen. Or tap the core once then hold the second tap to capture.",13,muted,false));space(setup,8);
+ setup.addView(label("Use Share → Friday from your screenshot preview or gallery. For drag and drop, open the drop screen beside a compatible app in split screen. Or use Capture & mark screen from the floating robot’s tools.",13,muted,false));space(setup,8);
  action(setup,"Clear selected image",false,()->{ImageHold.clear();Toast.makeText(this,"Selected image cleared.",Toast.LENGTH_SHORT).show();});
  action(setup,"Set up the British male voice",false,()->{
   if(VoiceEngineChoice.installed(this,VoiceEngineChoice.SHERPA)){
    VoiceEngineChoice.save(this,VoiceEngineChoice.SHERPA);
    if(PetService.active!=null)PetService.active.reloadVoiceEngine();
-   Toast.makeText(this,"Next-gen Kaldi selected for EMO.",Toast.LENGTH_LONG).show();
+   Toast.makeText(this,"Next-gen Kaldi selected for Friday.",Toast.LENGTH_LONG).show();
    return;
   }
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("British male voice")
@@ -104,7 +104,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    Toast.makeText(this,"Open Android Settings and search Text-to-speech.",Toast.LENGTH_LONG).show();}
  });
  LinearLayout guide=card();guide.addView(label("Guide me on screen",21,white,true));space(guide,6);
- guide.addView(label("On the screen you need help with, say or type “Guide me to Wi-Fi” to the floating orb. Android will ask to share the screen once. EMO looks for the next visible control and draws an amber pointer. You do the tapping. Ask again after you reach a new screen.",13,muted,false));
+ guide.addView(label("On the screen you need help with, say or type “Guide me to Wi-Fi” to the floating orb. Android will ask to share the screen once. Friday looks for the next visible control and draws an amber pointer. You do the tapping. Ask again after you reach a new screen.",13,muted,false));
  LinearLayout device=card();device.addView(label("Phone controls",22,white,true));
  device.addView(label("Type or say “Call [name]” to review the number before placing a call, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
  action(device,"Exact-point tap setup",false,()->startActivity(PointTapSetupActivity.launch(this)));
@@ -134,12 +134,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  keepOriginals.setMinHeight(dp(49));keepOriginals.setChecked(LocalChatMedia.enabled(this));media.addView(keepOriginals);
  keepOriginals.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LocalChatMedia.KEY,on).apply());
  media.addView(label("Maximum: 512 MB for saved media, 32 MB per image.",12,muted,false));
- LinearLayout workshop=card();workshop.addView(label("EMO workshop",22,white,true));space(workshop,6);
- workshop.addView(label("Select part of an image, teach EMO a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
+ LinearLayout workshop=card();workshop.addView(label("Friday workshop",22,white,true));space(workshop,6);
+ workshop.addView(label("Select part of an image, teach Friday a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
  action(workshop,"Circle & Ask",false,()->startActivity(CircleAskActivity.launch(this)));
  action(workshop,"Teach or run a routine",false,()->startActivity(RoutineActivity.launch(this,null)));
  action(workshop,"Set a phone alarm",false,()->startActivity(NativeClockActivity.launch(this,"phone alarm")));
- workshop.addView(label("Pin a routine from its card. From another app, share plain text and choose Review text in EMO. Try “Phone timer for five minutes” to use Android’s Clock.",13,muted,false));
+ workshop.addView(label("Pin a routine from its card. From another app, share plain text and choose Review text in Friday. Try “Phone timer for five minutes” to use Android’s Clock.",13,muted,false));
  action(workshop,"Manage saved memory",false,()->ControlledMemory.show(this));
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
@@ -163,17 +163,17 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   heroStatus=label("●  OFFLINE  /  STANDBY",11,gold,true);heroStatus.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
   front.addView(heroStatus,new LinearLayout.LayoutParams(-1,-2));
   Portrait nucleus=new Portrait();nucleus.home=true;
-  nucleus.setContentDescription("Animated EMO desk robot. Tap to summon the walking companion.");
+  nucleus.setContentDescription("Animated Friday desk robot. Tap to summon the walking companion.");
   GradientDrawable nest=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff211b41,0xff131b33,0xff0b1020});
   nest.setCornerRadius(dp(28));nucleus.setBackground(nest);
   nucleus.setOnClickListener(v->showJerry());
   int size=Math.max(dp(235),Math.min(dp(430),getResources().getDisplayMetrics().widthPixels-dp(18)));
   front.addView(nucleus,new LinearLayout.LayoutParams(-1,size));
-  TextView brand=label("EMO",34,white,true);brand.setLetterSpacing(.24f);brand.setGravity(Gravity.CENTER);front.addView(brand);
+  TextView brand=label("Friday",34,white,true);brand.setLetterSpacing(.24f);brand.setGravity(Gravity.CENTER);front.addView(brand);
   TextView sub=label("Your little desktop companion",14,muted,false);sub.setGravity(Gravity.CENTER);front.addView(sub);space(front,9);
   LinearLayout launch=new LinearLayout(this);launch.setOrientation(1);
   front.addView(launch,new LinearLayout.LayoutParams(dp(224),-2));
-  action(launch,"Wake EMO",true,this::showJerry);
+  action(launch,"Wake Friday",true,this::showJerry);
   return scroll;
  }
  private TextView dashboardTile(LinearLayout row,String category,String title,String description,Runnable tap){
@@ -218,7 +218,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   for(String action:new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,Settings.ACTION_SETTINGS}){
    try{
     startActivity(new Intent(action));
-    Toast.makeText(this,"In Android Settings, choose Digital assistant app → EMO.",Toast.LENGTH_LONG).show();
+    Toast.makeText(this,"In Android Settings, choose Digital assistant app → Friday.",Toast.LENGTH_LONG).show();
     return;
    }catch(ActivityNotFoundException|SecurityException unavailable){/* Try the next settings screen. */}
   }
@@ -266,7 +266,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  }
  void showNotes(){
   java.util.List<VoiceJournal.Note> notes=JournalStore.read(this);
-  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Hold EMO and say Take a note.").setPositiveButton("Close",null).show();return;}
+  if(notes.isEmpty()){new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice journal").setMessage("No saved notes yet. Hold Friday and say Take a note.").setPositiveButton("Close",null).show();return;}
   String[] choices=new String[notes.size()];
   for(int i=0;i<notes.size();i++)choices[i]=VoiceJournal.cap(notes.get(i).text,90);
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Saved notes").setItems(choices,(d,which)->{
@@ -284,7 +284,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   int seconds=IdleTimeout.clamp(prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT));
   TextView summary=label(seconds+" seconds",15,gold,true);box.addView(summary);
   SeekBar seek=new SeekBar(this);seek.setMax(IdleTimeout.MAX-IdleTimeout.MIN);
-  seek.setProgress(seconds-IdleTimeout.MIN);seek.setKeyProgressIncrement(1);seek.setContentDescription("EMO auto-sleep timeout, 5 to 60 seconds");
+  seek.setProgress(seconds-IdleTimeout.MIN);seek.setKeyProgressIncrement(1);seek.setContentDescription("Friday auto-sleep timeout, 5 to 60 seconds");
   box.addView(seek,new LinearLayout.LayoutParams(-1,dp(48)));
   seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
    @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){
@@ -321,9 +321,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   if(Build.VERSION.SDK_INT>=33){
    try{
     getSystemService(StatusBarManager.class).requestAddTileService(new ComponentName(this,WakeJerryTile.class),
-      "Wake EMO",Icon.createWithResource(this,R.drawable.ic_wake_emo),getMainExecutor(),result->{
+      "Wake Friday",Icon.createWithResource(this,R.drawable.ic_wake_emo),getMainExecutor(),result->{
        if(result==StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
-        Toast.makeText(this,"Wake EMO is already in Quick Settings.",Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,"Wake Friday is already in Quick Settings.",Toast.LENGTH_SHORT).show();
        else if(result!=StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED)
         showTileHint();
       });
@@ -333,7 +333,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   showTileHint();
  }
  void showTileHint(){
-  Toast.makeText(this,"Swipe down, tap Edit, and drag Wake EMO into Quick Settings.",Toast.LENGTH_LONG).show();
+  Toast.makeText(this,"Swipe down, tap Edit, and drag Wake Friday into Quick Settings.",Toast.LENGTH_LONG).show();
  }
  void showJerry(){
   if(!Settings.canDrawOverlays(this)){overlay();return;}
@@ -341,7 +341,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},22);return;
   }
   if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
-   Toast.makeText(this,"Turn on EMO notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
+   Toast.makeText(this,"Turn on Friday notifications to see the pause control.",Toast.LENGTH_LONG).show();return;
   }
   try{
    startActivity(WakeJerryActivity.launch(this));
@@ -370,12 +370,12 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     labels[i+1]=item.label==null?item.name:item.label;
     if(item.name.equals(selected))previous=i+1;
    }
-   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for EMO")
+   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Voice engine for Friday")
      .setSingleChoiceItems(labels,previous,(dialog,index)->{
       VoiceEngineChoice.save(this,index==0?null:engines.get(index-1).name);
       if(PetService.active!=null)PetService.active.reloadVoiceEngine();
       dialog.dismiss();
-      Toast.makeText(this,"Voice engine saved for EMO.",Toast.LENGTH_SHORT).show();
+      Toast.makeText(this,"Voice engine saved for Friday.",Toast.LENGTH_SHORT).show();
      }).setNegativeButton("Cancel",null).setOnDismissListener(d->stopPreview()).show();
   }));
  }
@@ -408,7 +408,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  @Override protected void onDestroy(){stopPreview();super.onDestroy();}
  private void refreshGemma(){
   if(gemmaStatus==null)return;
-  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep EMO open");
+  if(GemmaModel.importing.get())gemmaStatus.setText("Verifying and importing… keep Friday open");
   else gemmaStatus.setText(GemmaModel.installed(this)?"Ready · Gemma handles speech, text, and images":"Not installed · import Gemma to use voice and chat");
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
@@ -419,9 +419,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    new Thread(()->{
     try{
       Bitmap bitmap=ImageHold.decode(this,uri);
-      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold EMO and say Describe this image.",Toast.LENGTH_LONG).show();});
+      runOnUiThread(()->{ImageHold.supply(bitmap);Toast.makeText(this,"Image ready. Hold Friday and say Describe this image.",Toast.LENGTH_LONG).show();});
     }catch(Exception|OutOfMemoryError e){runOnUiThread(()->Toast.makeText(this,"Couldn’t open that image.",Toast.LENGTH_LONG).show());}
-   },"EMO image selection").start();
+   },"Friday image selection").start();
    return;
   }
   if(request==93){
@@ -438,15 +438,15 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     finally{GemmaModel.importing.set(false);}
     String message=resultText;
     runOnUiThread(()->{refreshGemma();Toast.makeText(app,message,Toast.LENGTH_LONG).show();});
-   },"EMO Gemma import").start();
+   },"Friday Gemma import").start();
    return;
   }
  }
  void overlay(){startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}
   void addExpressionGallery(){
   LinearLayout gallery=card();
-  gallery.addView(label("Meet EMO’s expressions",21,white,true));
-  gallery.addView(label("Preview EMO’s expressions, walk and voice reactions. No model or microphone needed.",13,muted,false));
+  gallery.addView(label("Meet Friday’s expressions",21,white,true));
+  gallery.addView(label("Preview Friday’s expressions, walk and voice reactions. No model or microphone needed.",13,muted,false));
   space(gallery,10);
   Portrait stage=new Portrait();
   stage.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff282047,0xff131c37}));
@@ -478,8 +478,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  class Portrait extends View {
   EmoArt art=new EmoArt();
   Pose pose=Pose.IDLE;boolean home;
-  Portrait(){super(MainActivity.this);setContentDescription("EMO interface preview");}
-  void select(Pose next){pose=next;art=new EmoArt();setContentDescription("EMO: "+next.label);invalidate();}
+  Portrait(){super(MainActivity.this);setContentDescription("Friday interface preview");}
+  void select(Pose next){pose=next;art=new EmoArt();setContentDescription("Friday: "+next.label);invalidate();}
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
    long now=SystemClock.uptimeMillis();

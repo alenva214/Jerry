@@ -44,7 +44,7 @@ public final class PointTapSetupActivity extends Activity {
         scroll.addView(panel);setContentView(scroll);
         TextView title=new TextView(this);title.setTextSize(24);title.setText("Optional exact-point taps");panel.addView(title);
         TextView body=new TextView(this);body.setTextSize(16);
-        body.setText("EMO can place one tap at coordinates you enter. You must select one eligible app here and approve each marked point before it taps. Android’s Accessibility permission can see screen content; EMO uses only app/window identity, focus and touchable bounds, and does not read text or save a window history. EMO cannot plan actions from screenshots or tap in the background. Don’t enable this for purchases, account changes, or anything sensitive.");
+        body.setText("Friday can place one tap at coordinates you enter. You must select one eligible app here and approve each marked point before it taps. Android’s Accessibility permission can see screen content; Friday uses only app/window identity, focus and touchable bounds, and does not read text or save a window history. Friday cannot plan actions from screenshots or tap in the background. Don’t enable this for purchases, account changes, or anything sensitive.");
         body.setPadding(0,dp(10),0,dp(20));panel.addView(body);
         selected=new TextView(this);panel.addView(selected);
         Button choose=new Button(this);choose.setText("Choose one app");choose.setOnClickListener(v->pick());panel.addView(choose);
@@ -52,7 +52,7 @@ public final class PointTapSetupActivity extends Activity {
         settings.setEnabled(Build.VERSION.SDK_INT>=30);
         settings.setOnClickListener(v->{
             new AlertDialog.Builder(this).setTitle("Enable optional tap access?")
-                .setMessage("You can leave it off. If you continue, select EMO exact-point taps in Android settings. You can turn it off there anytime.")
+                .setMessage("You can leave it off. If you continue, select Friday exact-point taps in Android settings. You can turn it off there anytime.")
                 .setPositiveButton("Continue to settings",(d,w)->{
                     try{startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));}
                     catch(RuntimeException ex){Toast.makeText(this,"Open Accessibility in Android settings.",Toast.LENGTH_LONG).show();}

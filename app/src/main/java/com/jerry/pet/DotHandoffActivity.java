@@ -48,11 +48,11 @@ public final class DotHandoffActivity extends AppCompatActivity {
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(22),dp(25),dp(22),dp(28));
         scroll.addView(root);setContentView(scroll);
-        root.addView(text("EMO  /  CHATGPT HANDOFF",12,MINT,true));gap(root,8);
+        root.addView(text("Friday  /  CHATGPT HANDOFF",12,MINT,true));gap(root,8);
         root.addView(text("Your task draft",29,WHITE,true));gap(root,6);
         root.addView(text("Nothing has been sent. Review the wording, then paste and send it in your Dot chat.",15,MUTED,false));
         gap(root,16);
-        TextView preview=text(draft.isEmpty()?"No draft yet. Double-tap EMO and say “Ask my Dot to help me plan tomorrow.”":draft,17,WHITE,false);
+        TextView preview=text(draft.isEmpty()?"No draft yet. Double-tap Friday and say “Ask my Dot to help me plan tomorrow.”":draft,17,WHITE,false);
         preview.setPadding(dp(17),dp(17),dp(17),dp(17));preview.setBackground(panel());
         preview.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);root.addView(preview);
         gap(root,12);
@@ -60,7 +60,7 @@ public final class DotHandoffActivity extends AppCompatActivity {
         if(!draft.isEmpty())button(root,"Clear draft…",false,this::confirmClear);
         gap(root,14);
         root.addView(text("Destination",19,WHITE,true));gap(root,5);
-        root.addView(text(target?"A direct ChatGPT Dot link is saved on this phone.":"Save a direct Dot link once. Without one, EMO opens the Dots page.",14,MUTED,false));
+        root.addView(text(target?"A direct ChatGPT Dot link is saved on this phone.":"Save a direct Dot link once. Without one, Friday opens the Dots page.",14,MUTED,false));
         button(root,target?"Replace Dot link from clipboard":"Use Dot link from clipboard",false,this::pasteTarget);
         if(target)button(root,"Forget saved Dot link",false,()->{
             if(DotDraftStore.saveTarget(this,""))show();else toast("Couldn’t clear the Dot link.");
@@ -83,7 +83,7 @@ public final class DotHandoffActivity extends AppCompatActivity {
         if(id.equals(DotDraftStore.dotId(this))){toast("That Dot link is already saved.");return;}
         if(DotDraftStore.dotId(this).isEmpty())saveTarget(id);
         else new AlertDialog.Builder(this).setTitle("Change the destination?")
-            .setMessage("EMO will use the new ChatGPT Dot link the next time you open a handoff.")
+            .setMessage("Friday will use the new ChatGPT Dot link the next time you open a handoff.")
             .setNegativeButton("Keep current",null).setPositiveButton("Replace",(d,w)->saveTarget(id)).show();
     }
     private void saveTarget(String id){
@@ -96,7 +96,7 @@ public final class DotHandoffActivity extends AppCompatActivity {
         ClipboardManager clipboard=getSystemService(ClipboardManager.class);
         if(clipboard==null){toast("Clipboard isn’t available.");return;}
         try{
-            ClipData clip=ClipData.newPlainText("EMO task draft",draft);
+            ClipData clip=ClipData.newPlainText("Friday task draft",draft);
             PersistableBundle flags=new PersistableBundle();
             flags.putBoolean("android.content.extra.IS_SENSITIVE",true);
             clip.getDescription().setExtras(flags);

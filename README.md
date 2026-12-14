@@ -1,4 +1,10 @@
-# EMO · offline Android desk-robot companion
+# Friday · offline Android desk-robot companion
+
+## Friday 8.0.5
+
+The Android app is now **Friday**. The pearl-white robot, icon, expressions, screenshot editor, chats, and app package are unchanged. The manual tile is now **Wake Friday**. Older notes below use the name EMO for their original versions; look for Friday in the current app.
+
+**“Hey Friday” is not a supported wake phrase in this build.** Android’s manual assistant gesture and the Quick Settings tile still work. The original opt-in software detector remains explicitly labeled **legacy “Hey Jarvis”**.
 
 ## EMO 8.0.4
 

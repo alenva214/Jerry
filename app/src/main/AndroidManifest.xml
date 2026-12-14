@@ -22,7 +22,7 @@
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     </queries>
-    <application android:label="EMO" android:icon="@drawable/ic_emo" android:theme="@style/Theme.Material3.Dark.NoActionBar" android:allowBackup="false">
+    <application android:label="Friday" android:icon="@drawable/ic_emo" android:theme="@style/Theme.Material3.Dark.NoActionBar" android:allowBackup="false">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/launcher_shortcuts"/>
@@ -40,7 +40,7 @@
         <activity android:name=".PointTapSetupActivity" android:exported="false"/>
         <activity android:name=".FloatingImageActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.imagepicker"/>
-        <activity android:name=".SharedImageActivity" android:label="EMO"
+        <activity android:name=".SharedImageActivity" android:label="Friday"
             android:exported="true" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
@@ -53,7 +53,7 @@
         <activity android:name=".RoutineActivity" android:exported="false"/>
         <activity android:name=".RoutineShortcutActivity" android:exported="true" android:excludeFromRecents="true"/>
         <activity android:name=".NativeClockActivity" android:exported="false" android:excludeFromRecents="true"/>
-        <activity android:name=".ShareTextActivity" android:exported="true" android:label="Review text in EMO">
+        <activity android:name=".ShareTextActivity" android:exported="true" android:label="Review text in Friday">
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -64,7 +64,7 @@
         <activity android:name=".DotHandoffActivity" android:exported="false"/>
         <service android:name=".WakeJerryTile" android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            android:label="Wake EMO" android:icon="@drawable/ic_wake_emo">
+            android:label="Wake Friday" android:icon="@drawable/ic_wake_emo">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
         </service>
         <service android:name=".PetService" android:exported="false" android:foregroundServiceType="specialUse">

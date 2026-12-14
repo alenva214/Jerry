@@ -19,7 +19,7 @@ final class RoutineRunner {
         if(r.checklist)steps.append("Review checklist:\n").append(checklist(c)).append("\n\n");
         if(r.volume>=0)steps.append("Set media volume to ").append(r.volume).append("%.\n");
         if(r.phoneTimer())steps.append("Ask Phone Clock to start a ").append(r.minutes).append("-minute timer. Check Clock for the countdown.\n");
-        if(r.jarvisTimer())steps.append("Start a ").append(r.minutes).append("-minute EMO timer. Say “List my timers” to check it.\n");
+        if(r.jarvisTimer())steps.append("Start a ").append(r.minutes).append("-minute Friday timer. Say “List my timers” to check it.\n");
         if(r.target!=RoutineSpec.Target.NONE&&!r.phoneTimer())steps.append("Open ").append(r.target.label).append(".\n");
         return steps.toString().trim();
     }
@@ -36,12 +36,12 @@ final class RoutineRunner {
         if(r.jarvisTimer()){
             try{
                 if(!TimerBell.set(c,r.timerName(),r.minutes*60,false,false)){
-                    outcomes.add("Couldn’t start the EMO timer. Check if it’s already running. No later steps ran.");
+                    outcomes.add("Couldn’t start the Friday timer. Check if it’s already running. No later steps ran.");
                     return String.join("\n",outcomes);
                 }
-                outcomes.add(r.minutes+"-minute EMO timer started. Say “List my timers” to check it.");
+                outcomes.add(r.minutes+"-minute Friday timer started. Say “List my timers” to check it.");
             }catch(RuntimeException e){
-                outcomes.add("Couldn’t verify the EMO timer. No later steps ran.");
+                outcomes.add("Couldn’t verify the Friday timer. No later steps ran.");
                 return String.join("\n",outcomes);
             }
         }

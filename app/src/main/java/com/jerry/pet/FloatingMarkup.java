@@ -50,7 +50,7 @@ final class FloatingMarkup extends LinearLayout {
         button(this,"Use in floating chat",()->{
             Bitmap copy=draw.composite();
             if(copy==null){status.setText("Couldn’t prepare this image.");return;}
-            if(!use.apply(copy)){copy.recycle();status.setText("EMO couldn’t attach this image. Try again.");}
+            if(!use.apply(copy)){copy.recycle();status.setText("Friday couldn’t attach this image. Try again.");}
         });
         if(Build.VERSION.SDK_INT>=29)button(this,"Save a copy",this::saveCopy);
         button(this,"Close editor",close);
@@ -68,18 +68,18 @@ final class FloatingMarkup extends LinearLayout {
             final boolean saved=ok;
             new android.os.Handler(android.os.Looper.getMainLooper()).post(()->{
                 saving=false;
-                if(isAttachedToWindow())status.setText(saved?"Saved to Pictures / EMO.":"Couldn’t save the copy.");
-                else if(saved)android.widget.Toast.makeText(app,"Saved to Pictures / EMO",android.widget.Toast.LENGTH_SHORT).show();
+                if(isAttachedToWindow())status.setText(saved?"Saved to Pictures / Friday.":"Couldn’t save the copy.");
+                else if(saved)android.widget.Toast.makeText(app,"Saved to Pictures / Friday",android.widget.Toast.LENGTH_SHORT).show();
             });
-        },"EMO save marked screenshot").start();
+        },"Friday save marked screenshot").start();
     }
     private static boolean savePng(ContentResolver store,Bitmap image){
         Uri item=null;boolean success=false;
         try{
             ContentValues values=new ContentValues();
-            values.put(MediaStore.Images.Media.DISPLAY_NAME,"EMO-markup-"+System.currentTimeMillis()+".png");
+            values.put(MediaStore.Images.Media.DISPLAY_NAME,"Friday-markup-"+System.currentTimeMillis()+".png");
             values.put(MediaStore.Images.Media.MIME_TYPE,"image/png");
-            values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/EMO");
+            values.put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/Friday");
             values.put(MediaStore.Images.Media.IS_PENDING,1);
             item=store.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values);
             if(item==null)return false;

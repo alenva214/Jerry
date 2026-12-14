@@ -102,9 +102,9 @@ final class VoiceLoop implements Runnable {
             String text=GemmaBrain.transcribe(context,command,used);
             if(!cancelled())events.phrase(text);
         }catch(java.io.IOException failure){
-            if(!cancelled())events.failed("Gemma couldn’t process the recording. Try a shorter clip or type in EMO.");
+            if(!cancelled())events.failed("Gemma couldn’t process the recording. Try a shorter clip or type in Friday.");
         }catch(RuntimeException|LinkageError failure){
-            if(!cancelled())events.failed("Couldn’t capture audio. Check the microphone permission, then hold or double-tap EMO again.");
+            if(!cancelled())events.failed("Couldn’t capture audio. Check the microphone permission, then hold or double-tap Friday again.");
 
         }finally{
             try{releaseRecording();}

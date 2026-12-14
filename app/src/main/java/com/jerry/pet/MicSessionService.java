@@ -17,7 +17,7 @@ public final class MicSessionService extends Service {
     private VoiceLoop loop;
     private boolean finished;
     private String mediaTurn;
-    private final Runnable timeout=()->end(ERROR,"EMO timed out. Try holding or double-tapping him again.");
+    private final Runnable timeout=()->end(ERROR,"Friday timed out. Try holding or double-tapping him again.");
 
     @Override public IBinder onBind(Intent i){return null;}
 
@@ -32,10 +32,10 @@ public final class MicSessionService extends Service {
         }
         active=this;
         NotificationManager nm=getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel("jerry-mic","EMO microphone",NotificationManager.IMPORTANCE_LOW));
+        nm.createNotificationChannel(new NotificationChannel("jerry-mic","Friday microphone",NotificationManager.IMPORTANCE_LOW));
         Notification n=new Notification.Builder(this,"jerry-mic")
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-                .setContentTitle("EMO is listening").setContentText("Offline recording · 28-second limit")
+                .setContentTitle("Friday is listening").setContentText("Offline recording · 28-second limit")
                 .setOngoing(true).build();
         try {
             if(Build.VERSION.SDK_INT>=29)startForeground(42,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -45,7 +45,7 @@ public final class MicSessionService extends Service {
             return START_NOT_STICKY;
         }
         if(!GemmaModel.installed(this)){
-            end(ERROR,"Import Gemma 4 E2B in EMO before using the microphone.");
+            end(ERROR,"Import Gemma 4 E2B in Friday before using the microphone.");
             return START_NOT_STICKY;
         }
         // Use only the live, authorized floating session; never a chat ID passed in an Intent.
@@ -61,7 +61,7 @@ public final class MicSessionService extends Service {
                 ui.postDelayed(timeout,120_000);
                 // AudioRecord has been released before Gemma receives the clip.
                 nm.notify(42,new Notification.Builder(MicSessionService.this,"jerry-mic")
-                    .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("EMO is processing")
+                    .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle("Friday is processing")
                     .setContentText("Microphone off").setOngoing(true).build());
             });}
             public void phrase(String phrase){ui.post(()->end(DONE,phrase));}
@@ -72,7 +72,7 @@ public final class MicSessionService extends Service {
             });}
         });
         ui.postDelayed(timeout,34_000);
-        new Thread(loop,"EMO one-shot audio").start();
+        new Thread(loop,"Friday one-shot audio").start();
         return START_NOT_STICKY;
     }
 

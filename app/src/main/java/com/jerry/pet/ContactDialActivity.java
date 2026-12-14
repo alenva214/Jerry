@@ -56,7 +56,7 @@ public final class ContactDialActivity extends Activity {
 
     private void consent(){
         dialog=new AlertDialog.Builder(this).setTitle("Find a phone number")
-            .setMessage("Pick a number using Android without giving EMO access to your contacts. Or grant Contacts access so EMO can search for the exact name you asked for.")
+            .setMessage("Pick a number using Android without giving Friday access to your contacts. Or grant Contacts access so Friday can search for the exact name you asked for.")
             .setPositiveButton("Pick a contact",(d,w)->pick())
             .setNeutralButton("Allow exact lookup",(d,w)->{
                 pending=PERMISSION;
@@ -106,7 +106,7 @@ public final class ContactDialActivity extends Activity {
             runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){
                 if(number==null)fail("The picker didn’t return a single ordinary phone number.");else reviewCall("Selected contact",number);
             }});
-        },"EMO selected contact").start();
+        },"Friday selected contact").start();
     }
 
     private static final class Match {
@@ -141,7 +141,7 @@ public final class ContactDialActivity extends Activity {
             }catch(RuntimeException ignored){}
             List<Match> found=matches;
             runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())show(found);});
-        },"EMO exact contact lookup").start();
+        },"Friday exact contact lookup").start();
     }
 
     private void show(List<Match> matches){
@@ -212,7 +212,7 @@ public final class ContactDialActivity extends Activity {
 
     private void dial(String value){
         String number=ContactCommand.phoneNumber(value);
-        if(number==null){fail("EMO only opens ordinary phone numbers, not dialer codes.");return;}
+        if(number==null){fail("Friday only opens ordinary phone numbers, not dialer codes.");return;}
         try{startActivity(new Intent(Intent.ACTION_DIAL,Uri.fromParts("tel",number,null)));finish();}
         catch(RuntimeException e){fail("This device doesn’t have an available phone dialer.");}
     }

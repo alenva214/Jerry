@@ -77,9 +77,9 @@ public final class TimerBell extends BroadcastReceiver {
             entries.removeAll(due);
             if(!commit(c,entries))return;
             NotificationManager nm=c.getSystemService(NotificationManager.class);
-            nm.createNotificationChannel(new NotificationChannel(CHANNEL,"EMO timers and reminders",NotificationManager.IMPORTANCE_HIGH));
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Friday timers and reminders",NotificationManager.IMPORTANCE_HIGH));
             for(TimerBook.Entry e:due){
-                String title=e.focus?"Focus session complete":e.reminder?"EMO reminder":e.title+" timer finished";
+                String title=e.focus?"Focus session complete":e.reminder?"Friday reminder":e.title+" timer finished";
                 String message=e.focus?"Take a short break.":e.reminder?e.title:"Time’s up.";
                 nm.notify(e.title+"@"+e.due,52,new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
                     .setContentTitle(title).setContentText(message).setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).build());

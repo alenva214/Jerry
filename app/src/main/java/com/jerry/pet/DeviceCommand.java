@@ -46,7 +46,7 @@ final class DeviceCommand {
             case "open notification settings":case "open notifications settings":return panel(Panel.NOTIFICATIONS);
             case "open location settings":return panel(Panel.LOCATION);
             case "open volume settings":case "open sound settings":return panel(Panel.VOLUME);
-            case "open emo app settings":case "open emo permissions":case "open jarvis app settings":case "open jarvis permissions":case "open jerry app settings":case "open jerry permissions":return panel(Panel.APP);
+            case "open friday app settings":case "open friday permissions":case "open emo app settings":case "open emo permissions":case "open jarvis app settings":case "open jarvis permissions":case "open jerry app settings":case "open jerry permissions":return panel(Panel.APP);
             default:return NONE;
         }
     }

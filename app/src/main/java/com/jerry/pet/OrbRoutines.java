@@ -27,7 +27,7 @@ final class OrbRoutines {
         label(title,18).setTypeface(null,Typeface.BOLD);
     }
     void tools(){
-        page("EMO tools",null);
+        page("Friday tools",null);
         button("Teach or run a routine",this::library);
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
@@ -38,7 +38,7 @@ final class OrbRoutines {
     }
     void library(){
         page("Routines",null);
-        label("Bundle actions you use together. EMO previews them before it changes anything.",13);
+        label("Bundle actions you use together. Friday previews them before it changes anything.",13);
         for(RoutineSpec r:store.read()){
             card(r.name);
             label(summary(r),12);
@@ -71,7 +71,7 @@ final class OrbRoutines {
         card("02  ·  Countdown");
         EditText timer=field("Minutes",3,InputType.TYPE_CLASS_NUMBER);
         card("03  ·  Finish on a screen");
-        label("Pick Phone Clock to send the timer there instead of keeping it in EMO.",12);
+        label("Pick Phone Clock to send the timer there instead of keeping it in Friday.",12);
         RoutineSpec.Target[] targets=RoutineSpec.Target.values();
         final RoutineSpec.Target[] target={screen};
         RadioGroup group=new RadioGroup(c);
@@ -113,7 +113,7 @@ final class OrbRoutines {
             });
         }else button("Done",chat::endInline);
         button("Edit routine",()->edit(r));
-        if(r.jarvisTimer())button("Stop EMO timer",()->result.accept(TimerBell.cancel(c,r.timerName())?
+        if(r.jarvisTimer())button("Stop Friday timer",()->result.accept(TimerBell.cancel(c,r.timerName())?
             "Routine timer stopped.":"No active timer for this routine."));
         if(r.phoneTimer())label("Pause or cancel this timer in Phone Clock.",13);
         chat.showInline(page);

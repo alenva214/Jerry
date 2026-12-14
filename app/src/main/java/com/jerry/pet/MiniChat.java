@@ -62,7 +62,7 @@ final class MiniChat {
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.LEFT;
         params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-        params.setTitle("EMO mini chat");
+        params.setTitle("Friday mini chat");
         layout(x,y,w,h,false);
         card=new LinearLayout(context){
             @Override public boolean dispatchKeyEvent(KeyEvent event){
@@ -75,12 +75,12 @@ final class MiniChat {
         card.setBackground(fill(0xe61a1410,21,0xbe99683f));
         card.setElevation(dp(9));
         LinearLayout header=row();
-        TextView title=text("⠿  EMO",15,0xffadf3ff);title.setTypeface(null,Typeface.BOLD);
-        title.setContentDescription("EMO mini chat. Drag the title to move the window.");
+        TextView title=text("⠿  Friday",15,0xffadf3ff);title.setTypeface(null,Typeface.BOLD);
+        title.setContentDescription("Friday mini chat. Drag the title to move the window.");
         header.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
         movement(title,false);
         TextView routines=text("≡",20,0xffadf3ff);routines.setGravity(Gravity.CENTER);
-        routines.setContentDescription("Open EMO tools");
+        routines.setContentDescription("Open Friday tools");
         routines.setOnClickListener(v->openTools.run());
         header.addView(routines,new LinearLayout.LayoutParams(dp(44),dp(44)));
         TextView expand=text("↗",20,0xffadf3ff);expand.setGravity(Gravity.CENTER);
@@ -105,7 +105,7 @@ final class MiniChat {
         input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setSingleLine(true);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(900)});
-        input.setContentDescription("Message to EMO");input.setHint("Message EMO");
+        input.setContentDescription("Message to Friday");input.setHint("Message Friday");
         input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xee202841,17,0xff495784));
         input.setText(draft);input.setSelection(input.length());
         input.addTextChangedListener(new android.text.TextWatcher(){
@@ -121,12 +121,12 @@ final class MiniChat {
         compose.addView(input,new LinearLayout.LayoutParams(0,dp(46),1));
         TextView send=text("↑",21,0xff0e1730);send.setGravity(Gravity.CENTER);
         send.setTypeface(null,Typeface.BOLD);send.setBackground(fill(0xffa6f4ff,22,0xffc6f8ff));
-        send.setOnClickListener(v->send());send.setContentDescription("Send message to EMO");
+        send.setOnClickListener(v->send());send.setContentDescription("Send message to Friday");
         LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(44),dp(44));
         sendSize.leftMargin=dp(7);compose.addView(send,sendSize);
         card.addView(compose);
         TextView resize=text("↘  Resize",11,0xffc8c3f0);resize.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
-        resize.setContentDescription("Drag to resize EMO mini chat");
+        resize.setContentDescription("Drag to resize Friday mini chat");
         movement(resize,true);card.addView(resize,new LinearLayout.LayoutParams(-1,dp(26)));
         try{windows.addView(card,params);}
         catch(RuntimeException e){card=null;input=null;lines=null;status=null;scroll=null;throw e;}
@@ -169,7 +169,7 @@ final class MiniChat {
         if(input==null)return;
         String value=input.getText().toString().trim();
         if(value.isEmpty())return;
-        if(busy){Toast.makeText(context,"Wait for EMO to finish the current reply.",Toast.LENGTH_SHORT).show();return;}
+        if(busy){Toast.makeText(context,"Wait for Friday to finish the current reply.",Toast.LENGTH_SHORT).show();return;}
         input.setText("");draft="";
         submit.accept(value);
     }

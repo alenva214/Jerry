@@ -73,9 +73,9 @@ public class SharedImageActivity extends Activity {
         scroll.setFillViewport(true);scroll.setBackgroundColor(BG);
         LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(22),dp(26),dp(22),dp(20));scroll.addView(col);
-        TextView title=text(drop?"Drop an image":floating?"Choose a screenshot or photo":"Share with EMO",26);
+        TextView title=text(drop?"Drop an image":floating?"Choose a screenshot or photo":"Share with Friday",26);
         title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);col.addView(title);
-        status=text(drop?"Open your gallery beside EMO in split screen. Drag a photo or screenshot from an app that supports image drag.":"Review the share before EMO uses it.",15);
+        status=text(drop?"Open your gallery beside Friday in split screen. Drag a photo or screenshot from an app that supports image drag.":"Review the share before Friday uses it.",15);
         status.setPadding(0,dp(12),0,dp(16));col.addView(status);
         if(drop){
             zone=text("Drop one photo or screenshot here",17);
@@ -89,7 +89,7 @@ public class SharedImageActivity extends Activity {
         col.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));
         action=new Button(this);action.setAllCaps(false);action.setText("Preview image");
         action.setVisibility(View.GONE);action.setOnClickListener(v->{if(pending!=null)sendReviewed();else decodeReviewed();});col.addView(action);
-        mark=new Button(this);mark.setAllCaps(false);mark.setText("Mark in floating EMO");
+        mark=new Button(this);mark.setAllCaps(false);mark.setText("Mark in floating Friday");
         mark.setVisibility(View.GONE);mark.setOnClickListener(v->openSharedMarkup());col.addView(mark);
         scanQr=new Button(this);scanQr.setAllCaps(false);scanQr.setText("Read QR code");
         scanQr.setVisibility(View.GONE);scanQr.setOnClickListener(v->scanQr());col.addView(scanQr);
@@ -108,7 +108,7 @@ public class SharedImageActivity extends Activity {
     @SuppressWarnings("deprecation")
     private void prepareIncomingShare(Intent intent){
         try{
-            if(!SharedImagePolicy.imageMime(intent.getType())){error("EMO accepts one shared image.");return;}
+            if(!SharedImagePolicy.imageMime(intent.getType())){error("Friday accepts one shared image.");return;}
             Uri stream=Build.VERSION.SDK_INT>=33?intent.getParcelableExtra(Intent.EXTRA_STREAM,Uri.class)
                 :intent.getParcelableExtra(Intent.EXTRA_STREAM);
             ClipData clip=intent.getClipData();
@@ -121,7 +121,7 @@ public class SharedImageActivity extends Activity {
             if(!isContent(stream)){error("The share didn’t contain a readable picture.");return;}
             if(checkUriPermission(stream,android.os.Process.myPid(),android.os.Process.myUid(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION)!=PackageManager.PERMISSION_GRANTED){
-                error("The source didn’t grant access to the image. Try its Share button or open EMO and choose the image.");return;
+                error("The source didn’t grant access to the image. Try its Share button or open Friday and choose the image.");return;
             }
             review(stream);
         }catch(RuntimeException e){error("This image share couldn’t be opened.");}
@@ -214,7 +214,7 @@ public class SharedImageActivity extends Activity {
                 scanQr.setEnabled(true);scanQr.setVisibility(View.VISIBLE);
                 action.setEnabled(true);action.setVisibility(View.VISIBLE);
             });
-        },"EMO approved shared image").start();
+        },"Friday approved shared image").start();
     }
 
     private static Bitmap decode(Context c,Uri uri)throws IOException{
@@ -268,7 +268,7 @@ public class SharedImageActivity extends Activity {
                     "QR contents. Links are not opened.\n\n"+result);
                 copyQr.setVisibility(result==null?View.GONE:View.VISIBLE);
             });
-        },"EMO local QR reader").start();
+        },"Friday local QR reader").start();
     }
 
     private void copyQr(){
@@ -295,8 +295,8 @@ public class SharedImageActivity extends Activity {
         if(pet!=null&&pet.openSharedMarkup(expectedThread,pending)){finish();return;}
         if(expectedThread!=null&&!expectedThread.equals(PetService.activeChatId()))expectedThread=null;
         mark.setVisibility(expectedThread==null?View.GONE:View.VISIBLE);
-        status.setText(expectedThread==null?"Summon EMO first, then share the screenshot again.":
-            "EMO is busy. Wait for the current action to finish, then try again.");
+        status.setText(expectedThread==null?"Summon Friday first, then share the screenshot again.":
+            "Friday is busy. Wait for the current action to finish, then try again.");
     }
 
     private void refreshAction(){
@@ -329,12 +329,12 @@ public class SharedImageActivity extends Activity {
                         if(!saved)android.widget.Toast.makeText(this,"Couldn’t save the original. The screenshot description still works.",android.widget.Toast.LENGTH_LONG).show();
                         finish();
                     });
-                },"EMO save reviewed image").start();
+                },"Friday save reviewed image").start();
             }else finish();
             return;
         }
         if(floatingPickerChat()!=null&&expectedThread.equals(PetService.activeChatId())){
-            status.setText("EMO is busy. Wait for the current reply or recording, then try again.");
+            status.setText("Friday is busy. Wait for the current reply or recording, then try again.");
             return;
         }
         expectedThread=null;

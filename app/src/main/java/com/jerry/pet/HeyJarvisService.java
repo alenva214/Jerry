@@ -60,16 +60,16 @@ public final class HeyJarvisService extends Service {
     static String activate(Activity activity) {return activate(activity,false);}
     static String activate(Activity activity,boolean background) {
         if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus())
-            return "Open EMO and tap Start while the app is visible.";
+            return "Open Friday and tap Start while the app is visible.";
         if(active!=null)return "Wake listening is already on. Stop it first to switch modes.";
         if(MicSessionService.active!=null)return "Finish the current recording before starting wake listening.";
-        if (!Settings.canDrawOverlays(activity)) return "Allow EMO to display over other apps in Settings first.";
+        if (!Settings.canDrawOverlays(activity)) return "Allow Friday to display over other apps in Settings first.";
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 822);
             return "Grant microphone permission, then tap Start again.";
         }
         NotificationManager nm = activity.getSystemService(NotificationManager.class);
-        if (nm == null) return "EMO couldn’t check notification permission.";
+        if (nm == null) return "Friday couldn’t check notification permission.";
         if (Build.VERSION.SDK_INT >= 33 &&
                 activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 823);
@@ -77,11 +77,11 @@ public final class HeyJarvisService extends Service {
         }
         try {
             createChannel(nm);
-            if (!notifAllowed(nm)) return "Allow EMO’s wake notifications in Android settings first.";
+            if (!notifAllowed(nm)) return "Allow Friday’s wake notifications in Android settings first.";
             activity.startForegroundService(new Intent(activity,HeyJarvisService.class).setAction(background?ACTION_ARM_BACKGROUND:ACTION_ARM));
             return background?"Background wake is starting. Look for the listening notification.":"Starting the five-minute wake trial. Wait for the Listening notification.";
         } catch (RuntimeException ex) {
-            return "Android blocked wake listening. Keep EMO open and tap Start again.";
+            return "Android blocked wake listening. Keep Friday open and tap Start again.";
         }
     }
 
@@ -167,7 +167,7 @@ public final class HeyJarvisService extends Service {
             nm.cancel(RESULT_NOTICE);
             maybeListen();
         } catch (RuntimeException ex) {
-            report("Wake trial couldn’t start", "Open EMO and try from its visible settings.");
+            report("Wake trial couldn’t start", "Open Friday and try from its visible settings.");
             terminate();
         }
         return START_NOT_STICKY;
@@ -241,7 +241,7 @@ public final class HeyJarvisService extends Service {
                         return;
                     }
                 }
-                if(error)report("Wake listening ended","Android or the microphone stopped the detector. Open EMO to start again.");
+                if(error)report("Wake listening ended","Android or the microphone stopped the detector. Open Friday to start again.");
                 terminate();
             });
         }
@@ -341,7 +341,7 @@ public final class HeyJarvisService extends Service {
     private void finishHandoff(boolean shown) {
         if (!handoff || cancelled) return;
         handoff=false;main.removeCallbacks(handoffTimeout);
-        if(!shown)report("“Hey Jarvis” detected","Android didn’t open the orb automatically. Tap here to open EMO.");
+        if(!shown)report("“Hey Jarvis” detected","Android didn’t open the orb automatically. Tap here to open Friday.");
         if(!background){terminate();return;}
         if(shown)pauseForOrb();
         else showStatus("Orb didn’t open • restarting wake listening");
@@ -370,7 +370,7 @@ public final class HeyJarvisService extends Service {
             PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this,CHANNEL)
             .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setContentTitle(background?"EMO background wake":"EMO wake trial")
+            .setContentTitle(background?"Friday background wake":"Friday wake trial")
             .setContentText(detail)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -391,7 +391,7 @@ public final class HeyJarvisService extends Service {
         } catch (RuntimeException ignored) {}
     }
     private static void createChannel(NotificationManager nm) {
-        NotificationChannel ch = new NotificationChannel(CHANNEL,"EMO wake trial",NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel ch = new NotificationChannel(CHANNEL,"Friday wake trial",NotificationManager.IMPORTANCE_LOW);
         ch.setDescription("Shows when the optional offline microphone trial is active and lets you stop it.");
         nm.createNotificationChannel(ch);
     }

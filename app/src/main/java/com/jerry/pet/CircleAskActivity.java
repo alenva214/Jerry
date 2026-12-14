@@ -34,7 +34,7 @@ public final class CircleAskActivity extends Activity {
         oval=new CheckBox(this);oval.setText("Oval selection");oval.setChecked(true);root.addView(oval);
         region=new RegionView();root.addView(region,new LinearLayout.LayoutParams(-1,0,1));
         oval.setOnCheckedChangeListener((b,checked)->region.invalidate());
-        question=new EditText(this);question.setHint("What should EMO inspect?");question.setSingleLine(true);
+        question=new EditText(this);question.setHint("What should Friday inspect?");question.setSingleLine(true);
         question.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(450)});root.addView(question);
         ask=new Button(this);ask.setText("Ask about selection");ask.setOnClickListener(v->submit());root.addView(ask);
         ScrollView result=new ScrollView(this);answer=new TextView(this);answer.setTextIsSelectable(true);answer.setPadding(dp(4),dp(4),dp(4),dp(4));
@@ -64,7 +64,7 @@ public final class CircleAskActivity extends Activity {
                 if(token!=generation||isDestroyed()){if(candidate!=null)candidate.recycle();return;}
                 busy=false;if(candidate==null)renderStatus("Couldn’t open the selected photo.");else supply(candidate);
             });
-        },"EMO region image load").start();
+        },"Friday region image load").start();
     }
     private void supply(Bitmap image){
         if(source!=null)source.recycle();
@@ -87,7 +87,7 @@ public final class CircleAskActivity extends Activity {
             finally{selected.recycle();}
             String output=reply==null||reply.trim().isEmpty()?"No reply from the offline model.":reply.trim();
             runOnUiThread(()->{if(token==generation&&!isDestroyed()){busy=false;renderStatus(output);}});
-        },"EMO region question").start();
+        },"Friday region question").start();
     }
     @Override protected void onDestroy(){generation++;if(source!=null)source.recycle();source=null;super.onDestroy();}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}

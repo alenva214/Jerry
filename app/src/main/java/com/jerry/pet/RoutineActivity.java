@@ -40,15 +40,15 @@ public final class RoutineActivity extends Activity {
         ScrollView view=new ScrollView(this);page=new LinearLayout(this);page.setOrientation(1);
         int pad=(int)(18*getResources().getDisplayMetrics().density);page.setPadding(pad,pad,pad,pad);
         view.addView(page);setContentView(view);
-        label("Teach EMO once",24);
-        label("Save a short routine, then say Run routine followed by its name. EMO shows the exact steps before every run.",15);
+        label("Teach Friday once",24);
+        label("Save a short routine, then say Run routine followed by its name. Friday shows the exact steps before every run.",15);
         button("New routine",()->edit(null));
         for(RoutineSpec r:routines.read()){
             label(r.name,19);
             button("Preview "+r.name,()->preview(r));
             button("Edit "+r.name,()->edit(r));
             button("Add "+r.name+" to Home screen",()->pin(r));
-            if(r.jarvisTimer())button("Stop EMO timer for "+r.name,()->toast(TimerBell.cancel(this,r.timerName())?"Routine timer stopped.":"No active timer for this routine."));
+            if(r.jarvisTimer())button("Stop Friday timer for "+r.name,()->toast(TimerBell.cancel(this,r.timerName())?"Routine timer stopped.":"No active timer for this routine."));
             button("Delete "+r.name,()->new AlertDialog.Builder(this).setTitle("Delete "+r.name+"?")
                 .setMessage("This removes the saved routine, not any timer that is already running.")
                 .setPositiveButton("Delete",(d,w)->{

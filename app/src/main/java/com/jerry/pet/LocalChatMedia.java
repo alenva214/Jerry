@@ -13,7 +13,7 @@ final class LocalChatMedia {
     static final long TOTAL_LIMIT=512L*1024*1024, IMAGE_LIMIT=32L*1024*1024;
     static final int PIXEL_LIMIT=12_000_000;
     private static final Object MUTEX=new Object();
-    private static final ExecutorService background=Executors.newSingleThreadExecutor(r->new Thread(r,"EMO private chat media"));
+    private static final ExecutorService background=Executors.newSingleThreadExecutor(r->new Thread(r,"Friday private chat media"));
     private static final String ENTRY="(voice|screen|image)_[0-9]{13}_[a-f0-9-]{36}\\.(wav|png|img)";
     private static final String THREAD="[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}";
 

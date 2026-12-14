@@ -1,4 +1,4 @@
 <resources>
-    <string name="jerry_point_tap_label">EMO exact-point taps</string>
+    <string name="jerry_point_tap_label">Friday exact-point taps</string>
     <string name="jerry_point_tap_description">Optional: send one reviewed tap to one selected app. Uses app identity and window bounds only, not text. No background tapping.</string>
 </resources>

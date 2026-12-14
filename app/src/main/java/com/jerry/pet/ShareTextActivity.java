@@ -46,7 +46,7 @@ public final class ShareTextActivity extends Activity {
             }catch(Exception|LinkageError|OutOfMemoryError e){result=null;}
             final String answer=result==null||result.trim().isEmpty()?"Couldn’t summarize offline.":result;
             runOnUiThread(()->{if(!isDestroyed()&&!isFinishing()){summarize.setEnabled(true);output.setText(answer);}});
-        },"EMO shared text summary").start();
+        },"Friday shared text summary").start();
     }
     private void checklist(){
         String text=SharedText.checklist(shared);
