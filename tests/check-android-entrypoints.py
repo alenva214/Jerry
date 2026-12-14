@@ -55,7 +55,7 @@ print("Routine workshop: no auto-run templates, reviewed media, existing routine
 
 assert 'new EmoArt()' in settings and 'new EmoArt()' in overlay
 assert 'animateCompanion(sx,sy,tx,ty,false)' in overlay and 'animateCompanion(x,y,endX,endY,true)' in overlay
-assert 'not “Hey Friday”' in settings and 'Legacy wake' in (java/'HeyJarvisService.java').read_text()
+assert 'Test “Hey Friday” for 5 minutes' in settings and 'Test legacy “Hey Jarvis”' in settings
 assert 'com.jerry.pet' in (root/'app/build.gradle').read_text()
 assert (root/'app/src/main/res/drawable/ic_emo.xml').is_file()
 voice=(java/'DeviceVoice.java').read_text()

@@ -41,7 +41,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  tiles.addView(first);space(tiles,8);
  LinearLayout second=new LinearLayout(this);second.setOrientation(0);
  dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
- wakeTile=dashboardTile(second,"WAKE WORD","Legacy wake","Off",()->focusSetting("wake_test"));
+ wakeTile=dashboardTile(second,"WAKE WORD","Hey Friday","Off",()->focusSetting("wake_test"));
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
  sleep.addView(label("How long Friday stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
@@ -51,14 +51,13 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(shortcuts,"Dismiss Friday",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  status=label("",13,muted,false);shortcuts.addView(status);
  LinearLayout wake=card();wake.setTag("wake_test");
- wake.addView(label("Legacy wake phrase",21,white,true));space(wake,6);
- wake.addView(label("This detector still listens for “Hey Jarvis”, not “Hey Friday”. Try it for up to five minutes. A notification shows when the mic is on. A match only summons the robot; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
+ wake.addView(label("Hey Friday · Experimental",21,white,true));space(wake,6);
+ wake.addView(label("Try “Hey Friday” for up to five minutes. Wait for the listening notification before speaking. A match only summons the robot. If it misses, use the Wake Friday tile.",13,muted,false));space(wake,7);
  wakeStatus=label("Off",13,gold,true);wake.addView(wakeStatus);
- action(wake,"Test legacy “Hey Jarvis”",true,()->{
-  String message=HeyJarvisService.activate(this);
-  if(message!=null&&!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_LONG).show();
- });
- wake.addView(label("Background mode keeps the mic on for the offline wake word, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent. Friday pauses the wake mic while the robot is open.",13,muted,false));
+ action(wake,"Test “Hey Friday” for 5 minutes",true,()->Toast.makeText(this,HeyJarvisService.activateFriday(this,false),Toast.LENGTH_LONG).show());
+ wake.addView(label("Background mode keeps the mic on for offline wake, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent, and listening pauses while the robot is open. Android may ask you to unlock after a match.",13,muted,false));
+ action(wake,"Start background “Hey Friday”",false,()->Toast.makeText(this,HeyJarvisService.activateFriday(this,true),Toast.LENGTH_LONG).show());
+ action(wake,"Test legacy “Hey Jarvis”",false,()->Toast.makeText(this,HeyJarvisService.activate(this),Toast.LENGTH_LONG).show());
  action(wake,"Start legacy wake listening",false,()->Toast.makeText(this,HeyJarvisService.activate(this,true),Toast.LENGTH_LONG).show());
  action(wake,"Stop wake listening",false,()->{HeyJarvisService.stop(this);Toast.makeText(this,"Wake listening stopped.",Toast.LENGTH_SHORT).show();});
  LinearLayout summon=card();

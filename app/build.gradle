@@ -1,5 +1,12 @@
 plugins { id 'com.android.application' }
 
+def fridayAssets = layout.buildDirectory.dir('generated/fridayWakeAssets')
+def prepareFridayWakeAssets = tasks.register('prepareFridayWakeAssets', Exec) {
+    inputs.file(rootProject.file('tools/prepare_friday_wake.py'))
+    outputs.file(fridayAssets.map { it.file('voice/wake/friday-vosk.zip') })
+    commandLine 'python3', rootProject.file('tools/prepare_friday_wake.py'), fridayAssets.get().asFile
+}
+
 def wakeAssets = layout.buildDirectory.dir('generated/livekitWakeAssets')
 def prepareWakePilotAssets = tasks.register('prepareWakePilotAssets', Exec) {
     inputs.file(rootProject.file('tools/prepare_livekit_wake.py'))
@@ -14,13 +21,14 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 39
-        versionName '8.0.6'
+        versionCode 40
+        versionName '8.0.7'
         // LiteRT-LM local inference uses these 64-bit native ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
 }
 dependencies {
+    implementation 'com.alphacephei:vosk-android:0.3.47'
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2'
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
@@ -30,4 +38,5 @@ dependencies {
 android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AiClient.java'
 
 android.sourceSets.main.assets.srcDir(wakeAssets)
-tasks.named('preBuild').configure { dependsOn(prepareWakePilotAssets) }
+android.sourceSets.main.assets.srcDir(fridayAssets)
+tasks.named('preBuild').configure { dependsOn(prepareWakePilotAssets, prepareFridayWakeAssets) }

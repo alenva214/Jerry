@@ -42,3 +42,6 @@ python3 tests/check-android-entrypoints.py
 
 python3 tests/check-emo-screen-frame.py
 python3 tests/check-floating-markup.py
+
+javac -d "$out" app/src/main/java/com/jerry/pet/FridayPhrase.java tests/FridayPhraseTest.java
+java -cp "$out" com.jerry.pet.FridayPhraseTest

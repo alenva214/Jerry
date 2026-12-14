@@ -133,3 +133,11 @@ assert "HeyJarvisService.orbOpened()" in overlay_source and "HeyJarvisService.or
 assert "HeyJarvisService.beforeManualMic(this)" in overlay_source
 assert 'java.util.Arrays.fill(pcm,(short)0)' in wake and '"Stop listening"' in wake
 print("Wake boundary: explicit trial or background mode, lock gating, private microphone, Stop and orb arbitration")
+assert "HeyJarvisService.activateFriday(this,false)" in dashboard
+assert "HeyJarvisService.activateFriday(this,true)" in dashboard
+assert "putExtra(EXTRA_FRIDAY,friday)" in wake and "keyword.accept(pcm)" in wake
+assert "getNoBackupFilesDir()" in (sources / "FridayWakeword.java").read_text()
+decoder = (sources / "FridayWakeword.java").read_text()
+assert "acceptWaveForm(pcm, pcm.length)" in decoder and "getPartialResult" not in decoder
+assert "getResult()" in decoder and "getFinalResult()" not in decoder
+assert "SpeechRecognizer" not in decoder and "AudioRecord" not in decoder

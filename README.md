@@ -8,7 +8,9 @@
 
 The Android app is now **Friday**. The pearl-white robot, icon, expressions, screenshot editor, chats, and app package are unchanged. The manual tile is now **Wake Friday**. Older notes below use the name EMO for their original versions; look for Friday in the current app.
 
-**“Hey Friday” is not a supported wake phrase in this build.** Android’s manual assistant gesture and the Quick Settings tile still work. The original opt-in software detector remains explicitly labeled **legacy “Hey Jarvis”**.
+**“Hey Friday” is available as an experimental on-device wake phrase.** Open **Dashboard → Wake Word → Test “Hey Friday” for 5 minutes**, grant mic and notification permission if asked, then tap again and wait for the listening notification. If it works for you, **Start background “Hey Friday”** keeps it listening until stopped. It uses the microphone and battery, never saves or uploads wake audio, and pauses while the robot is open. It can ask you to unlock after a match, cannot bypass the lock, and does not restart itself after a reboot or force-stop. No Gemma or model download is needed on the phone. The legacy “Hey Jarvis” option, gesture and **Wake Friday** tile remain available.
+
+The Friday detector uses [Vosk Android 0.3.47](https://central.sonatype.com/artifact/com.alphacephei/vosk-android/0.3.47) and its pinned [small English model](https://alphacephei.com/vosk/models) (Apache 2.0), with a constrained local wake grammar. This adds about 41 MB to packaging and 71 MB of private model storage on first use. This is software wake, not Google's hardware-assisted wake; verify real-device detection, battery and screen-off behavior before depending on it.
 
 ## EMO 8.0.4
 
