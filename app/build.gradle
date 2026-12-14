@@ -1,5 +1,12 @@
 plugins { id 'com.android.application' }
 
+def wakeAssets = layout.buildDirectory.dir('generated/livekitWakeAssets')
+def prepareWakePilotAssets = tasks.register('prepareWakePilotAssets', Exec) {
+    inputs.file(rootProject.file('tools/prepare_livekit_wake.py'))
+    outputs.file(wakeAssets.map { it.file('voice/wake/hey_jarvis.onnx') })
+    commandLine 'python3', rootProject.file('tools/prepare_livekit_wake.py'), wakeAssets.get().asFile
+}
+
 android {
     namespace 'com.jerry.pet'
     compileSdk 35
@@ -7,15 +14,19 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 22
-        versionName '6.4'
+        versionCode 23
+        versionName '6.5'
         // LiteRT-LM local inference uses these 64-bit native ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
 }
 dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.23.2'
     implementation 'com.google.ai.edge.litertlm:litertlm-android:0.19.1'
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.appcompat:appcompat:1.7.0'
 }
 android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AiClient.java'
+
+android.sourceSets.main.assets.srcDir(wakeAssets)
+tasks.named('preBuild').configure { dependsOn(prepareWakePilotAssets) }

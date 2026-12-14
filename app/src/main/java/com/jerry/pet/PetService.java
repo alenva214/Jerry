@@ -142,6 +142,7 @@ public final class PetService extends Service {
     private boolean requestMic(boolean locked){
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null)return false;
         if(!hasModel()){hint("Import Gemma 4 E2B in Jarvis before using the mic.");return false;}
+        HeyJarvisService.stop(this);
         if(miniChat!=null)miniChat.close();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         startingMic=true;micWanted=true;micLocked=locked;

@@ -4,7 +4,7 @@ import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  static final String SECTION="com.jerry.pet.APP_SECTION";
  final int ink=0xff0b0907, surface=0xff19120d, gold=0xffffb66e, white=0xfffbf2e8, muted=0xffc3ab91;
- LinearLayout root; TextView status,checklistReadout,timerReadout,gemmaStatus,heroStatus,modelTile;
+ LinearLayout root; TextView status,checklistReadout,timerReadout,gemmaStatus,heroStatus,modelTile,wakeTile,wakeStatus;
  private ScrollView cockpit,config;
  private SectionNav nav;
  private int selected;
@@ -40,7 +40,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  tiles.addView(first);space(tiles,8);
  LinearLayout second=new LinearLayout(this);second.setOrientation(0);
  dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
- dashboardTile(second,"WAKE","Quick Settings","Summon without the mic",this::addWakeTile);
+ wakeTile=dashboardTile(second,"WAKE WORD","Hey Jarvis","Test mode · Off",()->focusSetting("wake_test"));
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
  sleep.addView(label("How long Jarvis stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
@@ -49,6 +49,15 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(shortcuts,"Add Wake Jarvis tile",false,this::addWakeTile);
  action(shortcuts,"Dismiss Jarvis",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  status=label("",13,muted,false);shortcuts.addView(status);
+ LinearLayout wake=card();wake.setTag("wake_test");
+ wake.addView(label("Hey Jarvis test mode",21,white,true));space(wake,6);
+ wake.addView(label("Try the offline wake phrase for up to five minutes. A notification shows when the mic is on. A match only summons the orb; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
+ wakeStatus=label("Off",13,gold,true);wake.addView(wakeStatus);
+ action(wake,"Test Hey Jarvis for 5 minutes",true,()->{
+  String message=HeyJarvisService.activate(this);
+  if(message!=null&&!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+ });
+ action(wake,"Stop wake listening",false,()->{HeyJarvisService.stop(this);Toast.makeText(this,"Wake listening stopped.",Toast.LENGTH_SHORT).show();});
  LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
  setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold JARVIS to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
@@ -163,6 +172,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    if(status!=null)status.setText(PetService.status);
    if(heroStatus!=null)heroStatus.setText(PetService.activeChatId()!=null?"●  OFFLINE  /  LIVE SESSION":"●  OFFLINE  /  STANDBY");
    if(modelTile!=null)modelTile.setText(GemmaModel.installed(MainActivity.this)?"Ready · Text, audio, images":"Tap to set up");
+   if(wakeTile!=null)wakeTile.setText(HeyJarvisService.isArmed()?"Test mode · Listening":"Test mode · Off");
+   if(wakeStatus!=null)wakeStatus.setText(HeyJarvisService.isArmed()?"Listening for Hey Jarvis":"Off · No wake microphone");
    if(checklistReadout!=null){
     StringBuilder items=new StringBuilder();
     try{

@@ -46,6 +46,7 @@
         <service android:name=".PetService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="A floating animated companion displayed only while explicitly summoned by the user."/>
         </service>
+        <service android:name=".HeyJarvisService" android:exported="false" android:foregroundServiceType="microphone"/>
         <service android:name=".MicSessionService" android:exported="false" android:foregroundServiceType="microphone"/>
         <service android:name=".ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
         <service android:name=".PointTapService" android:label="@string/jerry_point_tap_label"

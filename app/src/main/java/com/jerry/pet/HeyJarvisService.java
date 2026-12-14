@@ -1,0 +1,314 @@
+package com.jerry.pet;
+
+import android.Manifest;
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.os.*;
+import android.provider.Settings;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+/** Explicit five-minute trial. It never starts at boot, rearms, outputs audio or records a command. */
+public final class HeyJarvisService extends Service {
+    static final long TRIAL_MS = 5 * 60 * 1000L;
+    private static final String CHANNEL = "jarvis_wake_trial";
+    private static final String ACTION_ARM = "com.jerry.pet.arm_livekit_trial";
+    private static final String ACTION_STOP = "com.jerry.pet.stop_livekit_trial";
+    private static final String MODEL = "voice/wake/hey_jarvis.onnx";
+    private static final int MODEL_BYTES = 7406177;
+    private static final int LISTENING_NOTICE = 820, RESULT_NOTICE = 821;
+    private static volatile HeyJarvisService active;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Object micLock = new Object();
+    private volatile boolean cancelled, listening;
+    private boolean receiverRegistered, handoff;
+    private AudioRecord mic;
+    private long deadline;
+    private final Runnable expire = this::terminate;
+    private final Runnable handoffTimeout = () -> finishHandoff(false);
+    private final BroadcastReceiver screenOff = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) terminate();
+        }
+    };
+
+    /** Only call this after a visible, explicit Activity click. Permission grants don't arm the mic. */
+    static String activate(Activity activity) {
+        if (activity.isFinishing() || activity.isDestroyed() || !activity.hasWindowFocus())
+            return "Open JARVIS and tap Start while the app is visible.";
+        if (active != null) return isArmed() ? "Wake trial is already listening." : "Wake trial is starting or finishing.";
+        if (MicSessionService.active != null) return "Finish the current recording before starting a wake trial.";
+        if (!Settings.canDrawOverlays(activity)) return "Allow JARVIS to display over other apps in Settings first.";
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 822);
+            return "Grant microphone permission, then tap Start again.";
+        }
+        NotificationManager nm = activity.getSystemService(NotificationManager.class);
+        if (nm == null) return "JARVIS couldn’t check notification permission.";
+        if (Build.VERSION.SDK_INT >= 33 &&
+                activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 823);
+            return "Allow notifications, then tap Start again.";
+        }
+        try {
+            createChannel(nm);
+            if (!notifAllowed(nm)) return "Allow JARVIS’s wake-trial notifications in Android settings first.";
+            activity.startForegroundService(new Intent(activity,HeyJarvisService.class).setAction(ACTION_ARM));
+            return "Starting the five-minute wake trial. Wait for the Listening notification.";
+        } catch (RuntimeException ex) {
+            return "Android blocked the wake trial. Keep JARVIS open and tap Start again.";
+        }
+    }
+
+    static boolean isArmed() {
+        HeyJarvisService service = active;
+        return service != null && !service.cancelled && service.listening;
+    }
+
+    /** Also call synchronously before a separately authorized manual mic session. */
+    static void stop(Context context) {
+        HeyJarvisService service = active;
+        if (service != null) service.terminate();
+        else try { context.stopService(new Intent(context,HeyJarvisService.class)); }
+        catch (RuntimeException ignored) {}
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || !ACTION_ARM.equals(intent.getAction())) {
+            terminate();
+            return START_NOT_STICKY;
+        }
+        if (cancelled) { stopSelf(startId); return START_NOT_STICKY; }
+        if (active == this) return START_NOT_STICKY;
+        if (active != null || MicSessionService.active != null || !unlocked() ||
+                !Settings.canDrawOverlays(this) ||
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            terminate();
+            return START_NOT_STICKY;
+        }
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null) { terminate(); return START_NOT_STICKY; }
+        try {
+            createChannel(nm);
+            if (!notifAllowed(nm)) { terminate(); return START_NOT_STICKY; }
+            Notification start = ongoing("Starting the offline wake detector…");
+            if (Build.VERSION.SDK_INT >= 30)
+                startForeground(LISTENING_NOTICE, start, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
+            else startForeground(LISTENING_NOTICE, start);
+            active = this;
+            deadline = SystemClock.elapsedRealtime() + TRIAL_MS;
+            IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenOff, filter, Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(screenOff, filter);
+            receiverRegistered = true;
+            main.postDelayed(expire, TRIAL_MS);
+            nm.cancel(RESULT_NOTICE);
+            Thread worker = new Thread(this::listen, "JarvisWakeTrial");
+            worker.start();
+        } catch (RuntimeException ex) {
+            report("Wake trial couldn’t start", "Open JARVIS and try from its visible settings.");
+            terminate();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void listen() {
+        boolean hit = false;
+        boolean failed = false;
+        try (LiveKitWakeword decoder = new LiveKitWakeword(readModel())) {
+            if (cancelled || !unlocked() || SystemClock.elapsedRealtime() >= deadline) return;
+            AudioRecord recorder = openMic();
+            if (recorder == null) return;
+            main.post(() -> {
+                if (!cancelled) {
+                    NotificationManager manager = getSystemService(NotificationManager.class);
+                    if (manager == null || !notifAllowed(manager)) { terminate(); return; }
+                    try {
+                        manager.notify(LISTENING_NOTICE, ongoing("Listening for “Hey Jarvis” • 5-minute limit"));
+                        listening = true;
+                    } catch (RuntimeException e) { terminate(); }
+                }
+            });
+            short[] pcm = new short[LiveKitWakeword.SAMPLES];
+            LiveKitWakeGate gate = new LiveKitWakeGate();
+            int have = 0;
+            while (!cancelled && SystemClock.elapsedRealtime() < deadline) {
+                int n = recorder.read(pcm, have, pcm.length-have, AudioRecord.READ_BLOCKING);
+                if (cancelled) break;
+                if (n < 0) throw new IOException("Cannot read microphone");
+                have += n;
+                if (have == pcm.length) {
+                    if (gate.add(decoder.accept(pcm))) {
+                        // First accepted hit: release Android's microphone before closing inference or handing off.
+                        releaseMic();
+                        hit = true;
+                        break;
+                    }
+                    have = 0;
+                }
+            }
+            java.util.Arrays.fill(pcm,(short)0);
+        } catch (Exception | LinkageError | OutOfMemoryError ex) {
+            failed = !cancelled;
+        } finally {
+            releaseMic();
+            final boolean detected = hit;
+            final boolean error = failed;
+            main.post(() -> {
+                if (cancelled) return;
+                if (detected && SystemClock.elapsedRealtime() <= deadline && unlocked()) {
+                    summon();
+                } else {
+                    if (error) report("Wake trial ended", "The microphone or offline detector couldn’t start. Tap to open JARVIS.");
+                    terminate();
+                }
+            });
+        }
+    }
+
+    private byte[] readModel() throws IOException {
+        try (InputStream in = getAssets().open(MODEL)) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(MODEL_BYTES);
+            byte[] packet = new byte[32768];
+            for (int n; (n=in.read(packet)) != -1;) {
+                if (out.size() + n > MODEL_BYTES) throw new IOException("Unexpected model size");
+                out.write(packet,0,n);
+            }
+            if (out.size()!=MODEL_BYTES) throw new IOException("Wake model is incomplete");
+            return out.toByteArray();
+        }
+    }
+
+    private AudioRecord openMic() throws IOException {
+        synchronized (micLock) {
+            if (cancelled) return null;
+            int min = AudioRecord.getMinBufferSize(LiveKitWakeword.RATE,
+                AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT);
+            if (min <= 0) throw new IOException("Microphone format unavailable");
+            mic = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, LiveKitWakeword.RATE,
+                AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,Math.max(min*2,12800));
+            if (mic.getState()!=AudioRecord.STATE_INITIALIZED) throw new IOException("Microphone unavailable");
+            mic.startRecording();
+            if (mic.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException("Microphone blocked");
+            return mic;
+        }
+    }
+
+    private void releaseMic() {
+        synchronized (micLock) {
+            AudioRecord old = mic;
+            mic = null;
+            if (old != null) {
+                try { old.stop(); } catch (RuntimeException ignored) {}
+                try { old.release(); } catch (RuntimeException ignored) {}
+            }
+        }
+    }
+
+    private boolean unlocked() {
+        PowerManager power = getSystemService(PowerManager.class);
+        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+        return power != null && power.isInteractive() && keyguard != null && !keyguard.isKeyguardLocked();
+    }
+
+    /** The normal tile path only summons the orb. No secondary recorder/voice session is requested. */
+    private void summon() {
+        listening = false;
+        main.removeCallbacks(expire);
+        handoff = true;
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null)
+                nm.notify(LISTENING_NOTICE, ongoing("Wake phrase detected • microphone off"));
+            if (!Settings.canDrawOverlays(this) || !unlocked()) {
+                finishHandoff(false);
+                return;
+            }
+            ResultReceiver reply = new ResultReceiver(main) {
+                @Override protected void onReceiveResult(int resultCode, Bundle data) {
+                    finishHandoff(resultCode == Activity.RESULT_OK);
+                }
+            };
+            startForegroundService(new Intent(this,PetService.class)
+                .setAction(WakeJerryActivity.ACTION_WAKE).putExtra(WakeJerryActivity.EXTRA_REPLY,reply));
+            main.postDelayed(handoffTimeout,3000);
+        } catch (RuntimeException ex) { finishHandoff(false); }
+    }
+
+    private void finishHandoff(boolean shown) {
+        if (!handoff || cancelled) return;
+        if (!shown) report("“Hey Jarvis” detected", "Android didn’t open the orb automatically. Tap here to open JARVIS.");
+        terminate();
+    }
+
+    private void terminate() {
+        cancelled = true;
+        listening = false;
+        handoff = false;
+        releaseMic();
+        main.removeCallbacksAndMessages(null);
+        if (receiverRegistered) {
+            receiverRegistered = false;
+            try { unregisterReceiver(screenOff); } catch (RuntimeException ignored) {}
+        }
+        if (active==this) active=null;
+        try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (RuntimeException ignored) {}
+        stopSelf();
+    }
+
+    private Notification ongoing(String detail) {
+        PendingIntent stop = PendingIntent.getService(this,824,
+            new Intent(this,HeyJarvisService.class).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(this,CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setContentTitle("JARVIS wake trial")
+            .setContentText(detail)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .addAction(new Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,"Stop trial",stop).build())
+            .build();
+    }
+    private void report(String title, String detail) {
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm == null || !notifAllowed(nm)) return;
+        try {
+            PendingIntent open = PendingIntent.getActivity(this,825,WakeJerryActivity.launch(this),
+                PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(RESULT_NOTICE,new Notification.Builder(this,CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_btn_speak_now).setContentTitle(title)
+                .setContentText(detail).setStyle(new Notification.BigTextStyle().bigText(detail))
+                .setContentIntent(open).setAutoCancel(true).build());
+        } catch (RuntimeException ignored) {}
+    }
+    private static void createChannel(NotificationManager nm) {
+        NotificationChannel ch = new NotificationChannel(CHANNEL,"JARVIS wake trial",NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription("Shows when the optional offline microphone trial is active and lets you stop it.");
+        nm.createNotificationChannel(ch);
+    }
+    private static boolean notifAllowed(NotificationManager nm) {
+        NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+        return nm.areNotificationsEnabled() && ch != null && ch.getImportance()!=NotificationManager.IMPORTANCE_NONE;
+    }
+    @Override public void onDestroy() {
+        cancelled = true;
+        listening = false;
+        if (active == this) active = null;
+        releaseMic();
+        main.removeCallbacksAndMessages(null);
+        if (receiverRegistered) {
+            receiverRegistered=false;
+            try { unregisterReceiver(screenOff); } catch (RuntimeException ignored) {}
+        }
+        super.onDestroy();
+    }
+}

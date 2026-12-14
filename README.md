@@ -1,5 +1,11 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 6.5: opt-in “Hey Jarvis” pilot
+
+Open **Dashboard → Wake Word → Test Hey Jarvis for 5 minutes** and grant microphone access if prompted. The pilot listens locally with a visible foreground notification and **Stop**, never rearms itself, and ends on timeout or the first match. A match summons the orb only: press or double-tap the core to record a real command. No raw audio is saved or uploaded. The Quick Settings tile still works without the wake microphone.
+
+The [LiveKit v2.1.4 model](https://github.com/livekit/livekit-wakeword/tree/v2.1.4) led our bench tests. At its .5 threshold, it caught 25 of 28 clean public synthetic clips and 16 of 30 mixed clean, quiet and noisy stress clips, with 2 false wakes on 95 other clips. Requiring two consecutive frames cut that to 1 false wake and 15 of 30 stress hits. These are synthetic desktop tests, not handset, real-room, battery, or locked-screen figures; the pilot is not a replacement for Android’s built-in assistant wake word.
+
 ## Jarvis 6.4: amber cockpit
 
 - **Home** shows the large animated energy core and the wake button. **Chat** holds the full conversation and searchable history. **Dashboard** groups the model, offline voice, screenshot handoff, Quick Settings, auto-sleep, and appearance.
@@ -55,7 +61,7 @@ Use Jerry’s **Gemma 4 E2B** card to [download the official 2.59 GB model](http
 - **Compatibility:** first inference is slower and performance depends on device RAM and chipset. Without Gemma installed, the tile, mini chat, and built-in typed Android actions still work.
 
 
-The Quick Settings tile summons Jarvis without turning on the microphone. The app does not run a wake-word listener and does not require an account or paid API.
+The Quick Settings tile summons Jarvis without turning on the microphone. The wake-word microphone stays off unless you start the timed test. No account or paid API is required.
 
 ## First run
 

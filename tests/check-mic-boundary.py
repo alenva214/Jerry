@@ -107,3 +107,18 @@ assert "TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE" in voice_choice
 assert "VoiceEngineChoice.selected(this)" in pet and "reloadVoiceEngine()" in pet and "loadVoice(null);return;" in pet
 assert "isNetworkConnectionRequired()" in (sources / "DeviceVoice.java").read_text()
 print("Reusable voice engine: installed Android service selection, offline voices and default fallback")
+
+# Hey Jarvis must be a private, explicitly started foreground pilot. It may summon
+# the existing overlay only, never stream/transcribe commands or auto-enroll.
+wake_service = by_name[".HeyJarvisService"]
+assert wake_service.get(android + "exported") == "false"
+assert wake_service.get(android + "foregroundServiceType") == "microphone"
+wake = (sources / "HeyJarvisService.java").read_text()
+for required in ("TRIAL_MS = 5 * 60 * 1000L", "ACTION_SCREEN_OFF",
+                 "Stop trial", "START_NOT_STICKY", "releaseMic();", "hasWindowFocus()",
+                 "NotificationManager.IMPORTANCE_NONE", "ACTION_WAKE"):
+    assert required in wake
+for forbidden in ("BOOT_COMPLETED", "EXTRA_LISTEN", "OfflineRecognizer", "sherpa", "https://"):
+    assert forbidden not in wake
+assert "com.microsoft.onnxruntime:onnxruntime-android:1.23.2" in (root / "app/build.gradle").read_text()
+print("Wake pilot boundary: private, opt-in five-minute foreground mic, explicit Stop, no command capture")
