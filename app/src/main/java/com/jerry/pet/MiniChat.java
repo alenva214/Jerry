@@ -34,7 +34,7 @@ final class MiniChat {
         this.context=c;this.windows=windows;this.bounds=bounds;this.activity=activity;this.submit=submit;this.openFull=openFull;
     }
     boolean visible(){return card!=null;}
-    void busy(boolean value){busy=value;if(status!=null)status.setText(value?"JARVIS is working…":"Offline • Enter or tap Send");}
+    void busy(boolean value){busy=value;if(status!=null)status.setText(value?"Working…":"Same live conversation");}
     boolean fullCheck(boolean waiting){boolean changed=waitingForFull!=waiting;waitingForFull=waiting;return changed;}
     void sync(List<ChatArchive.Message> saved){
         history.clear();
@@ -53,7 +53,7 @@ final class MiniChat {
     void show(Rect mouse){
         if(card!=null){focus();return;}
         Rect area=bounds.get();
-        int w=lastW>0?lastW:dp(340),h=lastH>0?lastH:dp(300);
+        int w=lastW>0?lastW:ChatDock.defaultWidth(area.width(),dp(224),dp(276)),h=lastH>0?lastH:dp(254);
         int x=lastX!=Integer.MIN_VALUE?lastX:area.centerX()-w/2;
         int y=lastX!=Integer.MIN_VALUE?lastY:Math.max(area.top,mouse==null?area.top+dp(12):mouse.top-h-dp(12));
         params=new WindowManager.LayoutParams(w,h,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -69,20 +69,21 @@ final class MiniChat {
             }
         };
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14),dp(8),dp(14),dp(5));
-        card.setBackground(fill(0xff1b1a19,20,0xff51443b));
+        card.setPadding(dp(10),dp(3),dp(10),dp(4));
+        card.setBackground(fill(0xe61a1410,21,0xbe99683f));
+        card.setElevation(dp(9));
         LinearLayout header=row();
-        TextView title=text("Jarvis",17,0xffffd093);title.setTypeface(null,Typeface.BOLD);
+        TextView title=text("⠿  Jarvis",15,0xffffd093);title.setTypeface(null,Typeface.BOLD);
         title.setContentDescription("JARVIS mini chat. Drag the title to move the window.");
-        header.addView(title,new LinearLayout.LayoutParams(0,dp(42),1));
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
         movement(title,false);
         TextView expand=text("↗",20,0xffffd093);expand.setGravity(Gravity.CENTER);
         expand.setContentDescription("Open this conversation in full chat");
         expand.setOnClickListener(v->openFull.run());
         header.addView(expand,new LinearLayout.LayoutParams(dp(45),dp(44)));
         TextView close=text("×",25,0xfff8e9ff);close.setGravity(Gravity.CENTER);
-        close.setContentDescription("Close JARVIS mini chat");close.setOnClickListener(v->close());
-        header.addView(close,new LinearLayout.LayoutParams(dp(42),dp(42)));
+        close.setContentDescription("Close mini chat");close.setOnClickListener(v->close());
+        header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
         card.addView(header);
         scroll=new ScrollView(context);scroll.setFillViewport(true);
         lines=new LinearLayout(context);lines.setOrientation(LinearLayout.VERTICAL);
@@ -99,7 +100,7 @@ final class MiniChat {
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setSingleLine(true);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(900)});
         input.setContentDescription("Message to JARVIS");input.setHint("Message Jarvis");
-        input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xff292725,17,0xff51473e));
+        input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xee30241b,17,0xff594334));
         input.setText(draft);input.setSelection(input.length());
         input.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -112,13 +113,13 @@ final class MiniChat {
             return true;
         });
         compose.addView(input,new LinearLayout.LayoutParams(0,dp(46),1));
-        TextView send=text("Send",13,0xff2d1930);send.setGravity(Gravity.CENTER);
-        send.setTypeface(null,Typeface.BOLD);send.setBackground(fill(0xffffc78b,13,0xffe1a46d));
+        TextView send=text("↑",21,0xff291a0e);send.setGravity(Gravity.CENTER);
+        send.setTypeface(null,Typeface.BOLD);send.setBackground(fill(0xffffb86c,22,0xffffc98a));
         send.setOnClickListener(v->send());send.setContentDescription("Send message to JARVIS");
-        LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(57),dp(44));
+        LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(44),dp(44));
         sendSize.leftMargin=dp(7);compose.addView(send,sendSize);
         card.addView(compose);
-        TextView resize=text("↘  Resize",11,0xffcfc3d7);resize.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        TextView resize=text("↘  Resize",11,0xffe1bc99);resize.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
         resize.setContentDescription("Drag to resize JARVIS mini chat");
         movement(resize,true);card.addView(resize,new LinearLayout.LayoutParams(-1,dp(26)));
         try{windows.addView(card,params);}
@@ -176,7 +177,7 @@ final class MiniChat {
     }
     private void layout(int x,int y,int w,int h,boolean update){
         Rect area=bounds.get();
-        ChatDock fit=ChatDock.clamp(area.left,area.top,area.right,area.bottom,x,y,w,h,dp(240),dp(190));
+        ChatDock fit=ChatDock.clamp(area.left,area.top,area.right,area.bottom,x,y,w,h,dp(222),dp(212));
         params.x=fit.x;params.y=fit.y;params.width=fit.w;params.height=fit.h;
         if(update&&card!=null)try{windows.updateViewLayout(card,params);}catch(RuntimeException ignored){}
     }

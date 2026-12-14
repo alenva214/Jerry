@@ -20,8 +20,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private static final String IMAGE_NOTE="\n[Image attached; not saved]";
     private static final String PREF="manual_chat_open";
     private static final int PICK=74;
-    private static final int INK=0xff171716, SURFACE=0xff242322, EDGE=0xff48423b,
-        WHITE=0xfff4f2ee, MUTED=0xffc2bbb0, GOLD=0xffffbc73, USER=0xff3b3029;
+    private static final int INK=0xff0b0907, SURFACE=0xff231c16, EDGE=0xff594133,
+        WHITE=0xfffbf2e8, MUTED=0xffc7b09b, GOLD=0xffffbc73, USER=0xff31241a;
     private static final int MAX_TEXT=2200;
     private static final ExecutorService BRAIN=Executors.newSingleThreadExecutor(r->new Thread(r,"Jarvis full chat"));
     private static final Set<String> BUSY=ConcurrentHashMap.newKeySet();
@@ -40,7 +40,6 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private boolean decodingImage,oldBusy,oldLive;
     private long revision=-1;
     private ChatArchive.ThreadInfo threadInfo;
-    private SectionNav tabs;
     private final Runnable refresh=new Runnable(){
         @Override public void run(){
             if(isFinishing()||isDestroyed())return;
@@ -99,10 +98,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         screen=new FrameLayout(this);screen.setBackgroundColor(INK);setContentView(screen);
         LinearLayout root=new LinearLayout(this);root.setOrientation(1);main=root;
         screen.addView(root,new FrameLayout.LayoutParams(-1,-1));
-        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(screen,(v,ins)->{
-            if(tabs!=null)tabs.setVisibility(ins.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())?View.GONE:View.VISIBLE);
-            return ins;
-        });
+        root.addView(new SectionNav(this,SectionNav.CHAT,()->route(SectionNav.HOME),()->{},()->route(SectionNav.DASHBOARD)),
+            new LinearLayout.LayoutParams(-1,-2));
+        View edge=new View(this);edge.setBackgroundColor(0xff3b291b);root.addView(edge,new LinearLayout.LayoutParams(-1,dp(1)));
         root.setFocusableInTouchMode(true);root.requestFocus();
         LinearLayout bar=new LinearLayout(this);bar.setOrientation(0);bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(7),dp(5),dp(7),dp(5));bar.setBackgroundColor(INK);
@@ -142,12 +140,11 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(48),dp(48));row.addView(send,sendSize);
         state=label("",11,MUTED,false);state.setPadding(dp(4),dp(6),dp(4),0);state.setGravity(Gravity.CENTER);
         state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);bottom.addView(state);
-        tabs=new SectionNav(this,true,this::home,()->{});
-        root.addView(tabs,new LinearLayout.LayoutParams(-1,-2));
+
     }
 
-    private void home(){
-        startActivity(new Intent(this,MainActivity.class)
+    private void route(int section){
+        startActivity(new Intent(this,MainActivity.class).putExtra(MainActivity.SECTION,section)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }

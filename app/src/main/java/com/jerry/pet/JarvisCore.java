@@ -15,7 +15,7 @@ final class JarvisCore {
     private static final int WHITE=0xffffffdd, GOLD=0xffffd75b, AMBER=0xffffa72d,
         ORANGE=0xfff36b10, RED=0xffd53d05, DARK=0xff482006;
     private static final float TWO_PI=6.2831853f;
-    private static final int TICKS=88, SPARKS=196, TIERS=7;
+    private static final int TICKS=88, SPARKS=365, TIERS=7;
     private static final float[] UX=new float[TICKS],UY=new float[TICKS];
     private static final float[] PX=new float[SPARKS],PY=new float[SPARKS],PULSE=new float[SPARKS];
     private static final int[] PARTICLE_TIER=new int[SPARKS];
@@ -38,7 +38,7 @@ final class JarvisCore {
         new int[]{0xfffffff1,0xfffffcb3,0xffffda51,0xc8ff9a10,0x3bfc6905,0x00ef5403},
         new float[]{0,.18f,.39f,.57f,.80f,1});
     private static final LinearGradient BEAM=new LinearGradient(0,0,98,0,
-        new int[]{0x00fff0a0,0x87ffe77b,0x51ffa824,0x23fa6b12,0x00ff6100},
+        new int[]{0x00fff0a0,0xc3ffe47d,0x97ffb347,0x58ff721c,0x00ff6100},
         new float[]{0,.20f,.46f,.78f,1},Shader.TileMode.CLAMP);
 
     static {
@@ -47,8 +47,8 @@ final class JarvisCore {
         for(int i=0;i<SPARKS;i++){
             float phase=seed.nextFloat()*TWO_PI;
             float r;
-            if(i<121)r=50+seed.nextFloat()*18;             // density strongest on the globe's edge
-            else if(i<180)r=64+seed.nextFloat()*30;
+            if(i<176)r=56+seed.nextFloat()*17;             // density strongest on the globe's edge
+            else if(i<329)r=69+seed.nextFloat()*27;
             else r=11+seed.nextFloat()*39;
             float tilt=cos(phase*3)*2.3f+sin(phase*7)*2.9f;
             PX[i]=cos(phase)*(r+tilt);PY[i]=sin(phase)*(r+tilt);
@@ -162,8 +162,8 @@ final class JarvisCore {
         for(int i=0;i<degrees.length;i++){
             int spoke=c.save();
             c.rotate(degrees[i]);
-            fill(WHITE);paint.setShader(BEAM);paint.setAlpha(Math.round((i<4?98:47)*strength*(.75f+power)));
-            float dx=i<4?98:83, spread=i<4?1.8f+power:1f;
+            fill(WHITE);paint.setShader(BEAM);paint.setAlpha(Math.round((i<4?156:95)*strength*(.75f+power)));
+            float dx=i<4?98:83, spread=i<4?2.1f+power:1.25f;
             path.rewind();path.moveTo(2,-spread);path.lineTo(dx,-.18f);path.lineTo(dx,.18f);path.lineTo(2,spread);path.close();
             c.drawPath(path,paint);paint.setShader(null);
             c.restoreToCount(spoke);

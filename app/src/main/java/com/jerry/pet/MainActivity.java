@@ -2,28 +2,54 @@ package com.jerry.pet;
 import android.app.*;import android.os.*;import android.content.*;import android.net.Uri;import android.provider.Settings;import android.widget.*;import android.view.*;import android.graphics.*;import android.graphics.drawable.*;
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
- final int ink=0xff09121c, surface=0xff12232f, gold=0xffffb66e, white=0xffeef6f8, muted=0xffb4c4cb; LinearLayout root; TextView status, checklistReadout,timerReadout,gemmaStatus;
+ static final String SECTION="com.jerry.pet.APP_SECTION";
+ final int ink=0xff0b0907, surface=0xff19120d, gold=0xffffb66e, white=0xfffbf2e8, muted=0xffc3ab91;
+ LinearLayout root; TextView status,checklistReadout,timerReadout,gemmaStatus,heroStatus,modelTile;
+ private ScrollView cockpit,config;
+ private SectionNav nav;
+ private int selected;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
  void space(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
  LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
- void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff34323d));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
- public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(ink);root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(22),dp(22),dp(22),dp(28));scroll.addView(root);
+ void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff322319));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
+ public void onCreate(Bundle b){
+ super.onCreate(b);getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(ink);
- shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
- shell.addView(new SectionNav(this,false,()->{},()->startActivity(ChatActivity.launch(this))));
+ nav=new SectionNav(this,SectionNav.HOME,()->selectSection(SectionNav.HOME),
+    ()->startActivity(ChatActivity.launch(this)),()->selectSection(SectionNav.DASHBOARD));
+ shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));
+ View separator=new View(this);separator.setBackgroundColor(0xff3b291b);
+ shell.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));
+ FrameLayout body=new FrameLayout(this);shell.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+ cockpit=buildCockpit();body.addView(cockpit,new FrameLayout.LayoutParams(-1,-1));
+ config=new ScrollView(this);config.setFillViewport(true);config.setVerticalScrollBarEnabled(false);
+ root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(20),dp(21),dp(20),dp(28));
+ config.addView(root);body.addView(config,new FrameLayout.LayoutParams(-1,-1));
  setContentView(shell);
- root.addView(label("J A R V I S   /   O F F L I N E   A I",11,gold,true));space(root,12);root.addView(label("JARVIS AI",36,white,true));space(root,8);root.addView(label("Tap for mini chat or hold to talk. Double-tap to lock and tap to stop. Drag the core to move it.",15,muted,false));space(root,24);
- LinearLayout hero=card();hero.addView(label("●  OFFLINE  /  VOICE + CHAT",12,gold,true));space(hero,12);
+ root.addView(label("System status",29,white,true));space(root,6);
+ root.addView(label("Your model, voice and overlay controls.",14,muted,false));space(root,15);
  Portrait preview=new Portrait();
- GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff1e222a,0xff14202b,0xff163138});
+ GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff23170e,0xff140d08,0xff0c0907});
  backdrop.setCornerRadius(dp(23));preview.setBackground(backdrop);
- hero.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));status=label("",14,muted,false);hero.addView(status);space(hero,12);
- action(hero,"Wake JARVIS now",true,this::showJerry);
- action(hero,"Add Wake JARVIS tile",false,this::addWakeTile);
- action(hero,"Dismiss JARVIS",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
- LinearLayout setup=card();
+ LinearLayout tiles=new LinearLayout(this);tiles.setOrientation(1);
+ LinearLayout first=new LinearLayout(this);first.setOrientation(0);
+ modelTile=dashboardTile(first,"MODEL","Gemma 4 E2B","",()->focusSetting("gemma"));
+ dashboardTile(first,"VOICE","Offline voice","Spoken replies",()->focusSetting("voice"));
+ tiles.addView(first);space(tiles,8);
+ LinearLayout second=new LinearLayout(this);second.setOrientation(0);
+ dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
+ dashboardTile(second,"WAKE","Quick Settings","Summon without the mic",this::addWakeTile);
+ tiles.addView(second);root.addView(tiles);space(root,14);
+ LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
+ sleep.addView(label("How long Jarvis stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
+ idleSlider(sleep);
+ LinearLayout shortcuts=card();shortcuts.addView(label("Floating assistant",20,white,true));
+ action(shortcuts,"Add Wake Jarvis tile",false,this::addWakeTile);
+ action(shortcuts,"Dismiss Jarvis",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
+ status=label("",13,muted,false);shortcuts.addView(status);
+ LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
  setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold JARVIS to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
@@ -57,7 +83,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  LinearLayout device=card();device.addView(label("Phone controls",22,white,true));
  device.addView(label("Type or say “Call [name]” for Android’s dialer, or “Tap at 300 500” to review one tap in your approved app.",13,muted,false));space(device,8);
  action(device,"Exact-point tap setup",false,()->startActivity(PointTapSetupActivity.launch(this)));
- LinearLayout model=card();
+ LinearLayout model=card();model.setTag("gemma");
  model.addView(label("Gemma 4 E2B",22,white,true));space(model,6);
  gemmaStatus=label("",14,gold,true);model.addView(gemmaStatus);refreshGemma();
  model.addView(label("One 2.59 GB Gemma model for voice commands, typed chat, and selected screenshots. Use Wi-Fi to download it. Import needs another 2.8 GB free while the download is still on your phone.",13,muted,false));space(model,8);
@@ -76,9 +102,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  slider(look,"Size","size",0,100,45,preview);
  toggle(look,"Cloud captions","cloud_captions",true,preview);
  toggle(look,"Reduce motion","reduced_motion",false,preview);
- LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
- sleep.addView(label("How long Jarvis stays on screen after your last interaction. Recording, capturing, and replies don’t count as idle.",13,muted,false));space(sleep,8);
- idleSlider(sleep);
+ look.addView(preview,new LinearLayout.LayoutParams(-1,dp(158)));
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
  space(skills,12);skills.addView(label("Your checklist",16,gold,true));
@@ -91,11 +115,54 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(handoff,"Open Dot handoff",false,()->startActivity(new Intent(this,DotHandoffActivity.class)));
  addJournalCard();
  addExpressionGallery();
- root.addView(label("JARVIS doesn’t listen in idle mode. Tap to type or hold to talk.",12,muted,false));}
+ root.addView(label("Wake with the tile. Tap the floating core to type or hold to talk.",12,muted,false));
+ selectSection(b==null?getIntent().getIntExtra(SECTION,SectionNav.HOME):b.getInt(SECTION,SectionNav.HOME));
+ }
+ private ScrollView buildCockpit(){
+  ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+  LinearLayout front=new LinearLayout(this);front.setOrientation(1);front.setGravity(Gravity.CENTER_HORIZONTAL);
+  front.setPadding(dp(18),dp(16),dp(18),dp(18));scroll.addView(front,new ScrollView.LayoutParams(-1,-1));
+  heroStatus=label("●  OFFLINE  /  STANDBY",11,gold,true);heroStatus.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);
+  front.addView(heroStatus,new LinearLayout.LayoutParams(-1,-2));
+  Portrait nucleus=new Portrait();
+  nucleus.setContentDescription("Animated Jarvis energy core. Tap to wake the floating assistant.");
+  nucleus.setOnClickListener(v->showJerry());
+  int size=Math.max(dp(235),Math.min(dp(430),getResources().getDisplayMetrics().widthPixels-dp(18)));
+  front.addView(nucleus,new LinearLayout.LayoutParams(-1,size));
+  TextView brand=label("JARVIS",34,white,true);brand.setLetterSpacing(.24f);brand.setGravity(Gravity.CENTER);front.addView(brand);
+  TextView sub=label("Your on-device assistant",14,muted,false);sub.setGravity(Gravity.CENTER);front.addView(sub);space(front,9);
+  LinearLayout launch=new LinearLayout(this);launch.setOrientation(1);
+  front.addView(launch,new LinearLayout.LayoutParams(dp(224),-2));
+  action(launch,"Wake Jarvis",true,this::showJerry);
+  return scroll;
+ }
+ private TextView dashboardTile(LinearLayout row,String category,String title,String description,Runnable tap){
+  LinearLayout tile=new LinearLayout(this);tile.setOrientation(1);tile.setPadding(dp(12),dp(12),dp(10),dp(11));
+  GradientDrawable bg=bg(surface,16);bg.setStroke(dp(1),0xff583820);tile.setBackground(bg);
+  LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);
+  tile.addView(label(category,11,gold,true));space(tile,5);tile.addView(label(title,16,white,true));
+  TextView info=label(description,12,muted,false);tile.addView(info);row.addView(tile,p);
+  tile.setFocusable(true);tile.setOnClickListener(v->tap.run());return info;
+ }
+ private void focusSetting(String tag){
+  View target=root.findViewWithTag(tag);
+  if(target!=null)config.post(()->config.smoothScrollTo(0,target.getTop()));
+ }
+ private void selectSection(int section){
+  selected=section==SectionNav.DASHBOARD?SectionNav.DASHBOARD:SectionNav.HOME;
+  nav.select(selected);cockpit.setVisibility(selected==SectionNav.HOME?View.VISIBLE:View.GONE);
+  config.setVisibility(selected==SectionNav.DASHBOARD?View.VISIBLE:View.GONE);
+ }
+ @Override protected void onSaveInstanceState(Bundle state){state.putInt(SECTION,selected);super.onSaveInstanceState(state);}
+ @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);selectSection(i.getIntExtra(SECTION,SectionNav.HOME));}
+ @Override public void onBackPressed(){if(selected==SectionNav.DASHBOARD)selectSection(SectionNav.HOME);else super.onBackPressed();}
+
  final Handler settingsUi=new Handler(Looper.getMainLooper());
  final Runnable updateStatus=new Runnable(){
   public void run(){
    if(status!=null)status.setText(PetService.status);
+   if(heroStatus!=null)heroStatus.setText(PetService.activeChatId()!=null?"●  OFFLINE  /  LIVE SESSION":"●  OFFLINE  /  STANDBY");
+   if(modelTile!=null)modelTile.setText(GemmaModel.installed(MainActivity.this)?"Ready · Text, audio, images":"Tap to set up");
    if(checklistReadout!=null){
     StringBuilder items=new StringBuilder();
     try{

@@ -10,27 +10,36 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 
-/** Shared navigation with full-width targets: Home and Chats remain first-class screens. */
+/** Shared top navigation: only the active tab is highlighted. */
 final class SectionNav extends LinearLayout {
-    SectionNav(Context context,boolean chats,Runnable openHome,Runnable openChats){
+    static final int HOME=0, CHAT=1, DASHBOARD=2;
+    private final Button[] tabs=new Button[3];
+    SectionNav(Context context,int section,Runnable openHome,Runnable openChat,Runnable openDashboard){
         super(context);
         setOrientation(HORIZONTAL);setGravity(Gravity.CENTER);
-        setPadding(dp(14),dp(4),dp(14),dp(6));setBackgroundColor(0xff211f1d);
-        tab("Home",!chats,openHome);tab("Chats",chats,openChats);
+        setPadding(dp(11),dp(6),dp(11),dp(8));setBackgroundColor(0xff0b0907);
+        tab(HOME,"⌂  Home","Home",openHome);
+        tab(CHAT,"□  Chat","Chat",openChat);
+        tab(DASHBOARD,"▥  Dashboard","Dashboard",openDashboard);
+        select(section);
     }
-    private void tab(String name,boolean selected,Runnable action){
+    void select(int section){
+        for(int i=0;i<tabs.length;i++){
+            Button b=tabs[i];boolean selected=i==section;
+            b.setTextColor(selected?0xffffca8d:0xffc9af95);b.setSelected(selected);
+            GradientDrawable fill=new GradientDrawable();fill.setColor(selected?0xff2c1b0e:Color.TRANSPARENT);fill.setCornerRadius(dp(12));
+            if(selected)fill.setStroke(dp(1),0xff79502b);
+            GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(dp(12));
+            b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffbc73),fill,mask));
+        }
+    }
+    private void tab(int index,String text,String name,Runnable action){
         Button button=new Button(getContext(),null,android.R.attr.borderlessButtonStyle);
-        button.setAllCaps(false);button.setText(name);button.setTextSize(15);
-        button.setTextColor(selected?0xffffc98f:0xffbab1a7);button.setSelected(selected);
-        button.setAccessibilityDelegate(new View.AccessibilityDelegate(){
-            @Override public void onInitializeAccessibilityNodeInfo(View v,android.view.accessibility.AccessibilityNodeInfo info){
-                super.onInitializeAccessibilityNodeInfo(v,info);info.setSelected(selected);
-            }
-        });
-        GradientDrawable fill=new GradientDrawable();fill.setColor(selected?0xff3c2b21:Color.TRANSPARENT);fill.setCornerRadius(dp(18));
-        GradientDrawable mask=new GradientDrawable();mask.setColor(Color.WHITE);mask.setCornerRadius(dp(18));
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40ffbc73),fill,mask));
-        button.setPadding(dp(6),0,dp(6),0);button.setOnClickListener(v->{if(!selected)action.run();});
+        button.setAllCaps(false);button.setText(text);button.setTextSize(14);button.setContentDescription(name);
+        button.setSingleLine(true);button.setIncludeFontPadding(false);
+        button.setPadding(dp(3),0,dp(3),0);button.setMinWidth(0);button.setMinimumWidth(0);
+        button.setOnClickListener(v->{if(!button.isSelected())action.run();});
+        tabs[index]=button;
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(49),1);
         p.setMargins(dp(3),0,dp(3),0);addView(button,p);
     }
