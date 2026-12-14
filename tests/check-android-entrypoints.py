@@ -32,3 +32,11 @@ assert panel.count('RoutineRunner.run(c,r)')==1
 assert 'button("Run routine",()->{' in panel and 'button("Capture & describe screen",screenshot)' in panel
 assert 'new RoutineStore(this)' in (java/'RoutineActivity.java').read_text() and 'new RoutineStore(c)' in panel
 print('Orb entry points: inline teach, shared storage, explicit run review, consented screenshot')
+
+settings=(java/'MainActivity.java').read_text()
+assistant_route=settings.split('private void chooseAssistantShortcut(){',1)[1].split(' @Override',1)[0]
+assert 'createRequestRoleIntent' not in assistant_route
+assert assistant_route.index('ACTION_VOICE_INPUT_SETTINGS')<assistant_route.index('ACTION_MANAGE_DEFAULT_APPS_SETTINGS')<assistant_route.index('ACTION_SETTINGS')
+assert 'startActivity(new Intent(action))' in assistant_route and 'ActivityNotFoundException|SecurityException' in assistant_route
+assert 'Open digital assistant settings' in settings
+print('Default assistant: public settings route, OEM fallbacks, no automatic role change')

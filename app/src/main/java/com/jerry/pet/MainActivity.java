@@ -68,9 +68,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  autoWake.setMinHeight(dp(50));autoWake.setChecked(getSharedPreferences("pet",0).getBoolean(LauncherWake.PREF,false));
  summon.addView(autoWake);
  autoWake.setOnCheckedChangeListener((v,on)->getSharedPreferences("pet",0).edit().putBoolean(LauncherWake.PREF,on).apply());
- if(AssistWakeActivity.eligible(this)){
-  action(summon,"Use Android’s assistant shortcut",false,this::chooseAssistantShortcut);
-  summon.addView(label("Optional: replace Google on the system assistant gesture/button. This does not enable the “Hey Jarvis” wake phrase.",13,muted,false));
+ if(android.os.Build.VERSION.SDK_INT>=29){
+  action(summon,"Open digital assistant settings",false,this::chooseAssistantShortcut);
+  summon.addView(label("Choose Jarvis in Android to replace Google for the assistant button or gesture. If needed: Settings → Apps → Default apps → Digital assistant app. Voice wake is separate.",13,muted,false));
  }
  LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
@@ -212,24 +212,15 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  }
  @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)deliverLauncherWake();}
  private void chooseAssistantShortcut(){
-  if(android.os.Build.VERSION.SDK_INT<29||!AssistWakeActivity.eligible(this))return;
-  if(AssistWakeActivity.selected(this)){
-   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Jarvis is your Android assistant")
-    .setMessage("Use your phone’s assistant gesture or button while unlocked. To switch back, open Android’s default app settings.")
-    .setNegativeButton("Close",null).setPositiveButton("Open default apps",(d,w)->{
-      try{startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));}
-      catch(ActivityNotFoundException e){Toast.makeText(this,"Search Android Settings for Default apps.",Toast.LENGTH_LONG).show();}
-    }).show();
-   return;
+  // Open an Android settings screen, not a role request that the system can silently reject.
+  for(String action:new String[]{Settings.ACTION_VOICE_INPUT_SETTINGS,Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,Settings.ACTION_SETTINGS}){
+   try{
+    startActivity(new Intent(action));
+    Toast.makeText(this,"In Android Settings, choose Digital assistant app → Jarvis.",Toast.LENGTH_LONG).show();
+    return;
+   }catch(ActivityNotFoundException|SecurityException unavailable){/* Try the next settings screen. */}
   }
-  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Choose Jarvis for the assistant shortcut?")
-   .setMessage("This replaces Google as the default assistant if you approve in Android. It lets a supported button or gesture summon the orb without listening. It does not enable “Hey Jarvis.”")
-   .setNegativeButton("Keep Google",null).setPositiveButton("Open Android chooser",(d,w)->{
-     android.app.role.RoleManager manager=getSystemService(android.app.role.RoleManager.class);
-     if(manager==null)return;
-     try{startActivityForResult(manager.createRequestRoleIntent(android.app.role.RoleManager.ROLE_ASSISTANT),95);}
-     catch(RuntimeException e){Toast.makeText(this,"Your phone did not offer the assistant role.",Toast.LENGTH_LONG).show();}
-   }).show();
+  Toast.makeText(this,"Open Android Settings → Apps → Default apps → Digital assistant app.",Toast.LENGTH_LONG).show();
  }
  @Override public void onBackPressed(){if(selected==SectionNav.DASHBOARD)selectSection(SectionNav.HOME);else super.onBackPressed();}
 

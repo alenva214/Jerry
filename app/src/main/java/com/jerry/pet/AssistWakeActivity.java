@@ -11,13 +11,17 @@ import android.os.Bundle;
 public final class AssistWakeActivity extends Activity {
     static boolean eligible(Activity activity){
         if(Build.VERSION.SDK_INT<29)return false;
-        RoleManager roles=activity.getSystemService(RoleManager.class);
-        return roles!=null&&roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT);
+        try{
+            RoleManager roles=activity.getSystemService(RoleManager.class);
+            return roles!=null&&roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT);
+        }catch(RuntimeException unavailable){return false;}
     }
     static boolean selected(Activity activity){
         if(!eligible(activity))return false;
-        RoleManager roles=activity.getSystemService(RoleManager.class);
-        return roles.isRoleHeld(RoleManager.ROLE_ASSISTANT);
+        try{
+            RoleManager roles=activity.getSystemService(RoleManager.class);
+            return roles!=null&&roles.isRoleHeld(RoleManager.ROLE_ASSISTANT);
+        }catch(RuntimeException unavailable){return false;}
     }
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
