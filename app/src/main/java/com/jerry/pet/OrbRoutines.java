@@ -99,14 +99,6 @@ final class OrbRoutines {
         String original=String.join("\n",steps);
         reviewWorkflow(plan(original),original);
     }
-    void offerCloud(String text,Runnable approved,Runnable local){
-        page("Review cloud message",chat::endInline);
-        label("Send only the text below to "+OpenRouterCloud.LABEL+". No files, audio or chat history go with it.",13);
-        label(text,14);
-        button("Send to OpenRouter",()->{chat.endInline();approved.run();});
-        button("Keep it local",()->{chat.endInline();local.run();});
-        chat.showInline(page);
-    }
     void library(){
         page("Routines",null);
         label("Bundle actions you use together. Friday previews them before it changes anything.",13);

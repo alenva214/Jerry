@@ -822,20 +822,6 @@ public final class PetService extends Service implements ProfileScope.Owner {
                     });
                 });
             if(routed!=null&&routed.kind==MessageRoute.Kind.WORKFLOW_REVIEW){panel.offerWorkflow(routed.workflowSteps);return;}
-            if(routed!=null&&routed.kind==MessageRoute.Kind.CLOUD_REVIEW){
-                final boolean textOnly=typedCommand;
-                java.util.concurrent.atomic.AtomicBoolean used=new java.util.concurrent.atomic.AtomicBoolean();
-                panel.offerCloud(routed.cloudText,()->{
-                    if(used.compareAndSet(false,true)&&visible&&!closed&&!isGuideLocked()&&!thinking&&!listening&&!capturingScreen
-                        &&!ImageHold.hasImage(this)&&Objects.equals(workflowChat,overlayChat))askCloud(routed.cloudText,textOnly,workflowChat);
-                },()->{
-                    if(used.compareAndSet(false,true)&&visible&&!closed&&!thinking&&Objects.equals(workflowChat,overlayChat)){
-                        if(hasModel())askLocal(original,null,textOnly);
-                        else routeReply(textOnly,"No local model is installed. Nothing was sent.");
-                    }
-                });
-                return;
-            }
             if(showTools)panel.tools();else if(workflow)panel.editWorkflow("");
             else if(name==null)panel.library();else panel.open(name);
         }catch(RuntimeException e){hint("Couldn’t open routines over this app.");}
@@ -888,7 +874,13 @@ public final class PetService extends Service implements ProfileScope.Owner {
             nextArchiveTurn=null;hint("Only OpenRouter Free is available for cloud replies. Nothing was sent.");return;
         }
         MessageRoute.Decision route=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),ImageHold.hasImage(this));
-        if(route.kind!=MessageRoute.Kind.LOCAL){
+        if(route.kind==MessageRoute.Kind.CLOUD_REPLY){
+            if(!isGuideLocked()&&!ImageHold.hasImage(this)){
+                archiveRequest(raw);askCloud(raw,route.cloudText,typedCommand,overlayChat);
+            }
+            return;
+        }
+        if(route.kind==MessageRoute.Kind.WORKFLOW_REVIEW){
             archiveRequest(raw);
             openOrbTools(null,false,false,route,raw);
             return;
@@ -1020,17 +1012,19 @@ public final class PetService extends Service implements ProfileScope.Owner {
         return true;
     }
     private boolean hasModel(){return GemmaModel.installed(this);}
-    private void askCloud(String exactText,boolean textOnly,String chatId){
+    private void askCloud(String original,String exactText,boolean textOnly,String chatId){
         final Context scope=ProfileScope.pin(this);
         thinking=true;touch();
         if(miniChat!=null)miniChat.busy(true);
         if(!textOnly)cloud("THINKING",OpenRouterCloud.LABEL+" · cloud",0);
         brain.execute(()->{
-            OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),exactText,false);
+            OpenRouterCloud.Result result=CloudKeyVault.canOffer(scope,original)
+                ?OpenRouterCloud.send(CloudKeyVault.load(scope),exactText,false):null;
             post(()->{
                 thinking=false;if(miniChat!=null)miniChat.busy(false);
                 if(!visible||closed||!Objects.equals(chatId,overlayChat))return;
-                routeReply(textOnly,result.ok()?"[Cloud · "+OpenRouterCloud.LABEL+"] "+result.text:result.error);
+                routeReply(textOnly,result==null?"Cloud routing was switched off. Nothing was sent.":
+                    result.ok()?"[Cloud · "+result.model+"] "+result.text:result.error);
             });
         });
     }

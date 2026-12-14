@@ -11,16 +11,18 @@ fetch(){
 fetch org/bsc/langgraph4j/langgraph4j-core/1.8.24/langgraph4j-core-1.8.24.jar graph.jar 9cbe772b840fbd12c59ee9b4971a6b685fdb01d4983161f3601e3338256fd195
 fetch org/bsc/async/async-generator/4.3.1/async-generator-4.3.1.jar async.jar 59561296ca50b1717697f1182f70c787993c295bb31ec4c5a189769edc8cd70b
 fetch org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar slf4j.jar 0818930dc8d7debb403204611691da58e49d42c50b6ffcfdce02dadb7c3c2b6c
-cp="$out/graph.jar:$out/async.jar:$out/slf4j.jar:$out"
+fetch org/json/json/20240303/json-20240303.jar json.jar 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
+cp="$out/graph.jar:$out/async.jar:$out/slf4j.jar:$out/json.jar:$out"
 javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/BoundedWorkflow.java app/src/main/java/com/jerry/pet/GraphWorkflowEngine.java \
  app/src/main/java/com/jerry/pet/WorkflowProposal.java tests/BoundedWorkflowTest.java tests/WorkflowProposalTest.java \
- app/src/main/java/com/jerry/pet/MessageRoute.java app/src/main/java/com/jerry/pet/GraphMessageRouter.java tests/MessageRouteTest.java tests/GraphMessageRouterTest.java
+ app/src/main/java/com/jerry/pet/MessageRoute.java app/src/main/java/com/jerry/pet/GraphMessageRouter.java \
+ app/src/main/java/com/jerry/pet/OpenRouterCatalog.java app/src/main/java/com/jerry/pet/OpenRouterCloud.java \
+ tests/MessageRouteTest.java tests/GraphMessageRouterTest.java tests/OpenRouterCloudTest.java tests/OpenRouterCatalogTest.java
 java -cp "$cp" com.jerry.pet.BoundedWorkflowTest
 java -cp "$cp" com.jerry.pet.WorkflowProposalTest
 java -cp "$cp" com.jerry.pet.MessageRouteTest
 java -cp "$cp" com.jerry.pet.GraphMessageRouterTest
 python3 tests/check-profile-workflows.py
 
-fetch org/json/json/20240303/json-20240303.jar json.jar 3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed
-javac -cp "$out/json.jar" -d "$out" app/src/main/java/com/jerry/pet/OpenRouterCloud.java tests/OpenRouterCloudTest.java
-java -cp "$out/json.jar:$out" com.jerry.pet.OpenRouterCloudTest
+java -cp "$cp" com.jerry.pet.OpenRouterCloudTest
+java -cp "$cp" com.jerry.pet.OpenRouterCatalogTest

@@ -68,9 +68,9 @@ final class CloudKeyVault {
         try{store().deleteEntry(alias(c));}catch(Exception ignored){}
         return !f.getBaseFile().exists();
     }
-    static final String SUGGESTIONS="openrouter_offers";
+    static final String AUTOMATIC="openrouter_automatic_cloud";
     static boolean canOffer(Context c,String request){
-        return has(c)&&(MessageRoute.explicit(request)||ProfileScope.prefs(c).getBoolean(SUGGESTIONS,false));
+        return has(c)&&(MessageRoute.explicit(request)||ProfileScope.prefs(c).getBoolean(AUTOMATIC,false));
     }
     static boolean hasLegacyKey(Context c){
         String profile=ProfileScope.of(c).value;

@@ -236,7 +236,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         boolean attached=image!=null||(isLive()&&ImageHold.hasImage(this));
         MessageRoute.Decision decision=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),attached);
         if(decision.kind==MessageRoute.Kind.WORKFLOW_REVIEW){offerWorkflow(raw,decision);return;}
-        if(decision.kind==MessageRoute.Kind.CLOUD_REVIEW){offerCloud(raw,decision.cloudText);return;}
+        if(decision.kind==MessageRoute.Kind.CLOUD_REPLY){sendCloud(raw,decision.cloudText);return;}
         sendLocal();
     }
     private void offerWorkflow(String raw,MessageRoute.Decision decision){
@@ -262,27 +262,27 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         return !isFinishing()&&!isDestroyed()&&Objects.equals(thread,id)&&
             expected.equals(composer.getText().toString().trim())&&image==null&&!(isLive()&&ImageHold.hasImage(this));
     }
-    private void offerCloud(String raw,String text){
+    private void sendCloud(String raw,String text){
         String thread=id;
-        new AlertDialog.Builder(this).setTitle("Send to "+OpenRouterCloud.LABEL+"?")
-            .setMessage("Only this text goes to OpenRouter. No audio, attachments, or chat history:\n\n"+text)
-            .setNeutralButton("Keep local",(dlg,which)->{if(reviewMatches(thread,raw))sendLocal();})
-            .setNegativeButton("Cancel",null)
-            .setPositiveButton("Send to provider",(dlg,which)->{
-                if(!reviewMatches(thread,raw)||!reserve(thread))return;
-                Context scope=ProfileScope.pin(this);
-                clearError(thread);
-                ChatArchive.append(this,thread,true,raw);
-                composer.setText("");hideKeyboard();render(true);
-                BRAIN.execute(()->{
-                    try{
-                        if(!hasThread(scope,thread))return;
-                        OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),text,false);
-                        if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+OpenRouterCloud.LABEL+"] "+result.text);
-                        else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
-                    }finally{BUSY.remove(thread);}
-                });
-            }).show();
+        android.app.KeyguardManager lock=getSystemService(android.app.KeyguardManager.class);
+        if(lock==null||lock.isKeyguardLocked()||!reviewMatches(thread,raw)||!reserve(thread))return;
+        Context scope=ProfileScope.pin(this);
+        clearError(thread);
+        try{
+            ChatArchive.append(this,thread,true,raw);
+            composer.setText("");hideKeyboard();render(true);
+            BRAIN.execute(()->{
+                try{
+                    if(!hasThread(scope,thread))return;
+                    if(!CloudKeyVault.canOffer(scope,raw)){
+                        FAILURES.put(thread,"Cloud routing is off. Nothing was sent.");return;
+                    }
+                    OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),text,false);
+                    if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+result.model+"] "+result.text);
+                    else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
+                }finally{BUSY.remove(thread);}
+            });
+        }catch(RuntimeException e){BUSY.remove(thread);notice("Couldn’t start the cloud reply.");}
     }
     private void sendLocal(){
         String question=composer.getText().toString().trim();

@@ -37,15 +37,16 @@ vault=body("CloudKeyVault")
 assert '.addConditionalEdges(' in router and 'if(hasImage)' in router
 assert 'GraphMessageRouter.pick(raw' in pet and 'GraphMessageRouter.pick(raw' in full
 assert 'handle(text);' in pet and 'try{handle(raw);}' in pet
-assert 'panel.offerCloud(' in pet and 'setPositiveButton("Send to provider"' in full
+assert 'askCloud(raw,route.cloudText' in pet and 'sendCloud(raw,decision.cloudText)' in full
+assert 'Enable automatic free cloud replies?' in body('MainActivity')
 assert 'OpenRouterCloud.send(CloudKeyVault.load(scope),exactText,false)' in pet
 assert 'setInstanceFollowRedirects(false)' in network and 'x-goog-api-key' not in network
 assert 'openrouter.ai/api/v1/chat/completions' in network
 assert 'getNoBackupFilesDir()' in vault and 'AES/GCM/NoPadding' in vault
 assert 'setSaveEnabled(false)' in body("MainActivity") and 'FLAG_SECURE' in body("MainActivity")
-print("Cloud boundary: opt-in current text, confirm tap, fixed TLS endpoint, encrypted local vault")
+print("Cloud boundary: opt-in current text, fixed TLS endpoint, encrypted local vault")
 assert 'connection.setRequestProperty("Authorization","Bearer "+key)' in network
-assert 'openrouter-key-' in vault and 'openrouter/free' in network
+assert 'openrouter-key-' in vault and 'openrouter/free' in body('OpenRouterCatalog')
 assert 'put("prompt",0).put("completion",0).put("request",0)' in network
 assert 'put("allow_fallbacks",false)' in network
 assert "api.groq.com" not in network and "generativelanguage.googleapis.com" not in network

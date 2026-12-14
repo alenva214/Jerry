@@ -84,15 +84,22 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout remote=card();remote.setTag("cloud_models");
  remote.addView(label("OpenRouter Free (optional)",22,white,true));
- remote.addView(label("Local Gemma is the default. OpenRouter gets only the text you review and approve. This app uses the free router with a zero-price limit. If it is unavailable, nothing is routed to a paid model.",13,muted,false));
+ remote.addView(label("Local Gemma is the default and stays on-device. Only eligible current text can go to OpenRouter. The app uses listed free text models with zero-price caps. No paid fallback.",13,muted,false));
  addCloudKeyControls(remote);
  Switch cloudOffers=new Switch(this);
- cloudOffers.setText("Suggest OpenRouter for hard requests");
+ cloudOffers.setText("Automatically use OpenRouter for eligible hard requests");
  cloudOffers.setTextColor(white);cloudOffers.setMinHeight(dp(48));
- cloudOffers.setChecked(profilePrefs().getBoolean(CloudKeyVault.SUGGESTIONS,false));
+ cloudOffers.setChecked(profilePrefs().getBoolean(CloudKeyVault.AUTOMATIC,false));
  remote.addView(cloudOffers);
- cloudOffers.setOnCheckedChangeListener((v,on)->profilePrefs().edit().putBoolean(CloudKeyVault.SUGGESTIONS,on).apply());
- remote.addView(label("Suggestions are off by default. Approve each send. Try: Ask OpenRouter: explain this topic.",13,muted,false));
+ cloudOffers.setOnCheckedChangeListener((v,on)->{
+  if(!on){profilePrefs().edit().putBoolean(CloudKeyVault.AUTOMATIC,false).apply();return;}
+  new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Enable automatic free cloud replies?")
+   .setMessage("Eligible hard messages can send their current text to OpenRouter without asking each time. Audio, screenshots and chat history stay on this phone. You can turn this off here.")
+   .setNegativeButton("Keep local",(d,w)->cloudOffers.setChecked(false))
+   .setOnCancelListener(d->cloudOffers.setChecked(false))
+   .setPositiveButton("Enable",(d,w)->profilePrefs().edit().putBoolean(CloudKeyVault.AUTOMATIC,true).apply()).show();
+ });
+ remote.addView(label("Off by default. Starting a message with Ask OpenRouter: explicitly sends eligible text to the free route, even when automatic mode is off.",13,muted,false));
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
  sleep.addView(label("How long Friday stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
  idleSlider(sleep);
@@ -514,7 +521,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
      OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),OpenRouterCloud.TEST,true);
      runOnUiThread(()->{
       cloudTestRunning=false;if(isDestroyed()||isFinishing())return;
-      status.setText(result.ok()?OpenRouterCloud.LABEL+" returned a reply. Key works.":result.error);
+      status.setText(result.ok()?result.model+" replied. "+result.catalogCount+" free text models found.":result.error);
      });
     },"Cloud connection test").start();
    }).show();

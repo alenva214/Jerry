@@ -5,7 +5,7 @@ import java.util.regex.*;
 
 /** Classifies only the current message. This controller has no transport or action APIs. */
 final class MessageRoute {
-    enum Kind { LOCAL, WORKFLOW_REVIEW, CLOUD_REVIEW }
+    enum Kind { LOCAL, WORKFLOW_REVIEW, CLOUD_REPLY }
     static final class Decision {
         final Kind kind;
         final List<String> workflowSteps;
@@ -66,11 +66,11 @@ final class MessageRoute {
         if(explicit.matches()){
             String body=explicit.group(1).trim();
             if(clean(body)&&body.length()>=5&&!OS.matcher(body).find()&&!body.startsWith(":"))
-                return new Decision(Kind.CLOUD_REVIEW,Collections.emptyList(),body);
+                return new Decision(Kind.CLOUD_REPLY,Collections.emptyList(),body);
             return LOCAL;
         }
-        if(input.length()>=95&&input.split("\\s+").length>=15&&COMPLEX.matcher(input).find())
-            return new Decision(Kind.CLOUD_REVIEW,Collections.emptyList(),input);
+        if(OpenRouterCatalog.shortHard(input)||(input.length()>=95&&input.split("\\s+").length>=15&&COMPLEX.matcher(input).find()))
+            return new Decision(Kind.CLOUD_REPLY,Collections.emptyList(),input);
         return LOCAL;
     }
     private static final String[] SMALL={"zero","one","two","three","four","five","six","seven","eight","nine",
