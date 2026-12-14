@@ -823,7 +823,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
                 });
             if(routed!=null&&routed.kind==MessageRoute.Kind.WORKFLOW_REVIEW){panel.offerWorkflow(routed.workflowSteps);return;}
             if(routed!=null&&routed.kind==MessageRoute.Kind.CLOUD_REVIEW){
-                GeminiChoice model=CloudKeyVault.model(this);
+                GeminiChoice model=CloudKeyVault.pick(this,original);
                 final boolean textOnly=typedCommand;
                 java.util.concurrent.atomic.AtomicBoolean used=new java.util.concurrent.atomic.AtomicBoolean();
                 panel.offerCloud(model,routed.cloudText,()->{
@@ -1022,9 +1022,9 @@ public final class PetService extends Service implements ProfileScope.Owner {
         final Context scope=ProfileScope.pin(this);
         thinking=true;touch();
         if(miniChat!=null)miniChat.busy(true);
-        if(!textOnly)cloud("THINKING",model.label+" · Google cloud",0);
+        if(!textOnly)cloud("THINKING",model.label+" · cloud",0);
         brain.execute(()->{
-            CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope),model,exactText,false);
+            CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope,model),model,exactText,false);
             post(()->{
                 thinking=false;if(miniChat!=null)miniChat.busy(false);
                 if(!visible||closed||!Objects.equals(chatId,overlayChat))return;

@@ -84,22 +84,17 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  tiles.addView(second);root.addView(tiles);space(root,14);
  LinearLayout remote=card();remote.setTag("cloud_models");
  remote.addView(label("Cloud models (optional)",22,white,true));
- remote.addView(label("Local Gemma is the default. When you approve a cloud reply, only the reviewed text goes to Google. Cloud use may count toward your Google quota or bill.",13,muted,false));
- TextView keyState=label(CloudKeyVault.has(this)?"Gemini key: saved on this device":"Gemini key: not set",13,gold,true);
- remote.addView(keyState);
- action(remote,"Set or replace Gemini API key",false,()->editCloudKey(keyState));
- action(remote,"Test Gemini connection",false,()->testCloudKey(keyState));
- action(remote,"Remove Gemini key",false,()->{
-  boolean removed=CloudKeyVault.clear(this);
-  keyState.setText(removed?"Gemini key: removed on this device":"Couldn’t remove the saved key.");
- });
- TextView selectedCloud=label("Cloud model: "+CloudKeyVault.model(this).label,13,muted,false);
+ remote.addView(label("Local Gemma is the default. When you approve a cloud reply, only the reviewed text goes to the displayed provider. Cloud use may count toward your quota or bill.",13,muted,false));
+ addCloudKeyControls(remote,GeminiChoice.LITE);
+ addCloudKeyControls(remote,GeminiChoice.GROQ);
+ TextView selectedCloud=label("Preferred cloud model: "+CloudKeyVault.model(this).label,13,muted,false);
  remote.addView(selectedCloud);
- action(remote,"Choose Gemini model",false,()->new androidx.appcompat.app.AlertDialog.Builder(this)
-  .setTitle("Cloud Gemini model").setItems(new String[]{GeminiChoice.LITE.label,GeminiChoice.FLASH.label+" (check pricing)"},(d,index)->{
-   GeminiChoice next=index==0?GeminiChoice.LITE:GeminiChoice.FLASH;
+ action(remote,"Choose cloud model",false,()->new androidx.appcompat.app.AlertDialog.Builder(this)
+  .setTitle("Preferred cloud model").setItems(new String[]{GeminiChoice.LITE.label,GeminiChoice.FLASH.label+" (check pricing)",
+      GeminiChoice.GROQ.label,GeminiChoice.GROQ_LITE.label},(dialog,index)->{
+   GeminiChoice next=GeminiChoice.values()[index];
    profilePrefs().edit().putString("cloud_gemini_model",next.id).apply();
-   selectedCloud.setText("Cloud model: "+next.label);
+   selectedCloud.setText("Preferred cloud model: "+next.label);
   }).show());
  Switch cloudOffers=new Switch(this);
  cloudOffers.setText("Suggest a cloud reply for hard requests");
@@ -107,7 +102,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  cloudOffers.setChecked(profilePrefs().getBoolean("cloud_gemini_offers",false));
  remote.addView(cloudOffers);
  cloudOffers.setOnCheckedChangeListener((v,on)->profilePrefs().edit().putBoolean("cloud_gemini_offers",on).apply());
- remote.addView(label("Cloud suggestions are off by default. Review and tap Send every time. You can also ask explicitly: Ask Gemini: explain this topic.",13,muted,false));
+ remote.addView(label("Cloud suggestions are off by default. Review and tap Send every time. You can also ask explicitly: Ask Gemini: explain this topic. Or use Ask Groq: instead.",13,muted,false));
  LinearLayout sleep=card();sleep.addView(label("Auto-sleep",22,white,true));space(sleep,5);
  sleep.addView(label("How long Friday stays after your last interaction. Recording and replies don’t count as idle.",13,muted,false));space(sleep,8);
  idleSlider(sleep);
@@ -475,16 +470,27 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  }
  @Override protected void onDestroy(){stopPreview();super.onDestroy();}
  private boolean cloudTestRunning;
- private void editCloudKey(TextView status){
+ private void addCloudKeyControls(LinearLayout card,GeminiChoice provider){
+  String name=provider.provider();
+  TextView state=label(name+(CloudKeyVault.has(this,provider)?" key: saved on this device":" key: not set"),13,gold,true);
+  card.addView(state);
+  action(card,"Set or replace "+name+" key",false,()->editCloudKey(state,provider));
+  action(card,"Test "+name+" connection",false,()->testCloudKey(state,provider));
+  action(card,"Remove "+name+" key",false,()->{
+   boolean removed=CloudKeyVault.clear(this,provider);
+   state.setText(removed?name+" key: removed on this device":"Couldn’t remove the saved key.");
+  });
+ }
+ private void editCloudKey(TextView status,GeminiChoice provider){
   EditText field=new EditText(this);
   field.setSingleLine(true);field.setSaveEnabled(false);
   field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
   field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
   field.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
   field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(200)});
-  field.setHint("Paste a fresh personal Gemini key");
+  field.setHint("Paste a fresh personal "+provider.provider()+" key");
   androidx.appcompat.app.AlertDialog dialog=new androidx.appcompat.app.AlertDialog.Builder(this)
-   .setTitle("Gemini API key · "+profile().nameForUser())
+   .setTitle(provider.provider()+" API key · "+profile().nameForUser())
    .setMessage("The key stays encrypted in this profile on this phone. Use a key you haven’t shared.")
    .setView(field).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
   dialog.setOnDismissListener(d->field.setText(""));
@@ -493,28 +499,29 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
   if(dialog.getWindow()!=null)dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(v->{
    String value=field.getText().toString().trim();
-   if(!CloudGemini.validKey(value)){field.setError("Enter a valid-looking Gemini API key.");return;}
-   if(!CloudKeyVault.save(this,value)){field.setError("Couldn’t encrypt the key. It was not saved.");return;}
-   status.setText("Gemini key: saved · not yet tested");dialog.dismiss();
+   if(!CloudGemini.validKey(value,provider)){field.setError("Enter the key for "+provider.provider()+".");return;}
+   if(!CloudKeyVault.save(this,provider,value)){field.setError("Couldn’t encrypt the key. It was not saved.");return;}
+   status.setText(provider.provider()+" key: saved · not yet tested");dialog.dismiss();
   });
  }
- private void testCloudKey(TextView status){
+ private void testCloudKey(TextView status,GeminiChoice provider){
   if(cloudTestRunning)return;
-  if(!CloudKeyVault.has(this)){status.setText("Save a Gemini key first.");return;}
+  if(!CloudKeyVault.has(this,provider)){status.setText("Save a "+provider.provider()+" key first.");return;}
   Context scope=ProfileScope.pin(this);
-  GeminiChoice model=CloudKeyVault.model(scope);
+  GeminiChoice chosen=CloudKeyVault.model(scope);
+  GeminiChoice model=chosen.groq()==provider.groq()?chosen:provider;
   new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Test "+model.label+"?")
-   .setMessage("Send only the test prompt “Reply exactly OK” to Google. No chats or files are included.")
+   .setMessage("Send only the test prompt “Reply exactly OK” to "+model.provider()+". No chats or files are included.")
    .setNegativeButton("Cancel",null).setPositiveButton("Send test",(d,w)->{
     if(cloudTestRunning)return;
     cloudTestRunning=true;status.setText("Testing "+model.label+"…");
     new Thread(()->{
-     CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope),model,CloudGemini.TEST,true);
+     CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope,model),model,CloudGemini.TEST,true);
      runOnUiThread(()->{
       cloudTestRunning=false;if(isDestroyed()||isFinishing())return;
       status.setText(result.ok()?model.label+" returned a reply. Key works.":result.error);
      });
-    },"Gemini connection test").start();
+    },"Cloud connection test").start();
    }).show();
  }
  private void refreshGemma(){

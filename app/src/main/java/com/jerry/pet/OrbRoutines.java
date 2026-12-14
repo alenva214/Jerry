@@ -101,9 +101,9 @@ final class OrbRoutines {
     }
     void offerCloud(GeminiChoice model,String text,Runnable approved,Runnable local){
         page("Review cloud message",chat::endInline);
-        label("Send only the text below to "+model.label+" at Google. No files, audio or chat history go with it.",13);
+        label("Send only the text below to "+model.label+". No files, audio or chat history go with it.",13);
         label(text,14);
-        button("Send to Google",()->{chat.endInline();approved.run();});
+        button("Send to "+model.provider(),()->{chat.endInline();approved.run();});
         button("Keep it local",()->{chat.endInline();local.run();});
         chat.showInline(page);
     }

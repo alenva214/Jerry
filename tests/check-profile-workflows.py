@@ -37,10 +37,14 @@ vault=body("CloudKeyVault")
 assert '.addConditionalEdges(' in router and 'if(hasImage)' in router
 assert 'GraphMessageRouter.pick(raw' in pet and 'GraphMessageRouter.pick(raw' in full
 assert 'handle(text);' in pet and 'try{handle(raw);}' in pet
-assert 'panel.offerCloud(' in pet and 'setPositiveButton("Send to Google"' in full
-assert 'CloudGemini.send(CloudKeyVault.load(scope),model,exactText,false)' in pet
+assert 'panel.offerCloud(' in pet and 'setPositiveButton("Send to provider"' in full
+assert 'CloudGemini.send(CloudKeyVault.load(scope,model),model,exactText,false)' in pet
 assert 'setInstanceFollowRedirects(false)' in network and 'x-goog-api-key' in network
 assert 'generativelanguage.googleapis.com/v1beta/models/' in network and ':generateContent' in network
 assert 'getNoBackupFilesDir()' in vault and 'AES/GCM/NoPadding' in vault
 assert 'setSaveEnabled(false)' in body("MainActivity") and 'FLAG_SECURE' in body("MainActivity")
 print("Cloud boundary: opt-in current text, confirm tap, fixed TLS endpoint, encrypted local vault")
+assert 'https://api.groq.com/openai/v1/chat/completions' in network
+assert 'if(model.groq())connection.setRequestProperty("Authorization","Bearer "+key)' in network
+assert 'cloud-groq-key-' in vault and 'cloud-key-' in vault
+assert 'openai/gpt-oss-120b' in body('GeminiChoice')

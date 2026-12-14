@@ -263,12 +263,12 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void offerCloud(String raw,String text){
         String thread=id;
-        GeminiChoice model=CloudKeyVault.model(this);
+        GeminiChoice model=CloudKeyVault.pick(this,raw);
         new AlertDialog.Builder(this).setTitle("Send to "+model.label+"?")
-            .setMessage("Only this text goes to Google. No audio, attachments, or chat history:\n\n"+text)
+            .setMessage("Only this text goes to "+model.provider()+". No audio, attachments, or chat history:\n\n"+text)
             .setNeutralButton("Keep local",(dlg,which)->{if(reviewMatches(thread,raw))sendLocal();})
             .setNegativeButton("Cancel",null)
-            .setPositiveButton("Send to Google",(dlg,which)->{
+            .setPositiveButton("Send to provider",(dlg,which)->{
                 if(!reviewMatches(thread,raw)||!reserve(thread))return;
                 Context scope=ProfileScope.pin(this);
                 clearError(thread);
@@ -277,7 +277,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 BRAIN.execute(()->{
                     try{
                         if(!hasThread(scope,thread))return;
-                        CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope),model,text,false);
+                        CloudGemini.Result result=CloudGemini.send(CloudKeyVault.load(scope,model),model,text,false);
                         if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+model.label+"] "+result.text);
                         else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
                     }finally{BUSY.remove(thread);}

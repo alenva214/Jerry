@@ -8,6 +8,8 @@ final class GraphMessageRouterTest {
         check(GraphMessageRouter.pick("Ask Gemini: Explain recursion in plain language",true,true).kind==MessageRoute.Kind.LOCAL);
         check(GraphMessageRouter.pick("Ask Gemini: Explain recursion in plain language",false,false).kind==MessageRoute.Kind.LOCAL);
         check(GraphMessageRouter.pick("set a timer for four minutes and set media volume to twenty-five percent",false,false).workflowSteps.size()==2);
+        check(GraphMessageRouter.pick("Ask Groq: Explain recursion in plain language",true,false).kind==MessageRoute.Kind.CLOUD_REVIEW);
+        check("groq".equals(MessageRoute.namedProvider("Ask Groq: Explain recursion")));
         check(MessageRoute.looksMixed("open Wi-Fi settings and send the file"));
         System.out.println("LangGraph4j routes approved candidates only; image and opt-in guards passed");
     }
