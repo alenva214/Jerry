@@ -39,7 +39,7 @@ assert 'GraphMessageRouter.pick(raw' in pet and 'GraphMessageRouter.pick(raw' in
 assert 'handle(text);' in pet and 'try{handle(raw);}' in pet
 assert 'panel.offerCloud(' in pet and 'setPositiveButton("Send to provider"' in full
 assert 'OpenRouterCloud.send(CloudKeyVault.load(scope),exactText,false)' in pet
-assert 'setInstanceFollowRedirects(false)' in network and 'x-goog-api-key' in network
+assert 'setInstanceFollowRedirects(false)' in network and 'x-goog-api-key' not in network
 assert 'openrouter.ai/api/v1/chat/completions' in network
 assert 'getNoBackupFilesDir()' in vault and 'AES/GCM/NoPadding' in vault
 assert 'setSaveEnabled(false)' in body("MainActivity") and 'FLAG_SECURE' in body("MainActivity")
