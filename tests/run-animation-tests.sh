@@ -16,3 +16,5 @@ java -cp "$out" com.jerry.pet.OrbLifecycleTest
 java -cp "$out" com.jerry.pet.EmoEntranceTest
 
 java -cp "$out" com.jerry.pet.EmoRouteTest
+javac -d "$out" app/src/main/java/com/jerry/pet/MarkupGeometry.java tests/MarkupGeometryTest.java
+java -cp "$out" com.jerry.pet.MarkupGeometryTest

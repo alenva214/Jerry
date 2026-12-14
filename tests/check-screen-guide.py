@@ -9,7 +9,8 @@ pointer = (code / "GuidePointer.java").read_text()
 marker = pet[pet.index("    private boolean showGuideMarker"):pet.index("    boolean acceptSharedImage")]
 work = pet[pet.index("    private void findGuideTarget"):pet.index("    private static boolean hasGuideDetails")]
 assert "MediaProjectionConfig.createConfigForDefaultDisplay()" in consent
-assert "!acceptedOwner.isGuideScreenRequest(request)" in capture
+assert "acceptedOwner.screenshotTurn(request)!=null" in capture
+assert "captureMediaTurn=goal==null&&!mark&&LocalChatMedia.enabled(this)" in pet
 assert "FLAG_NOT_TOUCHABLE" in marker and "mark.alpha=.55f" in marker
 assert "windows.addView(arrow,mark)" in marker and "postDelayed(guideExpiry,8_000)" in marker
 assert "GemmaBrain.locate" in work and "finally{frame.recycle();}" in work

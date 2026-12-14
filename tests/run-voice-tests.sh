@@ -39,3 +39,6 @@ python3 tests/check-circle-ask.py
 java -cp "$out" com.jerry.pet.SharedTextTest
 java -cp "$out" com.jerry.pet.NativeClockCommandTest
 python3 tests/check-android-entrypoints.py
+
+python3 tests/check-emo-screen-frame.py
+python3 tests/check-floating-markup.py

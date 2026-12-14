@@ -37,10 +37,10 @@ public final class ScreenCaptureService extends Service {
                 .setSmallIcon(android.R.drawable.ic_menu_camera).setOngoing(true).build();
             if(Build.VERSION.SDK_INT>=29)startForeground(43,notice,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
             else startForeground(43,notice);
-            capture=new OneShotScreen(ui,requestedThread!=null&&!acceptedOwner.isGuideScreenRequest(request)&&LocalChatMedia.enabled(this),this::complete);
+            capture=new OneShotScreen(ui,requestedThread!=null&&acceptedOwner.screenshotTurn(request)!=null&&LocalChatMedia.enabled(this),this::captureIsSafe,this::complete);
             // Let the Android consent dialog and the transparent bridge leave the screen first.
             ui.postDelayed(()->{
-                if(!finished&&isCurrentRequest())
+                if(!finished&&captureIsSafe())
                     capture.start(this,getSystemService(WindowManager.class),consent);
                 else complete(null);
             },500);
@@ -54,12 +54,16 @@ public final class ScreenCaptureService extends Service {
             &&Objects.equals(requestedThread,PetService.activeChatId());
     }
 
+    private boolean captureIsSafe(){
+        return isCurrentRequest()&&acceptedOwner.isScreenCaptureSafe(request);
+    }
+
     private void complete(OneShotScreen.Frame frame){
         if(finished){if(frame!=null)frame.release();return;}
         finished=true;
         stopForeground(STOP_FOREGROUND_REMOVE);
         PetService pet=PetService.active;
-        if(!isCurrentRequest()){
+        if(!captureIsSafe()){
             if(frame!=null)frame.release();
             // The old request may still need to clear its transient UI, but never receive an image.
             if(pet!=null&&pet==acceptedOwner&&pet.isScreenRequest(request))pet.finishScreen(request,null);

@@ -1,0 +1,14 @@
+from pathlib import Path
+p=Path(__file__).resolve().parents[1]/'app/src/main/java/com/jerry/pet'
+pet=(p/'PetService.java').read_text()
+orbit=(p/'OrbRoutines.java').read_text()
+markup=(p/'FloatingMarkup.java').read_text()
+manifest=p.parents[3]/'AndroidManifest.xml'
+assert 'button("Capture & mark screen",markScreen)' in orbit
+assert 'if(mark){openFloatingMarkup(result);return;}' in pet
+assert 'captureMediaTurn=goal==null&&!mark&&LocalChatMedia.enabled(this)' in pet
+assert 'Objects.equals(chat,overlayChat)' in pet and 'miniChat.showInline(panel)' in pet
+assert 'button(this,"Save a copy",this::saveCopy)' in markup and 'IS_PENDING,1' in markup
+assert 'ACTION_VIEW' not in markup and 'http' not in markup.split('package com.jerry.pet;',1)[1]
+assert 'android.permission.WRITE_EXTERNAL_STORAGE' not in manifest.read_text()
+print('Floating markup: same-chat action, transient capture, explicit local PNG export')

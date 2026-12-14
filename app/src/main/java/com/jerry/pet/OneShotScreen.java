@@ -18,6 +18,7 @@ import android.util.DisplayMetrics;
 import android.view.WindowManager;
 import java.nio.ByteBuffer;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 
 /** Fresh Android consent, one virtual display, and one visible frame. No disk writes here. */
 final class OneShotScreen {
@@ -30,6 +31,7 @@ final class OneShotScreen {
     private final Handler handler;
     private final boolean keepOriginal;
     private final Consumer<Frame> done;
+    private final BooleanSupplier canCapture;
     private MediaProjection projection;
     private VirtualDisplay display;
     private ImageReader reader;
@@ -38,12 +40,13 @@ final class OneShotScreen {
     private boolean closed,fitsOriginal,regionReady,regionVisible;
     private final Runnable timeout=()->finish(null);
 
-    OneShotScreen(Handler handler,boolean keepOriginal,Consumer<Frame> done){
-        this.handler=handler;this.keepOriginal=keepOriginal;this.done=done;
+    OneShotScreen(Handler handler,boolean keepOriginal,BooleanSupplier canCapture,Consumer<Frame> done){
+        this.handler=handler;this.keepOriginal=keepOriginal;this.canCapture=canCapture;this.done=done;
     }
 
     void start(Context context,WindowManager windows,Intent token){
         try{
+            if(!canCapture.getAsBoolean()){finish(null);return;}
             DisplayMetrics metrics=new DisplayMetrics();
             windows.getDefaultDisplay().getRealMetrics(metrics);
             Rect bounds=Build.VERSION.SDK_INT>=30?windows.getMaximumWindowMetrics().getBounds()
@@ -97,6 +100,7 @@ final class OneShotScreen {
 
     private void accept(ImageReader source){
         if(closed||source!=reader)return;
+        if(!canCapture.getAsBoolean()){finish(null);return;}
         Bitmap pixels=null;
         try(Image image=source.acquireLatestImage()){
             if(image==null||!regionReady||!regionVisible||image.getWidth()!=dimensions.width

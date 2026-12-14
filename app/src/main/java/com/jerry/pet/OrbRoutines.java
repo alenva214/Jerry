@@ -14,12 +14,12 @@ final class OrbRoutines {
     private final Context c;
     private final MiniChat chat;
     private final RoutineStore store;
-    private final Runnable touch,screenshot,chooseImage;
+    private final Runnable touch,screenshot,chooseImage,markScreen,markCurrent;
     private final Consumer<String> result;
     private LinearLayout page,content;
 
-    OrbRoutines(Context c,MiniChat chat,Runnable touch,Runnable screenshot,Runnable chooseImage,Consumer<String> result){
-        this.c=c;this.chat=chat;this.touch=touch;this.screenshot=screenshot;this.chooseImage=chooseImage;this.result=result;store=new RoutineStore(c);
+    OrbRoutines(Context c,MiniChat chat,Runnable touch,Runnable screenshot,Runnable chooseImage,Runnable markScreen,Runnable markCurrent,Consumer<String> result){
+        this.c=c;this.chat=chat;this.touch=touch;this.screenshot=screenshot;this.chooseImage=chooseImage;this.markScreen=markScreen;this.markCurrent=markCurrent;this.result=result;store=new RoutineStore(c);
     }
     private void page(String title,Runnable back){
         page=new LinearLayout(c);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(2),dp(4),dp(2),dp(8));content=page;
@@ -30,6 +30,8 @@ final class OrbRoutines {
         page("EMO tools",null);
         button("Teach or run a routine",this::library);
         button("Capture & describe screen",screenshot);
+        button("Capture & mark screen",markScreen);
+        button("Mark current screenshot",markCurrent);
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
         chat.showInline(page);

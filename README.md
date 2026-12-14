@@ -1,5 +1,11 @@
 # EMO · offline Android desk-robot companion
 
+## EMO 8.0.4
+
+- While looking at another app, tap floating EMO → **≡ → Capture & mark screen**, or say **“Take a screenshot.”** Approve Android’s one-shot screen-sharing prompt; EMO hides its overlay until capture ends. The editor opens inside the floating chat, not the main app.
+- Use **Pen**, **Highlight**, **Undo**, or **Clear**. **Use in floating chat** adds only the marked image as temporary context. **Save a copy** on Android 10+ explicitly exports a PNG to **Pictures / EMO**. No Gemma model is needed to capture, draw, or save; Gemma is required to ask image questions. Drawing on the image is not permanent privacy redaction.
+- Stroke smoothing is adapted from [AOSP ApiDemos FingerPaint](https://android.googlesource.com/platform/development/+/76f63551d36b1de63c63f357e5f0646ed8c306bb/samples/ApiDemos/src/com/example/android/apis/graphics/FingerPaint.java) (Apache-2.0). No new library, permission, or cloud transfer is needed.
+
 ## EMO 8.0.3
 
 - Tap floating EMO → **≡ → Choose screenshot or photo** → **Preview image → Read QR code**. Shows one code as plain text and offers explicit **Copy QR text**. No camera, Gemma, or network required. EMO never follows a QR link or adds the result to chat automatically.

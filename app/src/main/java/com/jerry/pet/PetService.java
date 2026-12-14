@@ -27,6 +27,7 @@ public final class PetService extends Service {
     private boolean startingMic,micWanted,micLocked,capturingScreen,pointApproval;
     private int screenRequest;
     private String guideGoal,captureMediaTurn,nextArchiveTurn,replyArchiveTurn;
+    private boolean markScreen;
     private DisplayStamp guidanceDisplay;
     private GuidePointer guidePointer;
     private int guideOrbX,guideOrbY;
@@ -224,19 +225,21 @@ public final class PetService extends Service {
         micGeneration++;startingMic=false;listening=false;micWanted=false;micLocked=false;unlockGesture();
         stopService(new Intent(this,MicSessionService.class));
     }
-    private void requestScreen(){requestScreen(null);}
-    private void requestScreen(String goal){
+    private void requestScreen(){requestScreen(null,false);}
+    private void requestScreen(String goal){requestScreen(goal,false);}
+    private void requestMarkedScreen(){requestScreen(null,true);}
+    private void requestScreen(String goal,boolean mark){
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null){
             hint(goal==null?"Wait for EMO to finish before taking a screenshot.":"Wait for EMO to finish, then ask for the next pointer.");
             return;
         }
-        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in EMO before using screen tools.");return;}
-        if(goal!=null&&(guideDisplay()==null||isGuideLocked())){hint("Open the screen on your unlocked phone first.");return;}
+        if(!mark&&!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in EMO before using screen tools.");return;}
+        if(isGuideLocked()||(goal!=null&&guideDisplay()==null)){hint("Open the screen on your unlocked phone first.");return;}
         clearGuideMarker();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         if(miniChat!=null)miniChat.close();
-        guideGoal=goal;
-        captureMediaTurn=goal==null&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
+        guideGoal=goal;markScreen=mark;
+        captureMediaTurn=goal==null&&!mark&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
         guidanceDisplay=goal==null?null:guideDisplay();
         capturingScreen=true;touch();clearCloudTask.run();
         final int request=++screenRequest;
@@ -248,11 +251,16 @@ public final class PetService extends Service {
         }catch(RuntimeException e){finishScreen(request,null);}
     }
     boolean isScreenRequest(int request){return !closed&&visible&&capturingScreen&&screenRequest==request;}
+    boolean isScreenCaptureSafe(int request){
+        return isScreenRequest(request)&&!isGuideLocked()
+            &&mouse!=null&&mouse.getVisibility()==View.INVISIBLE&&cloud==null&&guidePointer==null;
+    }
     String screenshotTurn(int request){return isScreenRequest(request)?captureMediaTurn:null;}
     boolean isGuideScreenRequest(int request){return guideGoal!=null&&isScreenRequest(request);}
     void finishScreen(int request,Bitmap result){
         if(!isScreenRequest(request)){if(result!=null)result.recycle();return;}
         String goal=guideGoal;guideGoal=null;
+        boolean mark=markScreen;markScreen=false;
         String turn=captureMediaTurn;captureMediaTurn=null;
         DisplayStamp stamp=guidanceDisplay;guidanceDisplay=null;
         capturingScreen=false;ui.removeCallbacks(screenTimeout);
@@ -263,6 +271,7 @@ public final class PetService extends Service {
             return;
         }
         if(goal!=null){findGuideTarget(goal,stamp,result);return;}
+        if(mark){openFloatingMarkup(result);return;}
         ImageHold.supply(result);
         nextArchiveTurn=turn;
         archiveRequest("Describe this screenshot.");
@@ -440,7 +449,7 @@ public final class PetService extends Service {
         cloud=null;cloudParams=null;
     }
     private void placeCloud(boolean changeText){
-        if(!captions()||!visible||mouse==null||cloudText.isEmpty())return;
+        if(capturingScreen||!captions()||!visible||mouse==null||cloudText.isEmpty())return;
         Rect box=safe();
         int width=Math.min(dp(275),box.width()-dp(12));
         int maxHeight=Math.min(dp(210),box.height()-dp(20));
@@ -701,13 +710,37 @@ public final class PetService extends Service {
         pickerChat=null;
         if(chat.equals(overlayChat))touch();
     }
+    private void markCurrentScreenshot(){
+        Bitmap screenshot=ImageHold.snapshot();
+        if(screenshot==null){hint("No screenshot in this chat. Try Capture & mark screen.");return;}
+        openFloatingMarkup(screenshot);
+    }
+    private void openFloatingMarkup(Bitmap screenshot){
+        if(!visible||overlayChat==null||miniChat==null){screenshot.recycle();return;}
+        String chat=overlayChat;touch();
+        Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
+        FloatingMarkup panel=null;
+        try{
+            miniChat.show(anchor,false);
+            panel=new FloatingMarkup(this,screenshot,this::touch,miniChat::endInline,image->{
+                if(!visible||!Objects.equals(chat,overlayChat)||thinking||listening||startingMic||fullChatBusy()||capturingScreen)return false;
+                ImageHold.supply(image);touch();miniChat.endInline();
+                hint("Marked screenshot attached. Ask me about it in this chat.");
+                return true;
+            });
+            miniChat.showInline(panel);
+        }catch(RuntimeException|OutOfMemoryError e){
+            if(panel!=null)panel.discard();else screenshot.recycle();
+            hint("Couldn’t open the screenshot editor.");
+        }
+    }
     private void openOrbTools(String name,boolean showTools){
         if(!visible||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
         clearGuideMarker();touch();
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
         try{
             miniChat.show(anchor,false);
-            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,this::chooseFloatingImage,message->{
+            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,this::chooseFloatingImage,this::requestMarkedScreen,this::markCurrentScreenshot,message->{
                 archive(overlayChat,false,message);
                 hint(message);
             });
@@ -776,7 +809,14 @@ public final class PetService extends Service {
         if(cmd.equals("teach a routine")||cmd.equals("teach routine")||cmd.equals("show routines")){
             openOrbTools(null,false);return;
         }
-        if(cmd.equals("take a screenshot")||cmd.equals("capture screenshot")||cmd.equals("describe this screen")){
+        if(cmd.equals("capture and mark screen")||cmd.equals("take a screenshot to mark")||
+            cmd.equals("take a screenshot")||cmd.equals("take screenshot")||cmd.equals("capture screenshot")){
+            requestMarkedScreen();return;
+        }
+        if(cmd.equals("mark current screenshot")||cmd.equals("mark the screenshot")){
+            markCurrentScreenshot();return;
+        }
+        if(cmd.equals("describe this screen")){
             requestScreen();return;
         }
         if(cmd.equals("circle and ask")||cmd.equals("circle ask")){
