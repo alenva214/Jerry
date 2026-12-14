@@ -51,13 +51,15 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  action(shortcuts,"Dismiss Jarvis",false,()->{stopService(new Intent(this,PetService.class));status.setText("Tucked away");});
  status=label("",13,muted,false);shortcuts.addView(status);
  LinearLayout wake=card();wake.setTag("wake_test");
- wake.addView(label("Hey Jarvis test mode",21,white,true));space(wake,6);
+ wake.addView(label("Hey Jarvis",21,white,true));space(wake,6);
  wake.addView(label("Try the offline wake phrase for up to five minutes. A notification shows when the mic is on. A match only summons the orb; hold it to ask a question. The tile still works if the phrase is missed.",13,muted,false));space(wake,7);
  wakeStatus=label("Off",13,gold,true);wake.addView(wakeStatus);
  action(wake,"Test Hey Jarvis for 5 minutes",true,()->{
   String message=HeyJarvisService.activate(this);
   if(message!=null&&!message.isEmpty())Toast.makeText(this,message,Toast.LENGTH_LONG).show();
  });
+ wake.addView(label("Background mode keeps the mic on for the offline wake word, including with the screen off if Android allows it. It uses more battery. Wake audio isn’t saved or sent. Jarvis pauses the wake mic while the orb is open.",13,muted,false));
+ action(wake,"Start background Hey Jarvis",false,()->Toast.makeText(this,HeyJarvisService.activate(this,true),Toast.LENGTH_LONG).show());
  action(wake,"Stop wake listening",false,()->{HeyJarvisService.stop(this);Toast.makeText(this,"Wake listening stopped.",Toast.LENGTH_SHORT).show();});
  LinearLayout summon=card();
  summon.addView(label("Summon without a listening mic",21,white,true));space(summon,6);
@@ -237,8 +239,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
    if(status!=null)status.setText(PetService.status);
    if(heroStatus!=null)heroStatus.setText(PetService.activeChatId()!=null?"●  OFFLINE  /  LIVE SESSION":"●  OFFLINE  /  STANDBY");
    if(modelTile!=null)modelTile.setText(GemmaModel.installed(MainActivity.this)?"Ready · Text, audio, images":"Tap to set up");
-   if(wakeTile!=null)wakeTile.setText(HeyJarvisService.isArmed()?"Test mode · Listening":"Test mode · Off");
-   if(wakeStatus!=null)wakeStatus.setText(HeyJarvisService.isArmed()?"Listening for Hey Jarvis":"Off · No wake microphone");
+   if(wakeTile!=null)wakeTile.setText(HeyJarvisService.status());
+   if(wakeStatus!=null)wakeStatus.setText(HeyJarvisService.status());
    if(checklistReadout!=null){
     StringBuilder items=new StringBuilder();
     try{

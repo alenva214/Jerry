@@ -119,7 +119,7 @@ public final class PetService extends Service {
         boolean newAppearance=!visible;
         entrance();
         if(visible&&newAppearance)startOverlayChat();
-        if(visible){touch();if(!listening&&!startingMic&&!thinking&&!speaking)state(IDLE_HINT);}
+        if(visible){HeyJarvisService.orbOpened();touch();if(!listening&&!startingMic&&!thinking&&!speaking)state(IDLE_HINT);}
         sendWakeResult(response,visible,visible?null:"Couldn’t appear over this app. Check floating display permission.");
         if(!visible)stopSelf();
         return START_NOT_STICKY;
@@ -149,7 +149,7 @@ public final class PetService extends Service {
     private boolean requestMic(boolean locked){
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null)return false;
         if(!hasModel()){hint("Import Gemma 4 E2B in Jarvis before using the mic.");return false;}
-        HeyJarvisService.stop(this);
+        HeyJarvisService.beforeManualMic(this);
         clearGuideMarker();
         if(miniChat!=null)miniChat.close();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
@@ -692,6 +692,7 @@ public final class PetService extends Service {
         if(cmd.equals("go away")||cmd.equals("hide")||cmd.equals("go to sleep")||cmd.equals("bye jerry")||cmd.equals("bye jarvis")){hide();return;}
         if(cmd.equals("stop")||cmd.equals("stop talking")){if(tts!=null)tts.stop();finishVoice();return;}
         if(cmd.equals("pause listening")){
+            HeyJarvisService.stop(this);
             state("Wake listening paused");
             stopSelf();return;
         }
@@ -1195,6 +1196,7 @@ public final class PetService extends Service {
         if(tts!=null){tts.stop();tts.shutdown();}
         brain.shutdownNow();ui.removeCallbacksAndMessages(null);cancelPick();stopMovement();dropCloud();dropMouse();
         status="JARVIS is tucked away";
+        HeyJarvisService.orbClosed();
         super.onDestroy();
     }
 }

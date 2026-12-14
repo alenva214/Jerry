@@ -1,9 +1,11 @@
 # Jarvis · offline Android assistant
 
-## Next release: floating Jarvis tools
+## Next release: floating Jarvis tools and opt-in wake
 
 - Tap the floating orb, then **≡ → Teach or run a routine**. Choose a checklist, timer, or supported screen visually, save, and review the exact steps. Existing routines stay available; voiced and typed `Run routine <name>` open the same in-orb review. The full Dashboard still supports pinning and deleting routines.
 - From **≡ → Capture & describe screen**, or by saying **Take a screenshot**, use Android’s native screen-consent prompt and add Jarvis’s description to the current chat. The capture does not require opening the Jarvis Dashboard; it still needs the installed Gemma model.
+
+- **Dashboard → Hey Jarvis → Start background Hey Jarvis** is separate from the five-minute test. It uses the existing on-device detector, keeps a visible Android notification with **Stop listening**, and never stores or transmits wake audio. It pauses while the orb is open, then re-arms when the orb closes. If the wake word is heard while locked, unlock within 30 seconds to show the orb; it does not unlock Android. Software wake uses more battery than Google’s hardware-assisted wake on supported devices. Android may stop or mute the service, and it does not start itself after reboot or force-stop. Keeping Google as the default assistant is supported.
 
 ## Jarvis 7.1: native Android entry points
 
