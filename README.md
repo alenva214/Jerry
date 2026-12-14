@@ -1,5 +1,18 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.0.8: Choose Friday or Jarvis
+
+In **Dashboard → Appearance**, select **Friday robot** for the white walking companion or **Jarvis orb** for the original amber core and its single tilted orbit. The Home preview, expression gallery, and floating assistant follow the choice. A switch keeps the same chat and tools, package name, launcher icon, voice setting, and wake setup. Friday walks in and out; Jarvis lights up and fades in place.
+
+While Jarvis speaks, playback loudness makes the core swell and the ring's highlight surge; measured pitch gently tilts the ring. The orb settles between phrases, and Reduce Motion disables this geometry. Speech engines without audio callbacks get a subtler timing fallback.
+
+## Friday 8.0.7: Hey Friday
+
+**“Hey Friday” is available as an experimental on-device wake phrase.** Open **Dashboard → Wake Word → Test “Hey Friday” for 5 minutes**, grant mic and notification permission if asked, then tap again and wait for the listening notification. If it works for you, **Start background “Hey Friday”** keeps it listening until stopped. It uses the microphone and battery, never saves or uploads wake audio, and pauses while the robot is open. It can ask you to unlock after a match, cannot bypass the lock, and does not restart itself after a reboot or force-stop. No Gemma or model download is needed on the phone. The legacy “Hey Jarvis” option, gesture and **Wake Friday** tile remain available.
+
+The Friday detector uses [Vosk Android 0.3.47](https://central.sonatype.com/artifact/com.alphacephei/vosk-android/0.3.47) and its pinned [small English model](https://alphacephei.com/vosk/models) (Apache 2.0), with a constrained local wake grammar. The bundled model is about 41 MB and expands to about 71 MB of private storage on first use. This is software wake, not Google's hardware-assisted wake; verify real-device detection, battery and screen-off behavior before depending on it.
+
+
 ## Friday 8.0.6
 
 - Floating Friday → **≡** shows whether an image is attached to the current chat. Use **Remove current image** before asking an unrelated question. This clears temporary image context, not anything already saved to Pictures or chat history.
@@ -7,10 +20,6 @@
 ## Friday 8.0.5
 
 The Android app is now **Friday**. The pearl-white robot, icon, expressions, screenshot editor, chats, and app package are unchanged. The manual tile is now **Wake Friday**. Older notes below use the name EMO for their original versions; look for Friday in the current app.
-
-**“Hey Friday” is available as an experimental on-device wake phrase.** Open **Dashboard → Wake Word → Test “Hey Friday” for 5 minutes**, grant mic and notification permission if asked, then tap again and wait for the listening notification. If it works for you, **Start background “Hey Friday”** keeps it listening until stopped. It uses the microphone and battery, never saves or uploads wake audio, and pauses while the robot is open. It can ask you to unlock after a match, cannot bypass the lock, and does not restart itself after a reboot or force-stop. No Gemma or model download is needed on the phone. The legacy “Hey Jarvis” option, gesture and **Wake Friday** tile remain available.
-
-The Friday detector uses [Vosk Android 0.3.47](https://central.sonatype.com/artifact/com.alphacephei/vosk-android/0.3.47) and its pinned [small English model](https://alphacephei.com/vosk/models) (Apache 2.0), with a constrained local wake grammar. This adds about 41 MB to packaging and 71 MB of private model storage on first use. This is software wake, not Google's hardware-assisted wake; verify real-device detection, battery and screen-off behavior before depending on it.
 
 ## EMO 8.0.4
 

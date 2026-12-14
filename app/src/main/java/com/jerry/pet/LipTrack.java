@@ -6,8 +6,12 @@ final class LipTrack {
     static final class Frame {
         final Shape shape;
         final float energy,pitchHz;
+        final boolean measured;
         Frame(Shape shape,float energy){this(shape,energy,0);}
-        Frame(Shape shape,float energy,float pitchHz){this.shape=shape;this.energy=energy;this.pitchHz=pitchHz;}
+        Frame(Shape shape,float energy,float pitchHz){this(shape,energy,pitchHz,false);}
+        Frame(Shape shape,float energy,float pitchHz,boolean measured){
+            this.shape=shape;this.energy=energy;this.pitchHz=pitchHz;this.measured=measured;
+        }
     }
     private static final Frame REST=new Frame(Shape.REST,0);
     private final float[] rms=new float[3000], pitch=new float[3000]; // 20ms metrics only, not recordings.
@@ -97,7 +101,7 @@ final class LipTrack {
         float energy=measured?Math.max(.18f,Math.min(1,(float)Math.sqrt(level*3.1f))):.48f;
         if(shape==Shape.REST&&measured&&level>.037f)shape=Shape.OPEN;
         if(filled>0&&bucket>filled+3)return REST;
-        return new Frame(shape,energy,measured?pitch[bucket]:0);
+        return new Frame(shape,energy,measured?pitch[bucket]:0,measured);
     }
     static Shape shape(String word,int at){
         if(at<0||at>=word.length())return Shape.REST;

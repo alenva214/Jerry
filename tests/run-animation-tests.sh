@@ -18,3 +18,6 @@ java -cp "$out" com.jerry.pet.EmoEntranceTest
 java -cp "$out" com.jerry.pet.EmoRouteTest
 javac -d "$out" app/src/main/java/com/jerry/pet/MarkupGeometry.java tests/MarkupGeometryTest.java
 java -cp "$out" com.jerry.pet.MarkupGeometryTest
+
+javac -d "$out" app/src/main/java/com/jerry/pet/CompanionLook.java app/src/main/java/com/jerry/pet/OrbVoiceMotion.java tests/CompanionLookTest.java
+java -cp "$out" com.jerry.pet.CompanionLookTest

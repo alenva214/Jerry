@@ -79,6 +79,7 @@ final class JarvisCore {
     private final int[] pointCount=new int[4];
     private float yaw,rotation;
     private final SpeechPulse voicePulse=new SpeechPulse();
+    private final OrbVoiceMotion voiceMotion=new OrbVoiceMotion();
     private final OrbDepth.Camera orbitCamera=new OrbDepth.Camera();
     private final float[] orbitQuad=new float[6];
     private final Path[] orbitFilaments=new Path[5], orbitRibbon=new Path[5];
@@ -126,7 +127,7 @@ final class JarvisCore {
         draw(c,width,height,ms,pose,direction,voice,0,reduced);
     }
     void drawEnergy(Canvas c,int width,int height,long ms,Pose pose,int direction,LipTrack.Frame frame,boolean reduced){
-        draw(c,width,height,ms,pose,direction,frame==null?0:frame.energy,frame==null?0:frame.pitchHz,reduced,true);
+        draw(c,width,height,ms,pose,direction,frame==null?0:frame.energy,frame==null?0:frame.pitchHz,reduced,true,frame!=null&&frame.measured);
     }
     /** Short core glow; it never adds another orbit or changes hit-testing. */
     void drawIgnition(Canvas c,int width,int height,float flare,float sweep){
@@ -148,15 +149,16 @@ final class JarvisCore {
         c.restoreToCount(saved);
     }
     private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced){
-        draw(c,width,height,ms,pose,direction,voice,pitchHz,reduced,false);
+        draw(c,width,height,ms,pose,direction,voice,pitchHz,reduced,false,false);
     }
-    private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced,boolean energy){
+    private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced,boolean energy,boolean measured){
         if(width<1||height<1)return;
         Mode mode=modeFor(pose);
         float dt=lastTime==0?0:Math.min(.06f,Math.max(0,(ms-lastTime)*.001f));
         lastTime=ms;
+        voiceMotion.step(dt,mode==Mode.SPEAK?voice:0,mode==Mode.SPEAK?pitchHz:0,measured,reduced);
         // Integrate spin rather than multiplying time by state speed, so state changes don't jump.
-        if(!reduced){yaw=(yaw+dt*mode.speed)%TWO_PI;rotation=(rotation+dt*mode.rotor)%360f;}
+        if(!reduced){yaw=(yaw+dt*mode.speed)%TWO_PI;rotation=(rotation+dt*(mode.rotor+(energy?voiceMotion.accents()*40f:0)))%360f;}
         float angle=reduced?0:rotation;
         float phase=reduced?0:(ms%120000L)*.001f;
         float breathing=reduced?0:sin(phase*2.4f);
@@ -165,13 +167,13 @@ final class JarvisCore {
         float ambient=mode==Mode.REST?.62f:1f;
         float globe=OrbMesh.VIEW_RADIUS*(1+.019f*breathing+.039f*signal);
         // Resize the drawing, never the overlay window or its touch target.
-        float swell=voicePulse.step(dt,mode==Mode.SPEAK?voice:0,pitchHz,reduced);
+        float swell=energy?voiceMotion.size():voicePulse.step(dt,mode==Mode.SPEAK?voice:0,pitchHz,reduced);
         float scale=Math.min(width,height)/200f*swell;
         int saved=c.save();
         c.translate(width*.5f,height*.5f);
         c.scale(scale,scale);
 
-        if(energy){energyOrb(c,angle,phase,mode,signal,ambient,reduced);c.restoreToCount(saved);return;}
+        if(energy){energyOrb(c,angle,phase,voiceMotion.energy(),voiceMotion.accents(),voiceMotion.tilt(),ambient,reduced);c.restoreToCount(saved);return;}
         // Every shader terminates in zero alpha; no opaque plate behind the graphic.
         gradient(c,100,ATMOSPHERE,ambient);
         rays(c,angle*.30f,power,ambient);
@@ -217,9 +219,9 @@ final class JarvisCore {
             DUST_R[i]=(i<330?57+25*p:34+62*p)+3*sin(a*3)+2*cos(a*7);
         }
     }
-    private void energyOrb(Canvas c,float angle,float phase,Mode mode,float signal,float ambient,boolean reduced){
-        gradient(c,98,ENERGY_LIGHT,ambient);
-        orbitDepth(c,angle,phase,ambient,reduced,false);
+    private void energyOrb(Canvas c,float angle,float phase,float signal,float accents,float tilt,float ambient,boolean reduced){
+        gradient(c,98,ENERGY_LIGHT,ambient*(.91f+.09f*signal));
+        orbitDepth(c,angle,phase,ambient,reduced,false,accents,tilt);
         for(int i=0;i<LASERS.length;i++){
             float w=(i%4==0?1.35f:i%3==0?.89f:.56f);
             int layer=c.save();c.rotate(LASERS[i]+(reduced?0:angle*.08f));
@@ -265,20 +267,20 @@ final class JarvisCore {
             }
         }
         // Draw nearby rail faces last; they cross in front of the globe, not under the wireframe.
-        orbitDepth(c,angle,phase,ambient,reduced,true);
+        orbitDepth(c,angle,phase,ambient,reduced,true,accents,tilt);
         int nucleus=c.save();
-        float flare=1+.12f*signal+(reduced?0:.035f*sin(phase*3));
+        float flare=1+.15f*signal+.11f*accents+(reduced?0:.035f*sin(phase*3));
         c.scale(flare,flare);
-        gradient(c,19,SUN,ambient);
-        fill(shade(0xfffff2ca,247,ambient));c.drawCircle(0,0,6.5f,paint);
+        gradient(c,19,SUN,ambient*(.85f+.15f*accents));
+        fill(shade(0xfffff2ca,237,ambient));c.drawCircle(0,0,6.5f+1.8f*accents,paint);
         c.restoreToCount(nucleus);
     }
 
-    private void orbitDepth(Canvas c,float angle,float phase,float ambient,boolean reduced,boolean near){
+    private void orbitDepth(Canvas c,float angle,float phase,float ambient,boolean reduced,boolean near,float accents,float tilt){
         float time=reduced?0:phase;
         // One continuous ring. Its orbit plane leans in two axes, rather than rotating a flat sprite.
-        orbitRail(c,78.5f,3.55f,.57f+.24f*cos(time*TWO_PI/10f),
-            .48f*sin(time*TWO_PI/12f+.55f),.22f*sin(time*TWO_PI/15f+.9f),
+        orbitRail(c,78.5f,3.55f+1.25f*accents,.57f+.24f*cos(time*TWO_PI/10f)+tilt,
+            .48f*sin(time*TWO_PI/12f+.55f),.22f*sin(time*TWO_PI/15f+.9f)-.5f*tilt,
             angle*.017453293f,ambient,near);
     }
     private void orbitRail(Canvas c,float radius,float width,float tilt,float yRot,float roll,float spin,

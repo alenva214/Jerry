@@ -434,6 +434,7 @@ public final class PetService extends Service {
         return new Rect(0,dp(30),m.widthPixels,m.heightPixels-dp(30));
     }
     private int between(int l,int r){return r<=l?l:l+random.nextInt(r-l+1);}
+    private CompanionLook selectedLook(){return CompanionLook.parse(prefs==null?null:prefs.getString(CompanionLook.KEY,null));}
     private boolean reduced(){return prefs!=null&&prefs.getBoolean("reduced_motion",false);}
     private boolean captions(){return prefs!=null&&prefs.getBoolean("cloud_captions",true);}
     private float petOpacity(){return prefs==null?.88f:Math.max(.25f,Math.min(1,prefs.getInt("pet_opacity",88)/100f));}
@@ -537,8 +538,10 @@ public final class PetService extends Service {
         int sx=edge==0?box.left-size:edge==1?box.right:oppositeLane(tx,box.left,maxX);
         int sy=edge==2?box.bottom:oppositeLane(ty,box.top,maxY);
         mouse=new Mouse();
-        mouse.setAlpha(petOpacity());
-        if(reduced()){sx=tx;sy=ty;}
+        boolean orb=mouse.look==CompanionLook.JARVIS;
+        if(reduced()||orb){sx=tx;sy=ty;}
+        if(orb&&!reduced()){mouse.lifeScale=OrbLifecycle.scale(0,true);mouse.lifeAlpha=OrbLifecycle.opacity(0,true);}
+        mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
         params=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
@@ -547,6 +550,7 @@ public final class PetService extends Service {
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
         visible=true;
         if(reduced()){walking=false;react(Pose.WAVE,400);}
+        else if(orb)animateOrbLifecycle(true);
         else{
             walking=true;travelPose=Pose.WALK;nextArrival=Pose.WAVE;
             animateCompanion(sx,sy,tx,ty,false);
@@ -559,6 +563,7 @@ public final class PetService extends Service {
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
+        if(mouse.look==CompanionLook.JARVIS){animateOrbLifecycle(false);state("The orb is fading…");return;}
         Rect r=safe();int x=params.x,y=params.y;
         int left=x-r.left,right=r.right-x-params.width,bottom=r.bottom-y-params.height;
         int endX=x,endY=y;
@@ -571,6 +576,35 @@ public final class PetService extends Service {
         direction=endX<x?-1:1;walking=true;travelPose=Pose.WALK;
         animateCompanion(x,y,endX,endY,true);
         state("Friday is heading off…");
+    }
+    private void animateOrbLifecycle(boolean entering){
+        final Mouse orb=mouse;
+        if(orb==null)return;
+        walking=true;travelPose=entering?Pose.PROUD:Pose.SLEEP;
+        ValueAnimator effect=ValueAnimator.ofFloat(0,1);
+        movement=effect;
+        effect.setDuration(entering?670:490);
+        effect.setInterpolator(new android.view.animation.LinearInterpolator());
+        effect.addUpdateListener(a->{
+            if(mouse!=orb||movement!=effect)return;
+            float t=(float)a.getAnimatedValue();
+            boolean still=reduced();
+            orb.lifeScale=still?1:OrbLifecycle.scale(t,entering);
+            orb.lifeAlpha=still?1:OrbLifecycle.opacity(t,entering);
+            orb.lifeFlare=still?0:OrbLifecycle.flare(t,entering);
+            orb.lifeSweep=OrbLifecycle.sweep(t,entering);
+            orb.setAlpha(petOpacity()*orb.lifeAlpha);orb.invalidate();
+        });
+        effect.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator animation){
+                if(movement!=effect||mouse!=orb)return;
+                movement=null;walking=false;
+                if(!entering){dropMouse();stopSelf();return;}
+                orb.lifeScale=orb.lifeAlpha=1f;orb.lifeFlare=0f;
+                orb.setAlpha(petOpacity());orb.invalidate();
+            }
+        });
+        effect.start();
     }
     private int oppositeLane(int here,int min,int max){
         if(max<=min)return min;
@@ -667,7 +701,8 @@ public final class PetService extends Service {
                     prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
             }
             if(mouse!=null){
-                mouse.setAlpha(petOpacity());
+                if(visible&&!walking)mouse.setLook(selectedLook());
+                mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
                 if(!captions())dropCloud();
                 else if(visible&&cloud==null&&!cloudText.isEmpty()&&(cloudUntil==0||SystemClock.uptimeMillis()<cloudUntil))placeCloud(true);
                 if(speaking&&rangeAt==0&&speechPages.size()>1)
@@ -1241,6 +1276,9 @@ public final class PetService extends Service {
     }
     private class Mouse extends View{
         final EmoArt art=new EmoArt();
+        final JarvisCore core=new JarvisCore();
+        CompanionLook look;
+        float lifeScale=1f,lifeAlpha=1f,lifeFlare,lifeSweep;
         final PetGesture gesture=new PetGesture();
         private int dragX,dragY;
         private float touchX,touchY;
@@ -1273,9 +1311,15 @@ public final class PetService extends Service {
         }
         Mouse(){
             super(PetService.this);
-            setContentDescription("Friday. Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
+            setLook(selectedLook());
             setClickable(true);setLongClickable(true);
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+        }
+        void setLook(CompanionLook next){
+            if(look==next)return;
+            look=next;
+            setContentDescription(look.label+". Single tap to type. Hold to record. Double-tap for locked recording, tap to stop. Hold the second tap to capture. Triple-tap to clear the screenshot.");
+            invalidate();
         }
         @Override public boolean onTouchEvent(MotionEvent e){
             if(!visible)return false;
@@ -1330,7 +1374,14 @@ public final class PetService extends Service {
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
             Pose current=walking?travelPose:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
-            art.drawEnergy(c,getWidth(),getHeight(),now,current,direction,lipTrack.at(now),reduced());
+            LipTrack.Frame speech=lipTrack.at(now);
+            if(look==CompanionLook.JARVIS){
+                int save=c.save();
+                if(lifeScale!=1f)c.scale(lifeScale,lifeScale,getWidth()*.5f,getHeight()*.5f);
+                core.drawEnergy(c,getWidth(),getHeight(),now,current,direction,speech,reduced());
+                c.restoreToCount(save);
+                if(lifeFlare>0f&&!reduced())core.drawIgnition(c,getWidth(),getHeight(),lifeFlare,lifeSweep);
+            }else art.drawEnergy(c,getWidth(),getHeight(),now,current,direction,speech,reduced());
             if(isShown()){if(reduced()&&!speaking)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
         }
     }

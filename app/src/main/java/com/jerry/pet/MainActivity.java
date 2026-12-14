@@ -8,6 +8,35 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  private ScrollView cockpit,config;
  private SectionNav nav;
  private int selected;
+ private final java.util.ArrayList<Portrait> portraits=new java.util.ArrayList<>();
+ private TextView homeLookTitle,homeLookSubtitle;
+ private CompanionLook selectedLook(){return CompanionLook.parse(getSharedPreferences("pet",0).getString(CompanionLook.KEY,null));}
+ private void updateLookPreviews(){
+  boolean orb=selectedLook()==CompanionLook.JARVIS;
+  if(homeLookTitle!=null)homeLookTitle.setText(orb?"Jarvis":"Friday");
+  if(homeLookSubtitle!=null)homeLookSubtitle.setText(orb?"Amber energy core":"Your little desktop companion");
+  for(Portrait p:portraits)p.refreshLook();
+ }
+ private void chooseLook(LinearLayout card){
+  RadioGroup choices=new RadioGroup(this);
+  choices.setOrientation(RadioGroup.VERTICAL);
+  RadioButton robot=new RadioButton(this),orb=new RadioButton(this);
+  robot.setId(View.generateViewId());orb.setId(View.generateViewId());
+  robot.setText(CompanionLook.FRIDAY.label);orb.setText(CompanionLook.JARVIS.label);
+  for(RadioButton option:new RadioButton[]{robot,orb}){
+   option.setTextColor(white);option.setMinHeight(dp(48));
+   option.setButtonTintList(android.content.res.ColorStateList.valueOf(gold));
+   choices.addView(option,new RadioGroup.LayoutParams(-1,-2));
+  }
+  card.addView(choices,new LinearLayout.LayoutParams(-1,-2));
+  choices.check(selectedLook()==CompanionLook.JARVIS?orb.getId():robot.getId());
+  choices.setOnCheckedChangeListener((group,id)->{
+   CompanionLook next=id==orb.getId()?CompanionLook.JARVIS:CompanionLook.FRIDAY;
+   getSharedPreferences("pet",0).edit().putString(CompanionLook.KEY,next.value).apply();
+   updateLookPreviews();
+  });
+ }
+
  private boolean launcherWakePending;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
@@ -121,7 +150,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   catch(ActivityNotFoundException e){Toast.makeText(this,"No file picker was found.",Toast.LENGTH_SHORT).show();}
  });
  LinearLayout look=card();look.addView(label("Appearance",22,white,true));
- look.addView(label("These settings apply to the floating robot. The reply cloud stays readable.",13,muted,false));space(look,8);
+ look.addView(label("Switch looks without changing your chats, voice, wake phrase or Android app name.",13,muted,false));space(look,8);
+ chooseLook(look);
  slider(look,"Opacity","pet_opacity",25,100,88,preview);
  slider(look,"Size","size",0,100,45,preview);
  toggle(look,"Cloud captions","cloud_captions",true,preview);
@@ -153,6 +183,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  addJournalCard();
  addExpressionGallery();
  root.addView(label("Wake with the tile. Tap the floating robot to type or hold to talk.",12,muted,false));
+ updateLookPreviews();
  if(b==null)routeLaunch(getIntent());else selectSection(b.getInt(SECTION,SectionNav.HOME));
  }
  private ScrollView buildCockpit(){
@@ -168,8 +199,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
   nucleus.setOnClickListener(v->showJerry());
   int size=Math.max(dp(235),Math.min(dp(430),getResources().getDisplayMetrics().widthPixels-dp(18)));
   front.addView(nucleus,new LinearLayout.LayoutParams(-1,size));
-  TextView brand=label("Friday",34,white,true);brand.setLetterSpacing(.24f);brand.setGravity(Gravity.CENTER);front.addView(brand);
-  TextView sub=label("Your little desktop companion",14,muted,false);sub.setGravity(Gravity.CENTER);front.addView(sub);space(front,9);
+  homeLookTitle=label("Friday",34,white,true);homeLookTitle.setLetterSpacing(.24f);homeLookTitle.setGravity(Gravity.CENTER);front.addView(homeLookTitle);
+  homeLookSubtitle=label("Your little desktop companion",14,muted,false);homeLookSubtitle.setGravity(Gravity.CENTER);front.addView(homeLookSubtitle);space(front,9);
   LinearLayout launch=new LinearLayout(this);launch.setOrientation(1);
   front.addView(launch,new LinearLayout.LayoutParams(dp(224),-2));
   action(launch,"Wake Friday",true,this::showJerry);
@@ -476,9 +507,37 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  }
  class Portrait extends View {
   EmoArt art=new EmoArt();
+  JarvisCore core=new JarvisCore();
   Pose pose=Pose.IDLE;boolean home;
-  Portrait(){super(MainActivity.this);setContentDescription("Friday interface preview");}
-  void select(Pose next){pose=next;art=new EmoArt();setContentDescription("Friday: "+next.label);invalidate();}
+  CompanionLook appearance=CompanionLook.FRIDAY;
+  Portrait(){super(MainActivity.this);portraits.add(this);}
+  void refreshLook(){
+   CompanionLook next=selectedLook();
+   if(appearance!=next){
+    appearance=next;art=new EmoArt();core=new JarvisCore();
+    if(home){
+     int[] stops=appearance==CompanionLook.JARVIS?new int[]{0xff352015,0xff241713,0xff110e15}
+          :new int[]{0xff211b41,0xff131b33,0xff0b1020};
+     GradientDrawable nest=new GradientDrawable(GradientDrawable.Orientation.TL_BR,stops);
+     nest.setCornerRadius(dp(28));setBackground(nest);
+    }
+   }
+   setContentDescription(appearance.label+": "+pose.label+(home?". Tap to summon.":" preview."));
+   invalidate();
+  }
+  void select(Pose next){pose=next;art=new EmoArt();core=new JarvisCore();refreshLook();}
+  void paintLook(Canvas c,int width,int height,long now,boolean reduced){
+   if(appearance==CompanionLook.JARVIS){
+    // Silent demo only. The floating orb uses metrics from actual TTS playback.
+    LipTrack.Frame demo=null;
+    if(pose==Pose.TALK&&!reduced){
+     float phase=(now%2600L)*.019f;
+     float syllable=Math.max(0f,(float)Math.sin(phase));
+     demo=new LipTrack.Frame(LipTrack.Shape.OPEN,.17f+.73f*syllable,140f+80f*syllable,true);
+    }
+    core.drawEnergy(c,width,height,now,pose,1,demo,reduced);
+   }else art.drawEnergy(c,width,height,now,pose,1,null,reduced);
+  }
   @Override protected void onDraw(Canvas c){
    super.onDraw(c);
    long now=SystemClock.uptimeMillis();
@@ -489,8 +548,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
     float factor=.66f+prefs.getInt("size",45)*.0034f;
     int step=c.saveLayerAlpha(0,0,w,h,Math.max(64,Math.min(255,Math.round(prefs.getInt("pet_opacity",88)*2.55f))));
     c.scale(factor,factor,w/2f,h/2f);
-    art.drawEnergy(c,w,h,now,pose,1,null,reduced);c.restoreToCount(step);
-   }else art.drawEnergy(c,getWidth(),getHeight(),now,pose,1,null,reduced);
+    paintLook(c,w,h,now,reduced);c.restoreToCount(step);
+   }else paintLook(c,getWidth(),getHeight(),now,reduced);
    if(isShown()&&getWindowVisibility()==View.VISIBLE){if(reduced)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
   }
  }

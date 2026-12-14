@@ -67,3 +67,10 @@ assert any(e.get(a+"label")=="Wake Friday" for e in manifest.findall("./applicat
 assert '<string name="shortcut_wake">Wake Friday</string>' in (root/'app/src/main/res/values/launcher_strings.xml').read_text()
 assert 'voice/wake/hey_jarvis.onnx' in (java/'HeyJarvisService.java').read_text()
 assert 'open friday app settings' in (java/'DeviceCommand.java').read_text() and 'bye friday' in overlay
+
+assert 'CompanionLook.KEY,next.value' in settings
+assert 'if(visible&&!walking)mouse.setLook(selectedLook())' in overlay
+assert 'if(look==CompanionLook.JARVIS)' in overlay
+assert 'core.drawEnergy(c,getWidth(),getHeight(),now,current,direction,speech,reduced())' in overlay
+assert 'animateOrbLifecycle(true)' in overlay and 'animateOrbLifecycle(false)' in overlay
+print("Look switch: shared overlay, appearance-only preference, retained walking and orb ignition")

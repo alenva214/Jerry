@@ -19,7 +19,9 @@ final class SpeechPulseTest {
             pcm[2*i]=(byte)v;pcm[2*i+1]=(byte)(v>>8);
         }
         lip.append("t",pcm);lip.started("t",1000);
-        float measured=lip.at(1080).pitchHz;
+        LipTrack.Frame sampled=lip.at(1080);
+        if(!sampled.measured)throw new AssertionError("actual playback PCM provenance");
+        float measured=sampled.pitchHz;
         if(measured<195||measured>215)throw new AssertionError("PCM pitch "+measured);
         System.out.println("Speech pulse: bounded scale, real PCM pitch, decay, and reduced-motion override");
     }
