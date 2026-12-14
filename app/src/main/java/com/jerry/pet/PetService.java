@@ -109,7 +109,7 @@ public final class PetService extends Service {
         if(!ready){
             windows=getSystemService(WindowManager.class);
             prefs=getSharedPreferences("pet",0);
-            miniChat=new MiniChat(this,windows,this::safe,this::touch,this::handleTyped,this::viewFullChat);
+            miniChat=new MiniChat(this,windows,this::safe,this::touch,this::handleTyped,this::viewFullChat,()->openOrbTools(null,true));
             try{foreground(IDLE_HINT,true);}
             catch(RuntimeException e){
                 status="Couldn’t show JARVIS";sendWakeResult(response,false,status);stopSelf();return START_NOT_STICKY;
@@ -226,10 +226,10 @@ public final class PetService extends Service {
     private void requestScreen(){requestScreen(null);}
     private void requestScreen(String goal){
         if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null){
-            if(goal!=null)hint("Wait for Jarvis to finish, then ask for the next pointer.");
+            hint(goal==null?"Wait for Jarvis to finish before taking a screenshot.":"Wait for Jarvis to finish, then ask for the next pointer.");
             return;
         }
-        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jarvis to use screen guidance.");return;}
+        if(!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Jarvis before using screen tools.");return;}
         if(goal!=null&&(guideDisplay()==null||isGuideLocked())){hint("Open the screen on your unlocked phone first.");return;}
         clearGuideMarker();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
@@ -614,6 +614,19 @@ public final class PetService extends Service {
         try{miniChat.busy(thinking||fullChatBusy());miniChat.show(anchor);refreshMiniChat();}
         catch(RuntimeException e){hint("Couldn’t open the mini chat over this app.");}
     }
+    private void openOrbTools(String name,boolean showTools){
+        if(!visible||startingMic||listening||capturingScreen||miniChat==null||targetPicker!=null)return;
+        clearGuideMarker();touch();
+        Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
+        try{
+            miniChat.show(anchor,false);
+            OrbRoutines panel=new OrbRoutines(this,miniChat,this::touch,this::requestScreen,message->{
+                archive(overlayChat,false,message);
+                hint(message);
+            });
+            if(showTools)panel.tools();else if(name==null)panel.library();else panel.open(name);
+        }catch(RuntimeException e){hint("Couldn’t open routines over this app.");}
+    }
     private void handleTyped(String raw){
         if(miniChat==null||!visible)return;
         if(startingMic||listening||thinking||fullChatBusy()||capturingScreen){
@@ -663,12 +676,14 @@ public final class PetService extends Service {
             return;
         }
         String routine=RoutineSpec.request(raw);
-        if(routine!=null){
-            try{startActivity(RoutineActivity.launch(this,routine));}
-            catch(RuntimeException e){hint("Open Dashboard to run that routine.");}
-            return;
-        }
+        if(routine!=null){openOrbTools(routine,false);return;}
         String cmd=VoiceIntent.normalize(raw);
+        if(cmd.equals("teach a routine")||cmd.equals("teach routine")||cmd.equals("show routines")){
+            openOrbTools(null,false);return;
+        }
+        if(cmd.equals("take a screenshot")||cmd.equals("capture screenshot")||cmd.equals("describe this screen")){
+            requestScreen();return;
+        }
         if(cmd.equals("circle and ask")||cmd.equals("circle ask")){
             try{if(miniChat!=null)miniChat.close();startActivity(CircleAskActivity.launch(this));}
             catch(RuntimeException e){hint("Open Circle & Ask from the Dashboard.");}

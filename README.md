@@ -1,5 +1,10 @@
 # Jarvis · offline Android assistant
 
+## Next release: floating Jarvis tools
+
+- Tap the floating orb, then **≡ → Teach or run a routine**. Choose a checklist, timer, or supported screen visually, save, and review the exact steps. Existing routines stay available; voiced and typed `Run routine <name>` open the same in-orb review. The full Dashboard still supports pinning and deleting routines.
+- From **≡ → Capture & describe screen**, or by saying **Take a screenshot**, use Android’s native screen-consent prompt and add Jarvis’s description to the current chat. The capture does not require opening the Jarvis Dashboard; it still needs the installed Gemma model.
+
 ## Jarvis 7.1: native Android entry points
 
 - **Share → Review text in Jarvis:** preview explicitly shared plain text, summarize it offline, draft a checklist, or review an address or event title before opening Maps or Calendar. A shared link is text only; Jarvis does not fetch it or execute instructions from shared content.

@@ -4,16 +4,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.*;
 import android.os.Bundle;
-import android.provider.*;
 import android.view.ViewGroup;
 import android.widget.*;
-import org.json.*;
 import java.util.*;
 
 public final class RoutineActivity extends Activity {
     static final String PINNED_ID="com.jerry.pet.PINNED_ID";
-    private static final String EXTRA="com.jerry.pet.ROUTINE_NAME", KEY="entries";
-    private static final int LIMIT=16;
+    private static final String EXTRA="com.jerry.pet.ROUTINE_NAME";
+    private RoutineStore routines;
     private LinearLayout page;
     private AlertDialog review;
     static Intent launch(Context c,String name){
@@ -21,49 +19,22 @@ public final class RoutineActivity extends Activity {
     }
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
+        routines=new RoutineStore(this);
         showLibrary();
         if(state==null){
             String id=getIntent().getStringExtra(PINNED_ID);
             if(id!=null){
                 RoutineSpec item=null;
-                if(RoutineSpec.validId(id))for(RoutineSpec r:read())if(r.id.equals(id)){item=r;break;}
+                if(RoutineSpec.validId(id))for(RoutineSpec r:routines.read())if(r.id.equals(id)){item=r;break;}
                 if(item==null)toast("This routine was removed.");else preview(item);
                 return;
             }
             String name=getIntent().getStringExtra(EXTRA);
             if(name!=null&&RoutineSpec.validName(name)){
-                RoutineSpec match=find(name);
+                RoutineSpec match=routines.find(name);
                 if(match!=null)preview(match);else toast("No routine called "+name+".");
             }
         }
-    }
-    private SharedPreferences prefs(){return getSharedPreferences("jarvis_routines",MODE_PRIVATE);}
-    private List<RoutineSpec> read(){
-        List<RoutineSpec> result=new ArrayList<>();
-        try{
-            JSONArray rows=new JSONArray(prefs().getString(KEY,"[]"));
-            for(int i=0;i<rows.length()&&result.size()<LIMIT;i++){
-                try{
-                    JSONObject j=rows.getJSONObject(i);
-                    String name=j.getString("name");
-                    result.add(new RoutineSpec(j.optString("id",RoutineSpec.legacyId(name)),name,j.optString("timer",name),j.getBoolean("checklist"),
-                        j.getInt("minutes"),RoutineSpec.Target.valueOf(j.getString("target"))));
-                }catch(RuntimeException|JSONException ignored){}
-            }
-        }catch(JSONException ignored){}
-        return result;
-    }
-    private RoutineSpec find(String name){
-        for(RoutineSpec r:read())if(RoutineSpec.key(r.name).equals(RoutineSpec.key(name)))return r;
-        return null;
-    }
-    private boolean store(List<RoutineSpec> rows){
-        JSONArray a=new JSONArray();
-        try{
-            for(RoutineSpec r:rows)a.put(new JSONObject().put("id",r.id).put("timer",r.timerLabel).put("name",r.name).put("checklist",r.checklist)
-                .put("minutes",r.minutes).put("target",r.target.name()));
-        }catch(JSONException e){return false;}
-        return prefs().edit().putString(KEY,a.toString()).commit();
     }
     private void showLibrary(){
         ScrollView view=new ScrollView(this);page=new LinearLayout(this);page.setOrientation(1);
@@ -72,7 +43,7 @@ public final class RoutineActivity extends Activity {
         label("Teach Jarvis once",24);
         label("Save a short routine, then say Run routine followed by its name. Jarvis shows the exact steps before every run.",15);
         button("New routine",()->edit(null));
-        for(RoutineSpec r:read()){
+        for(RoutineSpec r:routines.read()){
             label(r.name,19);
             button("Preview "+r.name,()->preview(r));
             button("Edit "+r.name,()->edit(r));
@@ -81,9 +52,9 @@ public final class RoutineActivity extends Activity {
             button("Delete "+r.name,()->new AlertDialog.Builder(this).setTitle("Delete "+r.name+"?")
                 .setMessage("This removes the saved routine, not any timer that is already running.")
                 .setPositiveButton("Delete",(d,w)->{
-                    List<RoutineSpec> rows=read();
+                    List<RoutineSpec> rows=routines.read();
                     rows.removeIf(x->RoutineSpec.key(x.name).equals(RoutineSpec.key(r.name)));
-                    if(store(rows)){RoutineShortcutActivity.disable(this,r.id);showLibrary();}else toast("Couldn’t save the change.");
+                    if(routines.store(rows)){RoutineShortcutActivity.disable(this,r.id);showLibrary();}else toast("Couldn’t save the change.");
                 }).setNegativeButton("Cancel",null).show());
         }
     }
@@ -115,13 +86,9 @@ public final class RoutineActivity extends Activity {
                 RoutineSpec r=new RoutineSpec(existing==null?UUID.randomUUID().toString():existing.id,
                     title,existing==null?title:existing.timerLabel,checklist.isChecked(),
                     text.isEmpty()?0:Integer.parseInt(text),targets[spinner.getSelectedItemPosition()]);
-                RoutineSpec old=find(r.name);
-                List<RoutineSpec> all=read();
-                if(old!=null&&(existing==null||!old.id.equals(existing.id))){name.setError("That name is already used.");return;}
-                if(existing==null&&all.size()>=LIMIT){toast("Save up to 16 routines.");return;}
-                if(existing!=null)all.removeIf(x->x.id.equals(existing.id));
-                all.add(r);
-                if(store(all)){if(existing!=null)RoutineShortcutActivity.update(this,r);dialog.dismiss();showLibrary();}else toast("Couldn’t save this routine.");
+                String error=routines.save(r,existing!=null);
+                if(error==null){dialog.dismiss();showLibrary();}
+                else name.setError(error);
             }catch(IllegalArgumentException e){toast("Use a name, at least one step, and 0 to 120 timer minutes.");}
         }));
         dialog.show();
@@ -133,41 +100,12 @@ public final class RoutineActivity extends Activity {
                 if(!RoutineShortcutActivity.pin(this,r))toast("This launcher couldn’t add the shortcut.");
             }).setNegativeButton("Cancel",null).show();
     }
-    private String checklist(){
-        try{
-            JSONArray a=new JSONArray(getSharedPreferences("pet",MODE_PRIVATE).getString("checklist","[]"));
-            List<String> rows=new ArrayList<>();
-            for(int i=0;i<Math.min(25,a.length());i++)rows.add("• "+a.optString(i));
-            return rows.isEmpty()?"Your checklist is empty.":String.join("\n",rows);
-        }catch(JSONException e){return "Couldn’t read your checklist.";}
-    }
     private void preview(RoutineSpec r){
-        StringBuilder steps=new StringBuilder();
-        if(r.checklist)steps.append("Review checklist:\n").append(checklist()).append("\n\n");
-        if(r.minutes>0)steps.append("Start a ").append(r.minutes).append("-minute timer.\n");
-        if(r.target!=RoutineSpec.Target.NONE)steps.append("Open ").append(r.target.label).append(".\n");
-        if(r.minutes==0&&r.target==RoutineSpec.Target.NONE){
-            review=new AlertDialog.Builder(this).setTitle(r.name).setMessage(steps)
-                .setPositiveButton("Done",null).setNegativeButton("Cancel",null).show();return;
-        }
-        review=new AlertDialog.Builder(this).setTitle("Run "+r.name+"?").setMessage(steps)
-            .setPositiveButton("Run",(d,w)->run(r)).setNegativeButton("Cancel",null).show();
-    }
-    private void run(RoutineSpec r){
-        if(r.minutes>0&&!TimerBell.set(this,r.timerName(),r.minutes*60,false,false)){
-            toast("Couldn’t start the timer. No later steps ran.");return;
-        }
-        Intent intent;
-        switch(r.target){
-            case WIFI:intent=new Intent(Settings.ACTION_WIFI_SETTINGS);break;
-            case BLUETOOTH:intent=new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);break;
-            case DISPLAY:intent=new Intent(Settings.ACTION_DISPLAY_SETTINGS);break;
-            case CLOCK:intent=new Intent(AlarmClock.ACTION_SHOW_ALARMS);break;
-            case CAMERA:intent=new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);break;
-            default:toast("Routine finished.");return;
-        }
-        try{startActivity(intent);}
-        catch(RuntimeException e){toast(r.minutes>0?"Timer started; the app or panel couldn’t open.":"This app or panel couldn’t open.");}
+        String steps=RoutineRunner.preview(this,r);
+        boolean runs=RoutineRunner.hasActions(r);
+        review=new AlertDialog.Builder(this).setTitle(runs?"Run "+r.name+"?":r.name).setMessage(steps)
+            .setPositiveButton(runs?"Run":"Done",runs?(d,w)->toast(RoutineRunner.run(this,r)):null)
+            .setNegativeButton("Cancel",null).show();
     }
     private void button(String title,Runnable action){
         Button b=new Button(this);b.setAllCaps(false);b.setText(title);b.setOnClickListener(v->action.run());page.addView(b,new LinearLayout.LayoutParams(-1,ViewGroup.LayoutParams.WRAP_CONTENT));

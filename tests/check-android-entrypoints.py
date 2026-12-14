@@ -23,3 +23,12 @@ assert 'manager.requestPinShortcut' in launcher and 'manager.disableShortcuts' i
 assert 'RoutineSpec.validId(id)' in launcher and 'RoutineActivity.class' in launcher
 assert 'placeCall' not in launcher+clock+review and 'ACTION_SENDTO' not in launcher+clock+review
 print('Android entry points: private Clock, reviewed native actions, bounded text, pinned launcher review')
+overlay=(java/'PetService.java').read_text()
+assert 'openOrbTools(routine,false)' in overlay and 'RoutineActivity.launch(this,routine)' not in overlay
+assert 'cmd.equals("take a screenshot")' in overlay and 'AttachmentActivity.class' in overlay
+panel=(java/'OrbRoutines.java').read_text()
+assert 'button("Save and preview"' in panel and 'preview(entry);' in panel
+assert panel.count('RoutineRunner.run(c,r)')==1
+assert 'button("Run routine",()->{' in panel and 'button("Capture & describe screen",screenshot)' in panel
+assert 'new RoutineStore(this)' in (java/'RoutineActivity.java').read_text() and 'new RoutineStore(c)' in panel
+print('Orb entry points: inline teach, shared storage, explicit run review, consented screenshot')

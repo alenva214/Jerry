@@ -18,11 +18,12 @@ final class MiniChat {
     private final Context context;
     private final WindowManager windows;
     private final Supplier<Rect> bounds;
-    private final Runnable activity, openFull;
+    private final Runnable activity, openFull, openTools;
     private final Consumer<String> submit;
     private final ArrayDeque<Line> history=new ArrayDeque<>();
     private WindowManager.LayoutParams params;
-    private LinearLayout card,lines;
+    private LinearLayout card,lines,compose;
+    private ScrollView inline;
     private TextView status;
     private ScrollView scroll;
     private EditText input;
@@ -30,8 +31,8 @@ final class MiniChat {
     private String draft="";
     private int lastX=Integer.MIN_VALUE,lastY,lastW,lastH;
 
-    MiniChat(Context c,WindowManager windows,Supplier<Rect> bounds,Runnable activity,Consumer<String> submit,Runnable openFull){
-        this.context=c;this.windows=windows;this.bounds=bounds;this.activity=activity;this.submit=submit;this.openFull=openFull;
+    MiniChat(Context c,WindowManager windows,Supplier<Rect> bounds,Runnable activity,Consumer<String> submit,Runnable openFull,Runnable openTools){
+        this.context=c;this.windows=windows;this.bounds=bounds;this.activity=activity;this.submit=submit;this.openFull=openFull;this.openTools=openTools;
     }
     boolean visible(){return card!=null;}
     void busy(boolean value){busy=value;if(status!=null)status.setText(value?"Working…":"Same live conversation");}
@@ -50,8 +51,9 @@ final class MiniChat {
         bottom();
     }
     void clear(){history.clear();draft="";if(input!=null)input.setText("");if(lines!=null){lines.removeAllViews();empty();}}
-    void show(Rect mouse){
-        if(card!=null){focus();return;}
+    void show(Rect mouse){show(mouse,true);}
+    void show(Rect mouse,boolean keyboard){
+        if(card!=null){if(keyboard&&inline==null)focus();return;}
         Rect area=bounds.get();
         int w=lastW>0?lastW:ChatDock.defaultWidth(area.width(),dp(224),dp(276)),h=lastH>0?lastH:dp(254);
         int x=lastX!=Integer.MIN_VALUE?lastX:area.centerX()-w/2;
@@ -64,7 +66,7 @@ final class MiniChat {
         layout(x,y,w,h,false);
         card=new LinearLayout(context){
             @Override public boolean dispatchKeyEvent(KeyEvent event){
-                if(event.getKeyCode()==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){close();return true;}
+                if(event.getKeyCode()==KeyEvent.KEYCODE_BACK&&event.getAction()==KeyEvent.ACTION_UP){if(inline!=null)endInline();else close();return true;}
                 return super.dispatchKeyEvent(event);
             }
         };
@@ -77,6 +79,10 @@ final class MiniChat {
         title.setContentDescription("JARVIS mini chat. Drag the title to move the window.");
         header.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
         movement(title,false);
+        TextView routines=text("≡",20,0xffffd093);routines.setGravity(Gravity.CENTER);
+        routines.setContentDescription("Open Jarvis tools");
+        routines.setOnClickListener(v->openTools.run());
+        header.addView(routines,new LinearLayout.LayoutParams(dp(44),dp(44)));
         TextView expand=text("↗",20,0xffffd093);expand.setGravity(Gravity.CENTER);
         expand.setContentDescription("Open this conversation in full chat");
         expand.setOnClickListener(v->openFull.run());
@@ -93,7 +99,7 @@ final class MiniChat {
         if(history.isEmpty())empty();else for(Line line:history)drawLine(line);
         status=text("",11,0xffbcb5ac);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(status);busy(busy);
-        LinearLayout compose=row();
+        compose=row();
         input=new EditText(context);
         input.setTextSize(14);input.setTextColor(0xfffaf8f4);input.setHintTextColor(0xffbcb5ac);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
@@ -124,17 +130,39 @@ final class MiniChat {
         movement(resize,true);card.addView(resize,new LinearLayout.LayoutParams(-1,dp(26)));
         try{windows.addView(card,params);}
         catch(RuntimeException e){card=null;input=null;lines=null;status=null;scroll=null;throw e;}
-        bottom();focus();
+        bottom();if(keyboard)focus();else{card.setFocusableInTouchMode(true);card.requestFocus();}
     }
     void close(){
         if(card==null)return;
         draft=input==null?"":input.getText().toString();
         lastX=params.x;lastY=params.y;lastW=params.width;lastH=params.height;
         try{
-            if(input!=null)context.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
+            hideKeyboard();
             windows.removeViewImmediate(card);
         }catch(RuntimeException ignored){}
-        card=null;input=null;scroll=null;lines=null;status=null;
+        card=null;input=null;scroll=null;lines=null;status=null;inline=null;compose=null;
+    }
+    void showInline(View panel){
+        if(card==null)return;
+        hideKeyboard();
+        if(inline!=null)card.removeView(inline);
+        inline=new ScrollView(context);inline.setFillViewport(true);
+        inline.addView(panel,new ScrollView.LayoutParams(-1,-2));
+        scroll.setVisibility(View.GONE);status.setVisibility(View.GONE);compose.setVisibility(View.GONE);
+        card.addView(inline,1,new LinearLayout.LayoutParams(-1,0,1));
+        card.setFocusableInTouchMode(true);card.requestFocus();
+        activity.run();
+    }
+    void endInline(){
+        if(inline==null)return;
+        hideKeyboard();
+        card.removeView(inline);inline=null;
+        scroll.setVisibility(View.VISIBLE);status.setVisibility(View.VISIBLE);compose.setVisibility(View.VISIBLE);
+        card.requestFocus();activity.run();bottom();
+    }
+    private void hideKeyboard(){
+        try{context.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(card.getWindowToken(),0);}
+        catch(RuntimeException ignored){}
     }
     void reclamp(){if(params!=null&&card!=null)layout(params.x,params.y,params.width,params.height,true);}
     private void send(){
@@ -149,7 +177,7 @@ final class MiniChat {
         EditText editor=input;if(editor==null)return;
         editor.requestFocus();
         editor.postDelayed(()->{
-            if(input!=editor)return;
+            if(input!=editor||inline!=null)return;
             try{context.getSystemService(InputMethodManager.class).showSoftInput(editor,InputMethodManager.SHOW_IMPLICIT);}
             catch(RuntimeException ignored){}
         },160);
