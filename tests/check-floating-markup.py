@@ -4,7 +4,9 @@ pet=(p/'PetService.java').read_text()
 orbit=(p/'OrbRoutines.java').read_text()
 markup=(p/'FloatingMarkup.java').read_text()
 manifest=p.parents[3]/'AndroidManifest.xml'
+share=(p/'SharedImageActivity.java').read_text()
 assert 'button("Capture & mark screen",markScreen)' in orbit
+assert 'pet.openSharedMarkup(expectedThread,pending)' in share and '!expectedChat.equals(overlayChat)' in pet
 assert 'if(mark){openFloatingMarkup(result);return;}' in pet
 assert 'captureMediaTurn=goal==null&&!mark&&LocalChatMedia.enabled(this)' in pet
 assert 'Objects.equals(chat,overlayChat)' in pet and 'miniChat.showInline(panel)' in pet

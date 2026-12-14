@@ -715,8 +715,16 @@ public final class PetService extends Service {
         if(screenshot==null){hint("No screenshot in this chat. Try Capture & mark screen.");return;}
         openFloatingMarkup(screenshot);
     }
-    private void openFloatingMarkup(Bitmap screenshot){
-        if(!visible||overlayChat==null||miniChat==null){screenshot.recycle();return;}
+    boolean openSharedMarkup(String expectedChat,Bitmap source){
+        if(expectedChat==null||!expectedChat.equals(overlayChat)||!visible||closed||walking||
+            listening||startingMic||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null)return false;
+        try{
+            Bitmap copy=source.copy(Bitmap.Config.ARGB_8888,false);
+            return copy!=null&&openFloatingMarkup(copy);
+        }catch(RuntimeException|OutOfMemoryError e){return false;}
+    }
+    private boolean openFloatingMarkup(Bitmap screenshot){
+        if(!visible||overlayChat==null||miniChat==null){screenshot.recycle();return false;}
         String chat=overlayChat;touch();
         Rect anchor=params==null?null:new Rect(params.x,params.y,params.x+params.width,params.y+params.height);
         FloatingMarkup panel=null;
@@ -728,10 +736,10 @@ public final class PetService extends Service {
                 hint("Marked screenshot attached. Ask me about it in this chat.");
                 return true;
             });
-            miniChat.showInline(panel);
+            miniChat.showInline(panel);return true;
         }catch(RuntimeException|OutOfMemoryError e){
             if(panel!=null)panel.discard();else screenshot.recycle();
-            hint("Couldn’t open the screenshot editor.");
+            hint("Couldn’t open the screenshot editor.");return false;
         }
     }
     private void openOrbTools(String name,boolean showTools){

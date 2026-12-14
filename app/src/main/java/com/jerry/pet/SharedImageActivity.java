@@ -37,7 +37,7 @@ public class SharedImageActivity extends Activity {
     private TextView status,zone,qrResult;
     private ImageView preview;
     private String expectedThread;
-    private Button action,pick,scanQr,copyQr;
+    private Button action,pick,scanQr,copyQr,mark;
     private String qrText;
     private Uri candidate,reviewedUri;
     private DragAndDropPermissions dropGrant;
@@ -89,6 +89,8 @@ public class SharedImageActivity extends Activity {
         col.addView(preview,new LinearLayout.LayoutParams(-1,dp(180)));
         action=new Button(this);action.setAllCaps(false);action.setText("Preview image");
         action.setVisibility(View.GONE);action.setOnClickListener(v->{if(pending!=null)sendReviewed();else decodeReviewed();});col.addView(action);
+        mark=new Button(this);mark.setAllCaps(false);mark.setText("Mark in floating EMO");
+        mark.setVisibility(View.GONE);mark.setOnClickListener(v->openSharedMarkup());col.addView(mark);
         scanQr=new Button(this);scanQr.setAllCaps(false);scanQr.setText("Read QR code");
         scanQr.setVisibility(View.GONE);scanQr.setOnClickListener(v->scanQr());col.addView(scanQr);
         qrResult=text("",14);qrResult.setAutoLinkMask(0);qrResult.setLinksClickable(false);
@@ -287,9 +289,20 @@ public class SharedImageActivity extends Activity {
         }
     }
 
+    private void openSharedMarkup(){
+        if(busy||pending==null)return;
+        PetService pet=PetService.active;
+        if(pet!=null&&pet.openSharedMarkup(expectedThread,pending)){finish();return;}
+        if(expectedThread!=null&&!expectedThread.equals(PetService.activeChatId()))expectedThread=null;
+        mark.setVisibility(expectedThread==null?View.GONE:View.VISIBLE);
+        status.setText(expectedThread==null?"Summon EMO first, then share the screenshot again.":
+            "EMO is busy. Wait for the current action to finish, then try again.");
+    }
+
     private void refreshAction(){
         boolean live=expectedThread!=null&&expectedThread.equals(PetService.activeChatId());
-        status.setText(live?"Describe this image in the current floating chat.":
+        mark.setVisibility(live?View.VISIBLE:View.GONE);
+        status.setText(live?"Describe or mark this image in the current floating chat.":
             "The floating chat isn’t available. Open a new chat with this image attached and tap Send when ready.");
         action.setText(live?"Describe in floating chat":"Open manual chat with image");
     }
@@ -354,6 +367,7 @@ public class SharedImageActivity extends Activity {
     }
     private void discardPending(){
         candidate=null;expectedThread=null;reviewedUri=null;qrText=null;
+        if(mark!=null)mark.setVisibility(View.GONE);
         if(scanQr!=null)scanQr.setVisibility(View.GONE);
         if(qrResult!=null){qrResult.setText("");qrResult.setVisibility(View.GONE);}
         if(copyQr!=null)copyQr.setVisibility(View.GONE);
