@@ -1,0 +1,83 @@
+package com.jerry.pet;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.TimePickerDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.os.Bundle;
+import android.provider.AlarmClock;
+import android.text.format.DateFormat;
+import android.widget.Toast;
+import java.util.Calendar;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** A private, reviewed bridge to the phone's system Clock app. */
+public final class NativeClockActivity extends Activity {
+    private static final String EXTRA="com.jerry.pet.explicit_clock_request";
+    static Intent launch(Context c,String raw){return new Intent(c,NativeClockActivity.class).putExtra(EXTRA,raw).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);}
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        String text=getIntent().getStringExtra(EXTRA);
+        NativeClockCommand cmd=NativeClockCommand.parse(text);
+        if(cmd==null||cmd.kind==NativeClockCommand.Kind.PICK){
+            TimePickerDialog picker=new TimePickerDialog(this,(view,h,m)->alarm(h,m),7,0,DateFormat.is24HourFormat(this));
+            picker.setOnCancelListener(d->finish());picker.show();
+        }else if(cmd.kind==NativeClockCommand.Kind.SHOW)sendToClock(new Intent(AlarmClock.ACTION_SHOW_ALARMS));
+        else if(cmd.kind==NativeClockCommand.Kind.ALARM)alarm(cmd.hour,cmd.minute);
+        else if(cmd.kind==NativeClockCommand.Kind.TIMER){
+            Intent timer=new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH,cmd.seconds)
+                .putExtra(AlarmClock.EXTRA_SKIP_UI,false);
+            review("Start a phone timer?",TimerBook.remaining(cmd.seconds*1000L),timer);
+        }else{
+            new AlertDialog.Builder(this).setTitle("Phone Clock")
+                .setMessage("Say “Phone alarm at 7:30 am” or “Phone timer for 5 minutes.” Use AM/PM or a 24-hour time with minutes.")
+                .setPositiveButton("Close",(d,w)->finish()).setOnCancelListener(d->finish()).show();
+        }
+    }
+    private void alarm(int h,int m){
+        Calendar time=Calendar.getInstance();time.set(Calendar.HOUR_OF_DAY,h);time.set(Calendar.MINUTE,m);
+        Intent alarm=new Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR,h).putExtra(AlarmClock.EXTRA_MINUTES,m)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI,false);
+        review("Set a phone alarm?",DateFormat.getTimeFormat(this).format(time.getTime())+" · next occurrence",alarm);
+    }
+    private void review(String title,String value,Intent request){
+        new AlertDialog.Builder(this).setTitle(title)
+            .setMessage(value+"\n\nContinuing lets your phone’s Clock set it. Jarvis won’t set a separate alarm or timer.")
+            .setPositiveButton("Continue to Clock",(d,w)->sendToClock(request))
+            .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
+    }
+    private void sendToClock(Intent request){
+        PackageManager packages=getPackageManager();
+        Map<String,String> system=new LinkedHashMap<>();
+        try{
+            for(ResolveInfo found:packages.queryIntentActivities(request,PackageManager.MATCH_DEFAULT_ONLY)){
+                if(found.activityInfo==null||found.activityInfo.applicationInfo==null)continue;
+                if((found.activityInfo.applicationInfo.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))==0)continue;
+                system.putIfAbsent(found.activityInfo.packageName,String.valueOf(found.loadLabel(packages)));
+            }
+        }catch(RuntimeException ignored){}
+        if(system.isEmpty()){unavailable();return;}
+        ResolveInfo def=packages.resolveActivity(request,PackageManager.MATCH_DEFAULT_ONLY);
+        if(def!=null&&def.activityInfo!=null&&system.containsKey(def.activityInfo.packageName)){
+            launchClock(request,def.activityInfo.packageName);return;
+        }
+        String[] names=system.keySet().toArray(new String[0]);
+        if(names.length==1){launchClock(request,names[0]);return;}
+        new AlertDialog.Builder(this).setTitle("Choose your phone’s Clock")
+            .setItems(system.values().toArray(new String[0]),(d,i)->launchClock(request,names[i]))
+            .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
+    }
+    private void launchClock(Intent request,String name){
+        try{startActivity(new Intent(request).setPackage(name));finish();}
+        catch(RuntimeException e){unavailable();}
+    }
+    private void unavailable(){
+        Toast.makeText(this,"No compatible built-in Clock app was available.",Toast.LENGTH_LONG).show();finish();
+    }
+}

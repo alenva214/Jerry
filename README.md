@@ -1,5 +1,11 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 7.1: native Android entry points
+
+- **Share → Review text in Jarvis:** preview explicitly shared plain text, summarize it offline, draft a checklist, or review an address or event title before opening Maps or Calendar. A shared link is text only; Jarvis does not fetch it or execute instructions from shared content.
+- **Pin a routine:** Dashboard → Jarvis workshop → Teach or run a routine → **Pin to home screen**. The launcher may ask for confirmation. A pinned shortcut opens the review, never runs the routine automatically.
+- **Use the phone’s Clock:** say or type **“Phone alarm at 7:30 am”**, **“Phone timer for five minutes”**, or **“Show phone alarms.”** Review the time before handing it to your built-in Clock app. Jarvis’s existing local timers are still available.
+
 ## Jarvis 7.0: one amber orbit
 
 The Home core and transparent floating orb use one continuous ring. It tilts through changing angles, with the close part drawn in front of the wireframe and the far part drawn behind it. The core stays centered, the speech pulse and reduced-motion setting still work, and the launcher icon stays the same.

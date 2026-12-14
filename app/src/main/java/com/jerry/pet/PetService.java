@@ -657,6 +657,11 @@ public final class PetService extends Service {
             else requestScreen(goal);
             return;
         }
+        if(NativeClockCommand.parse(raw)!=null){
+            try{startActivity(NativeClockActivity.launch(this,raw));}
+            catch(RuntimeException e){hint("Open the phone Clock action in the Dashboard.");}
+            return;
+        }
         String routine=RoutineSpec.request(raw);
         if(routine!=null){
             try{startActivity(RoutineActivity.launch(this,routine));}

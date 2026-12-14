@@ -9,6 +9,11 @@ public final class RoutineSpecTest {
         invalid(()->new RoutineSpec("Gone",false,121,RoutineSpec.Target.NONE));
         invalid(()->new RoutineSpec("Empty",false,0,RoutineSpec.Target.NONE));
         invalid(()->new RoutineSpec("Bad; open browser",true,0,RoutineSpec.Target.NONE));
+        RoutineSpec prior=new RoutineSpec("Morning",true,0,RoutineSpec.Target.NONE);
+        RoutineSpec renamed=new RoutineSpec(prior.id,"Daily",prior.timerLabel,true,0,RoutineSpec.Target.NONE);
+        check(renamed.id.equals(prior.id)&&renamed.timerName().equals(prior.timerName()));
+        check(!prior.id.equals(new RoutineSpec("Morning",true,0,RoutineSpec.Target.NONE).id));
+        check(RoutineSpec.validId(RoutineSpec.legacyId("Before")));
         System.out.println("Routine exact opt-in grammar and allowlisted steps passed");
     }
     private static void check(boolean value){if(!value)throw new AssertionError();}

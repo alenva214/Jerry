@@ -1,6 +1,8 @@
 package com.jerry.pet;
 
 import java.util.Locale;
+import java.util.UUID;
+import java.nio.charset.StandardCharsets;
 
 /** Only these values can go from edited or stored data to the executor. */
 final class RoutineSpec {
@@ -10,14 +12,17 @@ final class RoutineSpec {
         final String label;
         Target(String label){this.label=label;}
     }
-    final String name;
+    final String name,id,timerLabel;
     final boolean checklist;
     final int minutes;
     final Target target;
     RoutineSpec(String name,boolean checklist,int minutes,Target target){
-        if(!validName(name)||minutes<0||minutes>120||target==null
+        this(UUID.randomUUID().toString(),name,name,checklist,minutes,target);
+    }
+    RoutineSpec(String id,String name,String timerLabel,boolean checklist,int minutes,Target target){
+        if(!validId(id)||!validName(timerLabel)||!validName(name)||minutes<0||minutes>120||target==null
             ||(!checklist&&minutes==0&&target==Target.NONE))throw new IllegalArgumentException("Invalid routine");
-        this.name=name.trim();this.checklist=checklist;this.minutes=minutes;this.target=target;
+        this.id=id;this.timerLabel=timerLabel.trim();this.name=name.trim();this.checklist=checklist;this.minutes=minutes;this.target=target;
     }
     static boolean validName(String name){
         return name!=null&&name.trim().matches("[\\p{L}\\p{N}][\\p{L}\\p{N} _-]{0,31}");
@@ -30,5 +35,11 @@ final class RoutineSpec {
         String name=text.substring(12).trim();
         return validName(name)?name:null;
     }
-    String timerName(){return "Routine: "+name;}
+    static String legacyId(String name){
+        return UUID.nameUUIDFromBytes(("jarvis-routines-v1:"+key(name)).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+    static boolean validId(String id){
+        return id!=null&&id.matches("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+    }
+    String timerName(){return "Routine: "+timerLabel;}
 }

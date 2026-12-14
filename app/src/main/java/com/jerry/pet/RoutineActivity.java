@@ -11,6 +11,7 @@ import org.json.*;
 import java.util.*;
 
 public final class RoutineActivity extends Activity {
+    static final String PINNED_ID="com.jerry.pet.PINNED_ID";
     private static final String EXTRA="com.jerry.pet.ROUTINE_NAME", KEY="entries";
     private static final int LIMIT=16;
     private LinearLayout page;
@@ -22,6 +23,13 @@ public final class RoutineActivity extends Activity {
         super.onCreate(state);
         showLibrary();
         if(state==null){
+            String id=getIntent().getStringExtra(PINNED_ID);
+            if(id!=null){
+                RoutineSpec item=null;
+                if(RoutineSpec.validId(id))for(RoutineSpec r:read())if(r.id.equals(id)){item=r;break;}
+                if(item==null)toast("This routine was removed.");else preview(item);
+                return;
+            }
             String name=getIntent().getStringExtra(EXTRA);
             if(name!=null&&RoutineSpec.validName(name)){
                 RoutineSpec match=find(name);
@@ -37,7 +45,8 @@ public final class RoutineActivity extends Activity {
             for(int i=0;i<rows.length()&&result.size()<LIMIT;i++){
                 try{
                     JSONObject j=rows.getJSONObject(i);
-                    result.add(new RoutineSpec(j.getString("name"),j.getBoolean("checklist"),
+                    String name=j.getString("name");
+                    result.add(new RoutineSpec(j.optString("id",RoutineSpec.legacyId(name)),name,j.optString("timer",name),j.getBoolean("checklist"),
                         j.getInt("minutes"),RoutineSpec.Target.valueOf(j.getString("target"))));
                 }catch(RuntimeException|JSONException ignored){}
             }
@@ -51,7 +60,7 @@ public final class RoutineActivity extends Activity {
     private boolean store(List<RoutineSpec> rows){
         JSONArray a=new JSONArray();
         try{
-            for(RoutineSpec r:rows)a.put(new JSONObject().put("name",r.name).put("checklist",r.checklist)
+            for(RoutineSpec r:rows)a.put(new JSONObject().put("id",r.id).put("timer",r.timerLabel).put("name",r.name).put("checklist",r.checklist)
                 .put("minutes",r.minutes).put("target",r.target.name()));
         }catch(JSONException e){return false;}
         return prefs().edit().putString(KEY,a.toString()).commit();
@@ -67,13 +76,14 @@ public final class RoutineActivity extends Activity {
             label(r.name,19);
             button("Preview "+r.name,()->preview(r));
             button("Edit "+r.name,()->edit(r));
+            button("Add "+r.name+" to Home screen",()->pin(r));
             if(r.minutes>0)button("Stop timer for "+r.name,()->toast(TimerBell.cancel(this,r.timerName())?"Routine timer stopped.":"No active timer for this routine."));
             button("Delete "+r.name,()->new AlertDialog.Builder(this).setTitle("Delete "+r.name+"?")
                 .setMessage("This removes the saved routine, not any timer that is already running.")
                 .setPositiveButton("Delete",(d,w)->{
                     List<RoutineSpec> rows=read();
                     rows.removeIf(x->RoutineSpec.key(x.name).equals(RoutineSpec.key(r.name)));
-                    if(store(rows))showLibrary();else toast("Couldn’t save the change.");
+                    if(store(rows)){RoutineShortcutActivity.disable(this,r.id);showLibrary();}else toast("Couldn’t save the change.");
                 }).setNegativeButton("Cancel",null).show());
         }
     }
@@ -94,26 +104,34 @@ public final class RoutineActivity extends Activity {
         if(existing!=null){
             name.setText(existing.name);checklist.setChecked(existing.checklist);
             duration.setText(String.valueOf(existing.minutes));spinner.setSelection(existing.target.ordinal());
-            // Keep timer identity stable when editing an existing routine.
-            name.setEnabled(false);
+
         }
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(existing==null?"New routine":"Edit routine")
             .setView(form).setPositiveButton("Save",null).setNegativeButton("Cancel",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{
                 String text=duration.getText().toString();
-                RoutineSpec r=new RoutineSpec(name.getText().toString(),checklist.isChecked(),
+                String title=name.getText().toString();
+                RoutineSpec r=new RoutineSpec(existing==null?UUID.randomUUID().toString():existing.id,
+                    title,existing==null?title:existing.timerLabel,checklist.isChecked(),
                     text.isEmpty()?0:Integer.parseInt(text),targets[spinner.getSelectedItemPosition()]);
                 RoutineSpec old=find(r.name);
                 List<RoutineSpec> all=read();
-                if(existing==null&&old!=null){name.setError("That name is already used.");return;}
+                if(old!=null&&(existing==null||!old.id.equals(existing.id))){name.setError("That name is already used.");return;}
                 if(existing==null&&all.size()>=LIMIT){toast("Save up to 16 routines.");return;}
-                if(existing!=null)all.removeIf(x->RoutineSpec.key(x.name).equals(RoutineSpec.key(existing.name)));
+                if(existing!=null)all.removeIf(x->x.id.equals(existing.id));
                 all.add(r);
-                if(store(all)){dialog.dismiss();showLibrary();}else toast("Couldn’t save this routine.");
+                if(store(all)){if(existing!=null)RoutineShortcutActivity.update(this,r);dialog.dismiss();showLibrary();}else toast("Couldn’t save this routine.");
             }catch(IllegalArgumentException e){toast("Use a name, at least one step, and 0 to 120 timer minutes.");}
         }));
         dialog.show();
+    }
+    private void pin(RoutineSpec r){
+        new AlertDialog.Builder(this).setTitle("Add routine to Home screen?")
+            .setMessage("Your launcher will display the name "+r.name+". Tapping the shortcut only opens a review; it never runs steps automatically.")
+            .setPositiveButton("Ask launcher",(dialog,which)->{
+                if(!RoutineShortcutActivity.pin(this,r))toast("This launcher couldn’t add the shortcut.");
+            }).setNegativeButton("Cancel",null).show();
     }
     private String checklist(){
         try{

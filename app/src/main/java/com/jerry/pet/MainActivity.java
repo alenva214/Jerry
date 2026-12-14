@@ -136,6 +136,8 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity {
  workshop.addView(label("Select part of an image, teach Jarvis a routine, or manage the facts you explicitly asked it to remember.",13,muted,false));
  action(workshop,"Circle & Ask",false,()->startActivity(CircleAskActivity.launch(this)));
  action(workshop,"Teach or run a routine",false,()->startActivity(RoutineActivity.launch(this,null)));
+ action(workshop,"Set a phone alarm",false,()->startActivity(NativeClockActivity.launch(this,"phone alarm")));
+ workshop.addView(label("Pin a routine from its card. From another app, share plain text and choose Review text in Jarvis. Try “Phone timer for five minutes” to use Android’s Clock.",13,muted,false));
  action(workshop,"Manage saved memory",false,()->ControlledMemory.show(this));
  LinearLayout skills=card();skills.addView(label("Try saying",22,white,true));space(skills,8);
  skills.addView(label("“Start a focus timer”  ·  “How much battery do I have?”\n“Please add milk to my checklist”  ·  “Please check off milk”",14,muted,false));
