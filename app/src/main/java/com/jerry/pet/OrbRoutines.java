@@ -126,7 +126,15 @@ final class OrbRoutines {
             previous==null?-1:previous.volume,previous==null?RoutineSpec.Target.NONE:previous.target);
     }
     private void edit(RoutineSpec previous,String initialName,boolean check,int mins,int sound,RoutineSpec.Target screen){
-        page(previous==null?"Teach a routine":"Edit "+previous.name,this::library);
+        edit(previous,initialName,check,mins,sound,screen,null);
+    }
+    private void copyRoutine(RoutineSpec source){
+        edit(null,"",source.checklist,source.minutes,source.volume,source.target,source);
+    }
+    private void edit(RoutineSpec previous,String initialName,boolean check,int mins,int sound,RoutineSpec.Target screen,RoutineSpec source){
+        page(source!=null?"Copy "+source.name:previous==null?"Teach a routine":"Edit "+previous.name,
+            source==null?this::library:()->preview(source));
+        if(source!=null)label("Choose a new name and adjust the steps. The original stays unchanged. No actions run when you save.",13);
         card("Routine name");
         EditText name=field("Routine name",32,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         card("01  ·  Checklist and sound");
@@ -178,6 +186,7 @@ final class OrbRoutines {
             });
         }else button("Done",chat::endInline);
         button("Edit routine",()->edit(r));
+        button("Copy as new routine",()->copyRoutine(r));
         if(r.jarvisTimer())button("Stop Friday timer",()->result.accept(TimerBell.cancel(c,r.timerName())?
             "Routine timer stopped.":"No active timer for this routine."));
         if(r.phoneTimer())label("Pause or cancel this timer in Phone Clock.",13);

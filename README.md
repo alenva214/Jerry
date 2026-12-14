@@ -1,5 +1,10 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.3.1: Copy a routine from the floating companion
+
+In **Tools → Teach or run a routine → Review routine**, choose **Copy as new routine**. Friday copies the checklist, timer duration, volume, and final screen into an unsaved form. Give it a new name, adjust what you need, then save and review. The original remains unchanged and nothing runs until you confirm.
+
+
 ## Friday 8.3.0: Gemma plans and supervises free cloud consultation
 
 On-device Gemma decides whether to answer directly, work through a local draft, or consult OpenRouter for harder eligible chat turns when enabled. The draft returns to Gemma for the final answer. Planned requests show Answered, Needs follow-up, or Completion not verified; these are chat outcomes, not proof of external execution. Only current eligible text goes to OpenRouter. A failed consultation falls back to a local draft and final answer. Explicit **Ask OpenRouter:** still requests a direct cloud reply. Gemma receives a capability summary for each turn; reviewed phone actions are a separate path and cannot be run by OpenRouter.

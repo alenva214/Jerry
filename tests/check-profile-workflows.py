@@ -76,3 +76,13 @@ print("Agent entry points: pinned profile, opt-in, image-local, exact text, advi
 
 assert "CompanionPrompts.capabilities(cloudEligible)" in gemma
 assert "decide.get(allowed.getAsBoolean())" in body("GraphConsultation")
+
+copy_view=orb.split("private void copyRoutine",1)[1].split("private void edit",1)[0]
+assert 'button("Copy as new routine",()->copyRoutine(r))' in orb
+assert 'edit(null,"",source.checklist,source.minutes,source.volume,source.target,source)' in copy_view
+assert 'source==null?this::library:()->preview(source)' in orb
+assert 'previous==null?UUID.randomUUID().toString():previous.id' in orb
+assert 'previous==null?title:previous.timerLabel' in orb
+assert 'store.save(entry,previous!=null)' in orb
+assert 'RoutineRunner.run' not in copy_view and 'store.save' not in copy_view
+print("Orb routine copy: prefilled draft, fresh identity and timer name, no automatic save or run")
