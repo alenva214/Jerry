@@ -511,7 +511,7 @@ public final class PetService extends Service {
         travelPose=Math.hypot(toX-x,toY-y)>dp(100)?Pose.RUN:Pose.WALK;
         nextArrival=travelPose==Pose.RUN?Pose.SKID:Pose.HOP;
         walking=true;animate(x,y,toX,toY,
-            MoveTarget.duration(toX-x,toY-y,getResources().getDisplayMetrics().density),false);
+            MoveTarget.duration(toX-x,toY-y,getResources().getDisplayMetrics().density));
     }
     private void entrance(){
         if(visible && mouse!=null && (movement==null||walking)){touch();return;}
@@ -523,20 +523,19 @@ public final class PetService extends Service {
         int edge=random.nextInt(3), maxX=box.right-size,maxY=box.bottom-size;
         int tx=edge==0?Math.min(maxX,box.left+dp(25)):edge==1?Math.max(box.left,maxX-dp(25)):between(box.left,maxX);
         int ty=edge==2?Math.max(box.top,maxY-dp(20)):between(box.top,maxY);
-        int sx=edge==0?box.left-size:edge==1?box.right:tx;
-        int sy=edge==2?box.bottom:ty;
         mouse=new Mouse();
-        mouse.setAlpha(petOpacity());
-        if(reduced()){sx=tx;sy=ty;}
+        mouse.lifeScale=reduced()?1f:OrbLifecycle.scale(0,true);
+        mouse.lifeAlpha=reduced()?1f:OrbLifecycle.opacity(0,true);
+        mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
         params=new WindowManager.LayoutParams(size,size,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
-        params.gravity=Gravity.TOP|Gravity.LEFT;params.x=sx;params.y=sy;
+        params.gravity=Gravity.TOP|Gravity.LEFT;params.x=tx;params.y=ty;
         direction=edge==1?-1:1;
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
         visible=true;
-        if(reduced()){walking=false;react(Pose.WAVE,400);}
-        else {travelPose=Pose.RUN;nextArrival=Pose.WAVE;walking=true;animate(sx,sy,tx,ty,740,false);}
+        if(reduced()){walking=false;react(Pose.IDLE,400);}
+        else animateLifecycle(true);
     }
     private void hide(){
         clearGuideMarker();
@@ -545,16 +544,42 @@ public final class PetService extends Service {
         stopMic();cancelPick();visible=false;dragging=false;clearCloudTask.run();
         if(mouse==null||reduced()){dropMouse();stopSelf();return;}
         stopMovement();
-        Rect r=safe();int edge=random.nextInt(3),x=params.x,y=params.y;
-        int ex=edge==0?r.left-params.width:edge==1?r.right:x;
-        int ey=edge==2?r.bottom:y;direction=edge==0?-1:1;travelPose=Pose.RUN;walking=true;
-        animate(x,y,ex,ey,605,true);
-        state("Going back to sleep…");
+        animateLifecycle(false);
+        state("Powering down…");
     }
-    private void animate(int x,int y,int endX,int endY,long ms,boolean leave){
+    private void animateLifecycle(boolean entering){
+        final Mouse orb=mouse;
+        if(orb==null)return;
+        walking=true;travelPose=entering?Pose.PROUD:Pose.SLEEP;
+        ValueAnimator effect=ValueAnimator.ofFloat(0,1);
+        movement=effect;
+        effect.setDuration(entering?670:490);
+        effect.setInterpolator(new android.view.animation.LinearInterpolator());
+        effect.addUpdateListener(a->{
+            if(mouse!=orb||movement!=effect)return;
+            float t=(float)a.getAnimatedValue();
+            boolean still=reduced();
+            orb.lifeScale=still?1:OrbLifecycle.scale(t,entering);
+            orb.lifeAlpha=still?1:OrbLifecycle.opacity(t,entering);
+            orb.lifeFlare=still?0:OrbLifecycle.flare(t,entering);
+            orb.lifeSweep=OrbLifecycle.sweep(t,entering);
+            orb.setAlpha(petOpacity()*orb.lifeAlpha);orb.invalidate();
+        });
+        effect.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator animation){
+                if(movement!=effect||mouse!=orb)return;
+                movement=null;walking=false;
+                if(!entering){dropMouse();stopSelf();return;}
+                orb.lifeScale=orb.lifeAlpha=1f;orb.lifeFlare=0f;
+                orb.setAlpha(petOpacity());orb.invalidate();
+            }
+        });
+        effect.start();
+    }
+    private void animate(int x,int y,int endX,int endY,long ms){
         ValueAnimator move=ValueAnimator.ofFloat(0,1);
         movement=move;move.setDuration(ms);
-        move.setInterpolator(t->leave?t*t*(1.4f-.4f*t):1-(1-t)*(1-t)*(1+.35f*t));
+        move.setInterpolator(t->1-(1-t)*(1-t)*(1+.35f*t));
         move.addUpdateListener(a->{
             if(mouse==null||movement!=move)return;
             float p=(float)a.getAnimatedValue();
@@ -569,13 +594,8 @@ public final class PetService extends Service {
             @Override public void onAnimationEnd(android.animation.Animator v){
                 if(movement!=move)return;
                 movement=null;walking=false;
-                if(leave){
-                    dropMouse();
-                    stopSelf();
-                }else{
-                    react(nextArrival,nextArrival==Pose.SKID?560:640);
-                    nextArrival=Pose.WAVE;
-                }
+                react(nextArrival,nextArrival==Pose.SKID?560:640);
+                nextArrival=Pose.WAVE;
             }
         });
         move.start();
@@ -593,7 +613,7 @@ public final class PetService extends Service {
                     prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
             }
             if(mouse!=null){
-                mouse.setAlpha(petOpacity());
+                mouse.setAlpha(petOpacity()*mouse.lifeAlpha);
                 if(!captions())dropCloud();
                 else if(visible&&cloud==null&&!cloudText.isEmpty()&&(cloudUntil==0||SystemClock.uptimeMillis()<cloudUntil))placeCloud(true);
                 if(speaking&&rangeAt==0&&speechPages.size()>1)
@@ -1090,6 +1110,7 @@ public final class PetService extends Service {
     }
     private class Mouse extends View{
         final JarvisCore art=new JarvisCore();
+        float lifeScale=1f,lifeAlpha=1f,lifeFlare,lifeSweep;
         final PetGesture gesture=new PetGesture();
         private int dragX,dragY;
         private float touchX,touchY;
@@ -1179,7 +1200,11 @@ public final class PetService extends Service {
         @Override protected void onDraw(android.graphics.Canvas c){
             long now=SystemClock.uptimeMillis();
             Pose current=walking?travelPose:JerryMotion.select(dragging,speaking,listening,thinking,false,false,reaction,reactionUntil,now);
+            int layer=c.save();
+            if(lifeScale!=1f)c.scale(lifeScale,lifeScale,getWidth()*.5f,getHeight()*.5f);
             art.drawEnergy(c,getWidth(),getHeight(),now,current,direction,lipTrack.at(now),reduced());
+            c.restoreToCount(layer);
+            if(lifeFlare>0f)art.drawIgnition(c,getWidth(),getHeight(),lifeFlare,lifeSweep);
             if(isShown()){if(reduced()&&!speaking)postInvalidateDelayed(100);else postInvalidateOnAnimation();}
         }
     }

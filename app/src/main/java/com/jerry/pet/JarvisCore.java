@@ -128,6 +128,25 @@ final class JarvisCore {
     void drawEnergy(Canvas c,int width,int height,long ms,Pose pose,int direction,LipTrack.Frame frame,boolean reduced){
         draw(c,width,height,ms,pose,direction,frame==null?0:frame.energy,frame==null?0:frame.pitchHz,reduced,true);
     }
+    /** Short core glow; it never adds another orbit or changes hit-testing. */
+    void drawIgnition(Canvas c,int width,int height,float flare,float sweep){
+        int saved=c.save();
+        c.translate(width*.5f,height*.5f);
+        float unit=Math.min(width,height)/200f;
+        c.scale(unit,unit);
+        gradient(c,98,ENERGY_LIGHT,flare*.38f);
+        gradient(c,19,SUN,Math.min(1f,flare*1.16f));
+        for(int i=0;i<10;i++){
+            float angle=.32f+i*TWO_PI/10f,dx=cos(angle),dy=sin(angle);
+            float end=16+sweep*(61+(i%3)*6);
+            float start=Math.max(7f,end-9f-flare*17f);
+            stroke(shade(AMBER,170,flare),i%2==0?1.1f:.62f);
+            c.drawLine(dx*start,dy*start,dx*end,dy*end,paint);
+            fill(shade(WHITE,170,flare));
+            c.drawCircle(dx*end,dy*end,i%2==0?1.35f:.82f,paint);
+        }
+        c.restoreToCount(saved);
+    }
     private void draw(Canvas c,int width,int height,long ms,Pose pose,int direction,float voice,float pitchHz,boolean reduced){
         draw(c,width,height,ms,pose,direction,voice,pitchHz,reduced,false);
     }

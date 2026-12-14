@@ -7,7 +7,7 @@ final class SpeechPulseTest {
             quiet=low.step(.016f,.8f,90,false);
             loud=high.step(.016f,.8f,270,false);
         }
-        if(quiet<1.043f||loud<=quiet||loud>1.071f)throw new AssertionError("bounded, pitch-responsive pulse");
+        if(quiet<1.059f||loud<=quiet||loud>1.101f)throw new AssertionError("bounded, pitch-responsive pulse");
         float prev=loud;
         for(int i=0;i<120;i++)prev=high.step(.016f,0,0,false);
         if(Math.abs(1-prev)>.00001||low.step(.016f,1,245,true)!=1)throw new AssertionError("rest and reduced motion");

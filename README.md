@@ -1,5 +1,9 @@
 # Jarvis · offline Android assistant
 
+## Jarvis 7.2.2: orb ignition and shutdown
+
+The floating orb materializes in place with a brief amber ignition, then folds back into its core when it sleeps. It keeps the single orbit and steady touch target. Speaking expands the drawing by up to 10% and still follows voice energy and pitch. Reduced Motion skips the geometric effects.
+
 ## Jarvis 7.2.1: routine workshop and timer fix
 
 Choose a duration and **Phone Clock** in a routine to request a countdown in your built-in Clock. Confirm in Clock if your phone asks. Choosing another screen or no screen instead uses a Jarvis timer (say **List my timers**). **Phone Clock** with no duration just opens Clock.
