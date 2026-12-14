@@ -1,5 +1,9 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.1.1: Open-source local workflow drafting
+
+Workflow drafting now uses [LiteRT-LM manual tool calling](https://developers.google.com/edge/litert-lm/android#manual-tool-calling). Gemma proposes a typed list of steps offline. Friday validates and shows the editable draft; only your **Run reviewed workflow** tap can dispatch approved steps. No new Android permissions, model download, or cloud account.
+
 ## Friday 8.1.0: Separate assistant profiles
 
 - Select **Friday robot** or **Jarvis orb** at the top of Dashboard. Each keeps its own full and floating chats, original media, appearance settings, voice engine and voice, routines, reminders, checklist and explicit saved memory. Existing app data stays with Friday; Jarvis starts fresh. Gemma model files and Android app permissions are still shared, avoiding a second model download.

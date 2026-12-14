@@ -41,12 +41,30 @@ final class GemmaBrain {
     }
 
     static String workflowDraft(Context c,String request)throws IOException{
-        String prompt="Translate the request into one to four exact workflow lines. Do not execute anything. "+
-            "Allowed lines: checklist, timer N (1–120 minutes), volume N (0–100 percent), "+
-            "open wifi settings, open bluetooth settings, open display settings. "+
-            "No duplicates; settings panel must be last. If any action is unsupported or ambiguous, return NONE. "+
-            "Output only exact command lines, no prose, markup, or numbering. User request:\n"+request;
-        return run(c,Collections.singletonList(new Content.Text(prompt)),100);
+        String commands="Allowed steps: checklist, timer N (1–120 minutes), volume N (0–100 percent), "+
+            "open wifi settings, open bluetooth settings, open display settings. Use one to four steps. "+
+            "No duplicates; settings panel must be last. If any action is unsupported or ambiguous, return NONE. ";
+        OpenApiTool proposal=new OpenApiTool(){
+            public String getToolDescriptionJsonString(){return WorkflowProposal.SCHEMA;}
+            public String execute(String ignored){throw new UnsupportedOperationException("Draft only");}
+        };
+        List<ToolProvider> tools=Collections.singletonList(ToolKt.tool(proposal));
+        String goal="User request:\n"+request;
+        Message structured=null;
+        try{
+            structured=exchange(c,Collections.singletonList(new Content.Text(
+                "Draft, never execute. Call propose_workflow once with an ordered steps list. "+commands+goal)),100,tools);
+        }catch(IOException unsupported){
+            // Some bundled chat templates don't emit tools; the same strict parser gates text drafts.
+        }
+        if(structured!=null){
+            List<ToolCall> calls=structured.getToolCalls();
+            if(calls.size()==1)return WorkflowProposal.decode(calls.get(0).getName(),calls.get(0).getArguments());
+            if(calls.size()>1)return null;
+            try{return WorkflowProposal.text(messageText(structured));}catch(IllegalArgumentException invalid){}
+        }
+        return WorkflowProposal.text(run(c,Collections.singletonList(new Content.Text(
+            "Output only the exact workflow step lines, no prose, numbering, or formatting. "+commands+goal)),100));
     }
 
     static GuideTarget locate(Context c,String target,Bitmap screenshot)throws IOException{
@@ -63,7 +81,18 @@ final class GemmaBrain {
         return GuideTarget.parse(run(c,Arrays.asList(new Content.ImageBytes(out.toByteArray()),new Content.Text(prompt)),140));
     }
 
-    private static synchronized String run(Context c,List<Content> parts,int maxOutput)throws IOException{
+    private static String run(Context c,List<Content> parts,int maxOutput)throws IOException{
+        return messageText(exchange(c,parts,maxOutput,Collections.emptyList()));
+    }
+
+    private static String messageText(Message response){
+        StringBuilder result=new StringBuilder();
+        for(Content part:response.getContents().getContents())
+            if(part instanceof Content.Text)result.append(((Content.Text)part).getText());
+        return result.toString().trim();
+    }
+
+    private static synchronized Message exchange(Context c,List<Content> parts,int maxOutput,List<ToolProvider> tools)throws IOException{
         if(!GemmaModel.installed(c))throw new IOException("Import Gemma 4 E2B first.");
         if(unload!=null)unload.cancel(false);
         long token=++use;
@@ -74,15 +103,11 @@ final class GemmaBrain {
                     new Backend.CPU(),new Backend.CPU(),3072,1,c.getCacheDir().getAbsolutePath()));
                 next.initialize();engine=next;
             }
-            ConversationConfig config=new ConversationConfig(null,Collections.emptyList(),Collections.emptyList(),
+            ConversationConfig config=new ConversationConfig(null,Collections.emptyList(),tools,
                 new SamplerConfig(1,1.0,0.1,42),false,null,Collections.emptyMap(),null,false,
                 maxOutput,new ThinkingConfig(false));
             try(Conversation convo=engine.createConversation(config)){
-                Message response=convo.sendMessage(Contents.Companion.of(parts));
-                StringBuilder result=new StringBuilder();
-                for(Content part:response.getContents().getContents())
-                    if(part instanceof Content.Text)result.append(((Content.Text)part).getText());
-                return result.toString().trim();
+                return convo.sendMessage(Contents.Companion.of(parts));
             }
         }catch(RuntimeException|LinkageError|OutOfMemoryError failure){
             closeEngine();

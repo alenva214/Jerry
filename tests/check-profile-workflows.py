@@ -15,3 +15,8 @@ assert 'button("Run reviewed workflow"' in orb and 'reviewed.runConfirmed' in or
 assert 'BoundedWorkflow.draft' in orb and 'workflowPlanner.accept' in orb
 assert 'params.y=y;' in body("PetService") and 'travelPose=pause?Pose.SHY:Pose.WALK' in body("PetService")
 print("Separate data stores, pinned scope, reviewed workflow and straight Friday arrival")
+gemma=body("GemmaBrain")
+assert 'ToolKt.tool(proposal)' in gemma and 'getToolCalls()' in gemma
+assert 'new SamplerConfig(1,1.0,0.1,42),false' in gemma
+assert 'execute(String ignored){throw new UnsupportedOperationException' in gemma
+assert 'runConfirmed' not in gemma
