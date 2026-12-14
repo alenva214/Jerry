@@ -1,5 +1,9 @@
 # EMO · offline Android desk-robot companion
 
+## EMO 8.0.1: two-dimensional walking
+
+EMO enters and leaves along diagonal, curved paths. Say or type **Explore the screen** to see it walk to another part of the display, or **Move here** to show it an exact spot. Only EMO’s own overlay moves; it doesn’t tap or read apps. Reduced Motion still skips travel animations.
+
 ## EMO 8.0
 
 EMO uses an original pearly shell, headphone arch, expressive cyan visor, articulated feet, a peek-and-walk entrance, a look-back exit, and a lighter Android TTS voice. The Android package, model settings, existing chats and shortcuts retain their identifiers. The hardware photo informed the appearance; the art and icon are drawn from scratch. The optional software wake detector is still explicitly labeled **legacy “Hey Jarvis”** until a distinct **“Hey EMO”** detector passes testing.

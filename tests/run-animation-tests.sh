@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/.."
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
-javac -d "$out" app/src/main/java/com/jerry/pet/JerryMotion.java app/src/main/java/com/jerry/pet/LipTrack.java app/src/main/java/com/jerry/pet/MoveTarget.java app/src/main/java/com/jerry/pet/AppMatch.java app/src/main/java/com/jerry/pet/VoiceJournal.java app/src/main/java/com/jerry/pet/VoiceIntent.java app/src/main/java/com/jerry/pet/OrbMesh.java tests/OrbMeshTest.java app/src/main/java/com/jerry/pet/OrbDepth.java tests/OrbDepthTest.java app/src/main/java/com/jerry/pet/IdleTimeout.java tests/IdleTimeoutTest.java app/src/main/java/com/jerry/pet/SpeechPulse.java tests/SpeechPulseTest.java app/src/main/java/com/jerry/pet/OrbLifecycle.java tests/OrbLifecycleTest.java app/src/main/java/com/jerry/pet/EmoEntrance.java tests/EmoEntranceTest.java tests/JerryMotionTest.java tests/CharacterControlTest.java
+javac -d "$out" app/src/main/java/com/jerry/pet/JerryMotion.java app/src/main/java/com/jerry/pet/LipTrack.java app/src/main/java/com/jerry/pet/MoveTarget.java app/src/main/java/com/jerry/pet/AppMatch.java app/src/main/java/com/jerry/pet/VoiceJournal.java app/src/main/java/com/jerry/pet/VoiceIntent.java app/src/main/java/com/jerry/pet/OrbMesh.java tests/OrbMeshTest.java app/src/main/java/com/jerry/pet/OrbDepth.java tests/OrbDepthTest.java app/src/main/java/com/jerry/pet/IdleTimeout.java tests/IdleTimeoutTest.java app/src/main/java/com/jerry/pet/SpeechPulse.java tests/SpeechPulseTest.java app/src/main/java/com/jerry/pet/OrbLifecycle.java tests/OrbLifecycleTest.java app/src/main/java/com/jerry/pet/EmoEntrance.java tests/EmoEntranceTest.java app/src/main/java/com/jerry/pet/EmoRoute.java tests/EmoRouteTest.java tests/JerryMotionTest.java tests/CharacterControlTest.java
 java -cp "$out" com.jerry.pet.JerryMotionTest
 java -cp "$out" com.jerry.pet.CharacterControlTest
 java -cp "$out" com.jerry.pet.OrbMeshTest
@@ -14,3 +14,5 @@ java -cp "$out" com.jerry.pet.OrbDepthTest
 java -cp "$out" com.jerry.pet.OrbLifecycleTest
 
 java -cp "$out" com.jerry.pet.EmoEntranceTest
+
+java -cp "$out" com.jerry.pet.EmoRouteTest

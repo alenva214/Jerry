@@ -521,10 +521,11 @@ public final class PetService extends Service {
         int size=Math.min(dp(86+prefs.getInt("size",45)),Math.min(box.width(),box.height())/2);
         if(size<=0)return;
         int edge=random.nextInt(3), maxX=box.right-size,maxY=box.bottom-size;
-        int tx=edge==0?Math.min(maxX,box.left+dp(25)):edge==1?Math.max(box.left,maxX-dp(25)):between(box.left,maxX);
-        int ty=edge==2?Math.max(box.top,maxY-dp(20)):between(box.top,maxY);
-        int sx=edge==0?box.left-size:edge==1?box.right:tx;
-        int sy=edge==2?box.bottom:ty;
+        int spreadX=maxX-box.left,spreadY=maxY-box.top;
+        int tx=between(box.left+spreadX/6,maxX-spreadX/6);
+        int ty=between(box.top+spreadY/6,maxY-spreadY/6);
+        int sx=edge==0?box.left-size:edge==1?box.right:oppositeLane(tx,box.left,maxX);
+        int sy=edge==2?box.bottom:oppositeLane(ty,box.top,maxY);
         mouse=new Mouse();
         mouse.setAlpha(petOpacity());
         if(reduced()){sx=tx;sy=ty;}
@@ -532,7 +533,7 @@ public final class PetService extends Service {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.LEFT;params.x=sx;params.y=sy;
-        direction=edge==1?-1:1;
+        direction=tx<sx?-1:1;
         try{windows.addView(mouse,params);}catch(RuntimeException e){mouse=null;return;}
         visible=true;
         if(reduced()){walking=false;react(Pose.WAVE,400);}
@@ -551,17 +552,48 @@ public final class PetService extends Service {
         Rect r=safe();int x=params.x,y=params.y;
         int left=x-r.left,right=r.right-x-params.width,bottom=r.bottom-y-params.height;
         int endX=x,endY=y;
-        if(bottom<Math.min(left,right))endY=r.bottom;
-        else endX=left<right?r.left-params.width:r.right;
+        if(bottom<Math.min(left,right)){
+            endY=r.bottom;endX=oppositeLane(x,r.left,r.right-params.width);
+        }else{
+            endX=left<right?r.left-params.width:r.right;
+            endY=oppositeLane(y,r.top,r.bottom-params.height);
+        }
         direction=endX<x?-1:1;walking=true;travelPose=Pose.WALK;
         animateCompanion(x,y,endX,endY,true);
         state("EMO is heading off…");
     }
+    private int oppositeLane(int here,int min,int max){
+        if(max<=min)return min;
+        int mid=min+(max-min)/2,band=Math.max(0,(max-min)/5);
+        return here<=mid?between(max-band,max):between(min,min+band);
+    }
+    private EmoRoute walkingRoute(int x,int y,int endX,int endY){
+        Rect area=safe();
+        float bend=(random.nextBoolean()?1:-1)*dp(86);
+        return new EmoRoute(x,y,endX,endY,area.left,area.top,
+            Math.max(area.left,area.right-params.width),Math.max(area.top,area.bottom-params.height),bend);
+    }
+    private void exploreScreen(){
+        if(!visible||walking||mouse==null||params==null||startingMic||listening||thinking||
+            speaking||capturingScreen||pointApproval||targetPicker!=null||fullChatBusy())return;
+        if(reduced()){reply("Reduced Motion is on. Use Move here to choose a spot without animation.");return;}
+        Rect area=safe();int x=params.x,y=params.y;
+        int targetX=oppositeLane(x,area.left,area.right-params.width);
+        int targetY=oppositeLane(y,area.top,area.bottom-params.height);
+        if(x==targetX&&y==targetY)return;
+        clearGuideMarker();touch();
+        if(miniChat!=null)miniChat.close();
+        direction=targetX<x?-1:1;walking=true;travelPose=Pose.WALK;nextArrival=Pose.WAVE;
+        animate(x,y,targetX,targetY,Math.max(920,Math.min(1850,Math.round((float)Math.hypot(targetX-x,targetY-y)*1.3f))));
+    }
     private void animateCompanion(int x,int y,int endX,int endY,boolean leaving){
         final Mouse robot=mouse;
         final int heading=direction;
-        float distance=(float)Math.hypot(endX-x,endY-y);
-        float peek=distance<1?0.5f:Math.min(.64f,params.width*.63f/distance);
+        final EmoRoute route=walkingRoute(x,y,endX,endY);
+        Rect area=safe();
+        boolean side=x<area.left||x>=area.right;
+        float distance=side?Math.abs(endX-x):Math.abs(endY-y);
+        float peek=distance<1?.5f:Math.min(.64f,(side?params.width:params.height)*.69f/distance);
         ValueAnimator steps=ValueAnimator.ofFloat(0,1);
         movement=steps;steps.setDuration(leaving?1050:1370);
         steps.setInterpolator(new android.view.animation.LinearInterpolator());
@@ -572,8 +604,8 @@ public final class PetService extends Service {
             travelPose=pause?Pose.CURIOUS:Pose.WALK;
             direction=leaving&&pause?-heading:heading;
             float progress=EmoEntrance.position(t,leaving,peek);
-            params.x=x+Math.round((endX-x)*progress);
-            params.y=y+Math.round((endY-y)*progress);
+            params.x=route.x(progress);
+            params.y=route.y(progress);
             try{windows.updateViewLayout(robot,params);robot.invalidate();}
             catch(RuntimeException error){stopMovement();dropMouse();dropCloud();visible=false;stopSelf();}
         });
@@ -588,14 +620,15 @@ public final class PetService extends Service {
         steps.start();
     }
     private void animate(int x,int y,int endX,int endY,long ms){
+        final EmoRoute route=walkingRoute(x,y,endX,endY);
         ValueAnimator move=ValueAnimator.ofFloat(0,1);
         movement=move;move.setDuration(ms);
         move.setInterpolator(t->1-(1-t)*(1-t)*(1+.35f*t));
         move.addUpdateListener(a->{
             if(mouse==null||movement!=move)return;
             float p=(float)a.getAnimatedValue();
-            params.x=x+Math.round((endX-x)*p);
-            params.y=y+Math.round((endY-y)*p);
+            params.x=route.x(p);
+            params.y=route.y(p);
             try{windows.updateViewLayout(mouse,params);if(cloud!=null)placeCloud(false);}catch(RuntimeException e){
                 stopMovement();dropMouse();dropCloud();visible=false;
                 stopSelf();
@@ -604,7 +637,7 @@ public final class PetService extends Service {
         move.addListener(new android.animation.AnimatorListenerAdapter(){
             @Override public void onAnimationEnd(android.animation.Animator v){
                 if(movement!=move)return;
-                movement=null;walking=false;
+                movement=null;walking=false;touch();
                 react(nextArrival,nextArrival==Pose.SKID?560:640);
                 nextArrival=Pose.WAVE;
             }
@@ -618,7 +651,7 @@ public final class PetService extends Service {
             if(closed)return;
             if(guidePointer!=null&&isGuideLocked())clearGuideMarker();
             if(visible){
-                boolean occupied=guidePointer!=null||targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
+                boolean occupied=walking||guidePointer!=null||targetPicker!=null||pointApproval||capturingScreen||thinking||fullChatBusy()||speaking||listening||startingMic;
                 if(occupied)touch();
                 else if(IdleTimeout.elapsed(SystemClock.elapsedRealtime(),lastActivity,
                     prefs.getInt(IdleTimeout.KEY,IdleTimeout.DEFAULT)))hide();
@@ -670,6 +703,14 @@ public final class PetService extends Service {
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration configuration){
         super.onConfigurationChanged(configuration);clearGuideMarker();if(miniChat!=null)miniChat.reclamp();
+        if(mouse!=null&&params!=null&&walking){
+            stopMovement();
+            if(!visible){dropMouse();stopSelf();return;}
+            Rect area=safe();
+            params.x=Math.max(area.left,Math.min(area.right-params.width,params.x));
+            params.y=Math.max(area.top,Math.min(area.bottom-params.height,params.y));
+            try{windows.updateViewLayout(mouse,params);}catch(RuntimeException ignored){}
+        }
     }
     private void requestPointTap(TapPoint point){
         final boolean asText=typedCommand;
@@ -758,6 +799,7 @@ public final class PetService extends Service {
         if(cmd.equals("what time is it")||cmd.equals("tell me the time")||cmd.equals("time")){
             reply("It’s "+DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date())+".");return;
         }
+        if(cmd.equals("explore the screen")||cmd.equals("explore screen")){exploreScreen();return;}
         if(cmd.equals("move here")||cmd.equals("move to a spot")||cmd.equals("let me pick a spot")){chooseLanding();return;}
         if(cmd.equals("go home")||cmd.equals("open home screen")){launchSystem(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),"home screen");return;}
         if(DeviceControls.run(this,raw,this::reply))return;
