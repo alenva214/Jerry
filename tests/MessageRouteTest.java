@@ -8,7 +8,8 @@ final class MessageRouteTest {
            check(MessageRoute.decide(s,true).kind==MessageRoute.Kind.LOCAL);
        check(MessageRoute.decide(longAsk,false).kind==MessageRoute.Kind.LOCAL);
        check(MessageRoute.decide("Ask OpenRouter: explain why the sky is blue",false).kind==MessageRoute.Kind.LOCAL);
-       check(MessageRoute.decide(longAsk,true).kind==MessageRoute.Kind.CLOUD_REPLY);
+       check(MessageRoute.decide(longAsk,true).kind==MessageRoute.Kind.LOCAL);
+       check(MessageRoute.cloudConsultable(longAsk));
        check("explain why the sky is blue".equals(MessageRoute.decide("Ask OpenRouter: explain why the sky is blue",true).cloudText));
        var route=MessageRoute.decide("Please show my checklist, then set a 25-minute timer and set media volume to 50 percent then open Wi-Fi settings.",true);
        check(route.kind==MessageRoute.Kind.WORKFLOW_REVIEW);

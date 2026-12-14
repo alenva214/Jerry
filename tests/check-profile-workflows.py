@@ -62,3 +62,17 @@ assert "row.id.equals(id)" in remove_store and "RoutineShortcutActivity.disable(
 assert "TimerBell" not in remove_view+remove_store
 assert "chat.showInline(page)" in remove_view
 print("Orb routine removal: confirm, scope by ID, preserve running timers")
+
+consult=body("CompanionConsultation")
+assert "CompanionConsultation.reply(scope,question,earlier,image" in pet
+assert "CompanionConsultation.reply(app,question,earlier,attached" in full
+assert 'if(image!=null)return GemmaBrain.ask(' in consult
+assert 'ProfileScope.prefs(scope).getBoolean(CloudKeyVault.AUTOMATIC,false)' in consult
+assert 'OpenRouterCloud.send(CloudKeyVault.load(scope),text,false)' in consult
+assert 'lock!=null&&!lock.isKeyguardLocked()' in consult
+assert 'GemmaBrain.withDraft(scope,question,history,draft,external)' in consult
+assert "Collections.emptyList(),rules" in gemma
+print("Agent entry points: pinned profile, opt-in, image-local, exact text, advice returns to Gemma")
+
+assert "CompanionPrompts.capabilities(cloudEligible)" in gemma
+assert "decide.get(allowed.getAsBoolean())" in body("GraphConsultation")

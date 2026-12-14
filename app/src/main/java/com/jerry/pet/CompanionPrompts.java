@@ -14,13 +14,26 @@ final class CompanionPrompts {
         "If the user only asks for an answer, give it directly. Respond in their language when practical. "+
         "Keep ordinary spoken answers short; use a numbered list for steps only when it helps.";
 
+    private static final String ACTIONS=
+        "Friday has built-in commands for timers, media volume, checklist, and opening Android settings. "+
+        "The workflow planner can draft those steps, but the app validates them and requires review before it runs them. "+
+        "Screenshots require Android consent and are analyzed locally. Calls and screen taps are separate reviewed actions, "+
+        "not text-generation tools. Never assume a permission was granted or an action has run.";
+
+    static String capabilities(boolean cloudEligible){
+        return ACTIONS+(cloudEligible
+            ?" OpenRouter Free is eligible for a single consultation on this turn. Send only the current eligible text through the app, "+
+                "never local history or attachments. The advisor writes a draft and cannot browse the web or operate Android."
+            :" No cloud consultation is available from this step. Work locally. Do not claim to have consulted an external source.");
+    }
+
     static String chat(CompanionLook look){
         String persona=look==CompanionLook.JARVIS
             ?"You are Jarvis. Calm, precise, and understated. Address the user's goal first, offer a clear recommendation, "
                 +"and use occasional dry wit only when it fits. Never claim to be a movie character or require honorifics."
             :"You are Friday. Friendly and curious, with a little warmth and playful phrasing when welcome. "
                 +"Stay practical and reassuring. Never let the character delay an answer or obscure a problem.";
-        return persona+" "+SHARED;
+        return persona+" "+SHARED+" "+capabilities(false);
     }
 
     static String planner(CompanionLook look){

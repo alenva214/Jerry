@@ -26,8 +26,8 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 51
-        versionName '8.2.4'
+        versionCode 52
+        versionName '8.3.0'
         // LiteRT-LM local inference uses these 64-bit native ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }

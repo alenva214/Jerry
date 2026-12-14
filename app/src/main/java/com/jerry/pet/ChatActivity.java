@@ -237,6 +237,11 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         MessageRoute.Decision decision=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),attached);
         if(decision.kind==MessageRoute.Kind.WORKFLOW_REVIEW){offerWorkflow(raw,decision);return;}
         if(decision.kind==MessageRoute.Kind.CLOUD_REPLY){sendCloud(raw,decision.cloudText);return;}
+        if(MessageRoute.explicit(raw)){
+            notice(attached?"Remove the image before asking OpenRouter. Nothing was sent.":
+                "OpenRouter couldn’t use that request. Check your key and send a text-only question without private details.");
+            return;
+        }
         sendLocal();
     }
     private void offerWorkflow(String raw,MessageRoute.Decision decision){
@@ -295,12 +300,13 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         clearError(current);
         boolean picked=attached!=null;
         Uri originalUri=picked&&LocalChatMedia.enabled(this)?originalPickedUri:null;originalPickedUri=null;
-        if(!picked&&isLive())attached=ImageHold.snapshot(this);
+        boolean hasActiveImage=!picked&&isLive()&&ImageHold.hasImage(this);
+        if(hasActiveImage)attached=ImageHold.snapshot(this);
         String earlier=ChatArchive.context(this,current);
         String turn=originalUri==null?null:LocalChatMedia.newTurn();
         ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question,turn);
         image=null;composer.setText("");hideKeyboard();
-        generate(current,question,earlier,attached,originalUri,turn);
+        generate(current,question,earlier,attached,originalUri,turn,!picked&&!hasActiveImage);
         render(true);
     }
     private boolean reserve(String current){
@@ -308,13 +314,14 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(BUSY.size()>=3){notice("Finish an existing reply first.");return false;}
         return BUSY.add(current);
     }
-    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn){
+    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn,boolean allowConsult){
         Context app=ProfileScope.pin(this);
         BRAIN.execute(()->{
             try{
                 if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
                     FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
-                String answer=GemmaBrain.ask(app,question,earlier,attached);
+                String answer=allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
+                    ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
                 ChatArchive.append(app,thread,false,answer.trim(),turn);
             }catch(Exception|LinkageError|OutOfMemoryError e){
@@ -334,7 +341,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(last.text.endsWith(IMAGE_NOTE)){notice("Attach that image again to ask for another answer.");return;}
         if(!reserve(id))return;
         clearError(id);
-        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null,null);
+        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null,null,false);
         updateComposer();
     }
     private void clearError(String thread){FAILURES.remove(thread);}
