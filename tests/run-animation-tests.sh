@@ -23,3 +23,6 @@ javac -d "$out" app/src/main/java/com/jerry/pet/CompanionLook.java app/src/main/
 java -cp "$out" com.jerry.pet.CompanionLookTest
 javac -cp "$out" -d "$out" tests/OrbVoiceStrengthTest.java
 java -cp "$out" com.jerry.pet.OrbVoiceStrengthTest
+
+javac -d "$out" app/src/main/java/com/jerry/pet/OrbHalo.java tests/OrbHaloTest.java
+java -cp "$out" com.jerry.pet.OrbHaloTest

@@ -1,5 +1,10 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.3.4: Jarvis Amber Aura preview
+
+Jarvis has a dense amber spark halo, long light spokes, a yellow nucleus, and a rotating wireframe sphere. The outer spark field expands and settles with speech; the globe and nucleus stay intact. The speech movement slider and reduced-motion option still apply. Friday’s white robot is unchanged.
+
+
 ## Friday 8.3.2: Call review from the floating companion
 
 Open **Tools → Call a contact or number**, enter a saved name or an ordinary phone number, then choose **Review recipient**. Friday hands off to the existing call review; entering a value never starts a call. The new entry point uses no additional permissions or cloud services.
