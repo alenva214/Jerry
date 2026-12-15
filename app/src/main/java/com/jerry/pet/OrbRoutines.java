@@ -21,6 +21,8 @@ final class OrbRoutines {
     private java.util.function.Predicate<ContactCommand> callReview;
     private Consumer<String> pocketTools;
     private Runnable toolkit;
+    private Consumer<android.content.Intent> openTool;
+    void enableAdvancedTools(Consumer<android.content.Intent> action){openTool=action;}
     void enableToolkit(Runnable action){toolkit=action;}
     void enablePocketTools(Consumer<String> consumer){pocketTools=consumer;}
     void enableCallReview(java.util.function.Predicate<ContactCommand> review){callReview=review;}
@@ -47,13 +49,19 @@ final class OrbRoutines {
         card("Tasks and calls");
         button("Teach or run a routine",this::library);
         button("Plan a workflow",()->editWorkflow(""));
+        if(openTool!=null)button("Task queue",()->openTool.accept(BrainDumpActivity.launch(c)));
         if(callReview!=null)button("Call a contact or number",this::call);
         card("Phone and air gestures");
         if(pocketTools!=null){
             button("Phone status",this::phoneStatus);
             button("Air gestures",this::airGestures);
         }
+        if(openTool!=null){
+            button("App time",()->openTool.accept(LocalUsageActivity.launch(c)));
+            button("Motion watch",()->openTool.accept(MotionWatchActivity.launch(c)));
+        }
         card("Translation and images");
+        if(openTool!=null)button("Speak and translate",()->openTool.accept(VoiceTranslateActivity.launch(c)));
         if(pocketTools!=null)button("Translate on this phone",this::translate);
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
@@ -65,6 +73,15 @@ final class OrbRoutines {
         }else label("No image in this chat",13);
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
+        if(openTool!=null){
+            card("Documents and records");
+            button("Open or copy a text document",()->openTool.accept(NativeDocumentActivity.launch(c)));
+            button("Expense log",()->openTool.accept(ExpenseActivity.launch(c,ProfileScope.of(c).value)));
+            button("Review pasted inbox text",()->openTool.accept(IntakeInboxActivity.launch(c,ProfileScope.of(c).value)));
+            card("Optional online tools");
+            button("Live information",()->openTool.accept(PublicInfoActivity.launch(c)));
+            button("Home Assistant lights",()->openTool.accept(HomeLightActivity.launch(c)));
+        }
         if(toolkit!=null){card("Files and permissions");button("Open app toolbox",toolkit);}
         chat.showInline(page);
     }

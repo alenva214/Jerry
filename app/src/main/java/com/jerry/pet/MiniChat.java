@@ -211,6 +211,7 @@ final class MiniChat {
     }
     private void drawLine(Line line){
         TextView bubble=text(line.value,14,line.user?0xffebf1ff:0xfff5f2ed);
+        if(!line.user)ChatMarkdown.apply(bubble,line.value);
         bubble.setPadding(dp(11),dp(7),dp(11),dp(7));
         if(line.user)bubble.setBackground(fill(0xff293650,18,0xff465280));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);

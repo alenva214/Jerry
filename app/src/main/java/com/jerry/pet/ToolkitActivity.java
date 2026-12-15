@@ -41,14 +41,18 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
         label("Choose a tool. Nothing starts until you tap.",14);
         section("Tasks and images");
         button("Open chat",()->startActivity(ChatActivity.launch(this)));
+        button("Task queue",()->startActivity(BrainDumpActivity.launch(this)));
         button("Teach or run a routine",()->startActivity(RoutineActivity.launch(this,null)));
         button("Choose or share an image",()->startActivity(SharedImageActivity.launchDrop(this)));
         section("Phone status");
         TextView readings=label(PhoneStatus.read(this),15);
         button("Refresh phone status",()->readings.setText(PhoneStatus.read(this)));
+        button("App time",()->startActivity(LocalUsageActivity.launch(this)));
+        button("Motion watch",()->startActivity(MotionWatchActivity.launch(this)));
         section("Air gestures");
         gestures=new AirGesturePanel(this,()->foreground,null);group.addView(gestures,new LinearLayout.LayoutParams(-1,-2));
         section("Translate offline");
+        button("Speak and translate",()->startActivity(VoiceTranslateActivity.launch(this)));
         label("Gemma must be installed. Translation stays on this phone.",13);
         Spinner langs=new Spinner(this);
         ArrayAdapter<String> list=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,PocketTools.LANGUAGES);
@@ -74,7 +78,10 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
                 });
             });
         });
-        section("Files");
+        section("Files and records");
+        button("Open or copy a text document",()->startActivity(NativeDocumentActivity.launch(this)));
+        button("Expense log",()->startActivity(ExpenseActivity.launch(this,profile().value)));
+        button("Review pasted inbox text",()->startActivity(IntakeInboxActivity.launch(this,profile().value)));
         label("Save only the text you enter. Android asks where to put it.",13);
         EditText save=field("Text to export",12000);
         status=label("",14);
@@ -86,6 +93,9 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"Friday-note.txt"),SAVE_TEXT);}
             catch(RuntimeException unavailable){pendingExport=null;status.setText("Android’s save dialog is unavailable.");}
         });
+        section("Optional online tools");
+        button("Live information",()->startActivity(PublicInfoActivity.launch(this)));
+        button("Home Assistant lights",()->startActivity(HomeLightActivity.launch(this)));
         section("Permissions");
         TextView permissions=label("",14);
         Runnable check=()->permissions.setText("Floating overlay: "+(Settings.canDrawOverlays(this)?"Allowed":"Off")+

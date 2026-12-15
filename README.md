@@ -1,5 +1,18 @@
 # Friday · offline Android desk-robot companion
 
+## Friday / Jarvis 9.0 Preview 1
+
+Both current appearances are unchanged. New tools are available from the orb **Tools** menu and **Dashboard → Toolbox**:
+- Turn-by-turn voice translation with installed Gemma. Tap a speaker to record; no audio or transcript is saved or sent. Playback requires an installed offline voice in the target language.
+- Text-document preview and Save Copy As through Android’s picker; manual app-time overview with Android Usage Access.
+- Reviewed task queue, local INR expense log, and pasted-text inbox, scoped to the current assistant profile.
+- BBC news and sports headlines, ISS position, a manually entered aircraft search point (adsb.lol), and Maps/web handoffs. Each lookup is manual, requires network access, and can fail if its source is unavailable.
+- Home Assistant light brightness and off requests after exact-recipient review. An HTTPS Home Assistant endpoint and user-provided access token are required; no token is saved or available to the model.
+- Visible, local motion watch, with no camera or remote messages. Native Markdown formatting in both chat surfaces; raw copied text is unchanged.
+
+This preview is not a complete upstream clone. See the [9.0 feature ledger](docs/privateagent-9.0-ledger.md) for safety substitutions, remaining gaps, and verification.
+
+
 ## Friday 8.3.6: Air gestures and a grouped toolbox
 
 Open **Tools → Air gestures** from the orb or **Dashboard → Toolbox** in the app. Test the proximity sensor without taking action, or arm a hover for play/pause or a double wave for next track. The orb also offers a double wave that opens Android’s screenshot consent screen. Each mode runs once, expires after 45 seconds, and stops on exit or lock. Phones without a usable sensor show an explanation.

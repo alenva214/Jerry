@@ -810,6 +810,12 @@ public final class PetService extends Service implements ProfileScope.Owner {
                 hint(message);
             });
             final String workflowChat=overlayChat;
+            panel.enableAdvancedTools(intent->{
+                if(!visible||isGuideLocked()||!Objects.equals(workflowChat,overlayChat))return;
+                try{startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    if(miniChat!=null)miniChat.close();}
+                catch(RuntimeException unavailable){hint("Open the tool from the app dashboard.");}
+            });
             panel.enableToolkit(()->{
                 if(!visible||isGuideLocked()||!Objects.equals(workflowChat,overlayChat))return;
                 try{startActivity(ToolkitActivity.launch(this).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
