@@ -210,7 +210,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         else{
             TextView who=label("✦  "+assistant(),11,GOLD,true);tile.addView(who);
         }
-        TextView body=label(item.text,16,WHITE,false);body.setMaxWidth(max);body.setLineSpacing(dp(3),1.07f);
+        TextView body=label(item.text,16,WHITE,false);
+        if(!item.user)ChatMarkdown.apply(body,item.text);
+        body.setMaxWidth(max);body.setLineSpacing(dp(3),1.07f);
         if(!item.user)body.setPadding(0,dp(4),0,0);
         tile.addView(body);
         View.OnLongClickListener actions=v->{messageActions(item.text);return true;};

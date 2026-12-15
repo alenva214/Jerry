@@ -34,3 +34,13 @@ java -cp "$cp" com.jerry.pet.PocketToolsTest
 
 javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/AirGestureGate.java tests/AirGestureGateTest.java
 java -cp "$cp" com.jerry.pet.AirGestureGateTest
+
+javac -cp "$cp" -d "$out" \
+ app/src/main/java/com/jerry/pet/NativeTextDocument.java tests/NativeTextDocumentTest.java \
+ app/src/main/java/com/jerry/pet/ExpenseAmount.java app/src/main/java/com/jerry/pet/IntakeDraft.java tests/LedgerIntakeTest.java \
+ app/src/main/java/com/jerry/pet/VoiceTranslation.java tests/VoiceTranslationTest.java \
+ app/src/main/java/com/jerry/pet/HomeLightRequest.java app/src/main/java/com/jerry/pet/ToolTransport.java tests/HomeLightRequestTest.java
+for test in NativeTextDocumentTest LedgerIntakeTest VoiceTranslationTest HomeLightRequestTest; do
+ java -cp "$cp" "com.jerry.pet.$test"
+done
+python3 tests/check-chat-markdown.py

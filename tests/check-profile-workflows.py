@@ -126,3 +126,18 @@ assert "GemmaBrain.ask(ProfileScope.pin(this)" in toolkit and "ProfileScope.Owne
 assert 'AirGesturePanel(c,workflowLive,screenshot)' in orb and 'requestScreen' in pet
 assert all(w not in gesture+panel for w in ("AudioRecord", "Camera2", "ACTION_CALL", "ScreenCaptureService", "OpenRouter"))
 print("Toolbox: visible one-shot sensor, native screen consent, Android file picker and pinned local translation")
+translator=body("VoiceTranslateActivity")
+home=body("HomeLightActivity")
+net=body("ToolTransport")
+watch=body("MotionWatchActivity")
+manifest=Path("app/src/main/AndroidManifest.xml").read_text()
+assert 'new VoiceLoop(context,null,null' in translator and 'if(!voice.isNetworkConnectionRequired()' in translator
+assert 'onPause(){foreground=false;clear(' in translator and 'GemmaBrain.ask(context,request,"",null)' in translator
+assert 'setPositiveButton("Send request"' in home and 'FLAG_SECURE' in home
+assert 'setInstanceFollowRedirects(false)' in net and '"https".equals(uri.getScheme())' in net
+assert 'TYPE_ACCELEROMETER' in watch and 'unregisterListener(this)' in watch
+assert all(word not in watch for word in ('MediaProjection','Camera','Telegram','HttpURLConnection'))
+for activity in ('NativeDocumentActivity','LocalUsageActivity','ExpenseActivity','IntakeInboxActivity','VoiceTranslateActivity','MotionWatchActivity','PublicInfoActivity','HomeLightActivity'):
+    assert 'android:name=".{}" android:exported="false"'.format(activity) in manifest
+    assert activity+'.launch(' in orb and activity+'.launch(' in body('ToolkitActivity')
+print("9.0 tools: private activities, dual entrypoints, no recorded translation or silent motion capture")

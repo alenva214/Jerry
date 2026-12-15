@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.CAMERA"/>
@@ -51,6 +52,14 @@
         <activity android:name=".ChatActivity" android:exported="false" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".CircleAskActivity" android:exported="false"/>
         <activity android:name=".RoutineActivity" android:exported="false"/>
+        <activity android:name=".NativeDocumentActivity" android:exported="false"/>
+        <activity android:name=".LocalUsageActivity" android:exported="false"/>
+        <activity android:name=".ExpenseActivity" android:exported="false"/>
+        <activity android:name=".IntakeInboxActivity" android:exported="false"/>
+        <activity android:name=".VoiceTranslateActivity" android:exported="false"/>
+        <activity android:name=".MotionWatchActivity" android:exported="false"/>
+        <activity android:name=".PublicInfoActivity" android:exported="false"/>
+        <activity android:name=".HomeLightActivity" android:exported="false"/>
         <activity android:name=".ToolkitActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".RoutineShortcutActivity" android:exported="true" android:excludeFromRecents="true"/>
         <activity android:name=".NativeClockActivity" android:exported="false" android:excludeFromRecents="true"/>
