@@ -260,6 +260,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void send(){
         String raw=composer.getText().toString().trim();
         if(OpenRouterCloud.looksCredential(raw)){notice("That looks like a secret. Use Dashboard → Cloud models.");return;}
+        if(AgentAndroidChat.enabled(this)){
+            if(image!=null||(isLive()&&ImageHold.hasImage(this))){notice(AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
+            sendLocal();return;
+        }
         if(MessageRoute.unavailableProvider(raw)){notice("Only OpenRouter Free is available for cloud replies. Nothing was sent.");return;}
         boolean attached=image!=null||(isLive()&&ImageHold.hasImage(this));
         MessageRoute.Decision decision=GraphMessageRouter.pick(raw,CloudKeyVault.canOffer(this,raw),attached);
@@ -399,11 +403,14 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn,boolean allowConsult){
         Context app=ProfileScope.pin(this);
         final int epoch=spokenEpoch;
+        final boolean agentPreview=AgentAndroidChat.enabled(app);
         BRAIN.execute(()->{
             try{
                 if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
                     FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
-                String answer=allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
+                if(agentPreview&&attached!=null){FAILURES.put(thread,AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
+                String answer=agentPreview?AgentAndroidChat.reply(app,question,earlier,
+                    ()->hasThread(app,thread)):allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
                     ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
                 ChatArchive.append(app,thread,false,answer.trim(),turn);

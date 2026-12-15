@@ -895,6 +895,11 @@ public final class PetService extends Service implements ProfileScope.Owner {
         if(OpenRouterCloud.looksCredential(raw)){
             nextArchiveTurn=null;hint("That looks like a secret. Enter API keys only in Dashboard → Cloud models.");return;
         }
+        if(AgentAndroidChat.enabled(this)){
+            if(ImageHold.hasImage(this)){nextArchiveTurn=null;hint(AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
+            if(!hasModel()){nextArchiveTurn=null;hint("Import Gemma 4 E2B first.");return;}
+            archiveRequest(raw);touch();askLocal(raw,null,typedCommand,true);return;
+        }
         if(MessageRoute.unavailableProvider(raw)){
             nextArchiveTurn=null;hint("Only OpenRouter Free is available for cloud replies. Nothing was sent.");return;
         }
@@ -1065,7 +1070,8 @@ public final class PetService extends Service implements ProfileScope.Owner {
         });
     }
     private void askLocal(String question,Bitmap image){askLocal(question,image,typedCommand);}
-    private void askLocal(String question,Bitmap image,boolean textOnly){
+    private void askLocal(String question,Bitmap image,boolean textOnly){askLocal(question,image,textOnly,false);}
+    private void askLocal(String question,Bitmap image,boolean textOnly,boolean agentPreview){
         final String chatId=overlayChat;
         thinking=true;
         if(miniChat!=null)miniChat.busy(true);
@@ -1075,7 +1081,9 @@ public final class PetService extends Service implements ProfileScope.Owner {
         final long imageVersion=ImageHold.version(PetService.this);
         brain.execute(()->{
             try{
-                String answer=CompanionConsultation.reply(scope,question,earlier,image,
+                String answer=agentPreview?AgentAndroidChat.reply(scope,question,earlier,
+                    ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked()):
+                    CompanionConsultation.reply(scope,question,earlier,image,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!ImageHold.hasImage(scope));
                 post(()->{
                     thinking=false;if(miniChat!=null)miniChat.busy(false);
