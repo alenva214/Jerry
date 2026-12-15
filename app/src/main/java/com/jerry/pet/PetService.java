@@ -810,6 +810,9 @@ public final class PetService extends Service implements ProfileScope.Owner {
                 hint(message);
             });
             final String workflowChat=overlayChat;
+            panel.enablePocketTools(raw->{
+                if(!isGuideLocked()&&Objects.equals(workflowChat,overlayChat))handleTyped(raw);
+            });
             panel.enableCallReview(contact->Objects.equals(workflowChat,overlayChat)&&openContactReview(contact));
             panel.enableWorkflows(()->visible&&!closed&&!isGuideLocked()&&Objects.equals(workflowChat,overlayChat),
                 (request,done)->{
@@ -908,6 +911,8 @@ public final class PetService extends Service implements ProfileScope.Owner {
         if(memory!=null){nextArchiveTurn=null;deliverMemory(memory);return;}
         archiveRequest(raw);
         touch();
+        PocketTools tool=PocketTools.parse(raw);
+        if(tool!=null&&tool.kind==PocketTools.Kind.STATUS){reply(PhoneStatus.read(this));return;}
         if(NativeClockCommand.parse(raw)!=null){
             try{startActivity(NativeClockActivity.launch(this,raw));}
             catch(RuntimeException e){hint("Open the phone Clock action in the Dashboard.");}

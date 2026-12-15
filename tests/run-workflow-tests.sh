@@ -28,3 +28,6 @@ python3 tests/check-profile-workflows.py
 
 java -cp "$cp" com.jerry.pet.OpenRouterCloudTest
 java -cp "$cp" com.jerry.pet.OpenRouterCatalogTest
+
+javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/PocketTools.java tests/PocketToolsTest.java
+java -cp "$cp" com.jerry.pet.PocketToolsTest

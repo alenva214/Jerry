@@ -242,6 +242,13 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 "OpenRouter couldn’t use that request. Check your key and send a text-only question without private details.");
             return;
         }
+        PocketTools tool=PocketTools.parse(raw);
+        if(tool!=null&&tool.kind==PocketTools.Kind.STATUS){
+            if(!reserve(id))return;
+            try{ChatArchive.append(this,id,true,raw);ChatArchive.append(this,id,false,PhoneStatus.read(this));composer.setText("");render(true);}
+            finally{BUSY.remove(id);}
+            return;
+        }
         sendLocal();
     }
     private void offerWorkflow(String raw,MessageRoute.Decision decision){

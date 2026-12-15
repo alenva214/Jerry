@@ -66,7 +66,7 @@ print("Orb routine removal: confirm, scope by ID, preserve running timers")
 consult=body("CompanionConsultation")
 assert "CompanionConsultation.reply(scope,question,earlier,image" in pet
 assert "CompanionConsultation.reply(app,question,earlier,attached" in full
-assert 'if(image!=null)return GemmaBrain.ask(' in consult
+assert 'if(image!=null||PocketTools.parse(question)!=null||PocketTools.translationCommand(question))return GemmaBrain.ask(' in consult
 assert 'ProfileScope.prefs(scope).getBoolean(CloudKeyVault.AUTOMATIC,false)' in consult
 assert 'OpenRouterCloud.send(CloudKeyVault.load(scope),text,false)' in consult
 assert 'lock!=null&&!lock.isKeyguardLocked()' in consult
@@ -100,3 +100,15 @@ print("Orb call form: validates recipient, reuses native review and has no direc
 assert "CompanionConsultation.polishCloud(scope,text,result)" in full
 assert "CompanionConsultation.polishCloud(scope,exactText,result)" in pet
 assert "[Cloud · " not in full and "[Cloud · " not in pet
+
+
+pocket=body("PocketTools")
+status=body("PhoneStatus")
+assert "PocketTools.parse(question)" in gemma
+assert 'new Content.Text(tool.text)' in gemma and 'Collections.emptyList(),tool.prompt()' in gemma
+assert "if(image==null)return" in gemma
+assert "registerReceiver(null" in status and "StatFs" in status and "getCurrentThermalStatus" in status
+assert all(w not in status for w in ("OpenRouterCloud", "ACTION_CALL", "SharedPreferences", "sendBroadcast"))
+assert "PhoneStatus.read(this)" in pet and "PhoneStatus.read(this)" in full
+assert '"Solve or read current image"' in orb and "ImageHold.hasImage(c)" in orb
+print("Pocket tools: scoped offline inference and on-demand native telemetry")

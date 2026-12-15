@@ -1,5 +1,10 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.3.5: Offline tools from the PrivateAgent feature audit
+
+From the floating Tools menu, open **Phone status**, **Translate on this phone**, or **Solve or read current image** after choosing an image. Phone status does not need a model. Translation and image presets use installed Gemma locally. See the [upstream feature audit](docs/privateagent-port-audit.md) for what is already covered, deferred, or deliberately not imported.
+
+
 ## Friday 8.3.2: Call review from the floating companion
 
 Open **Tools → Call a contact or number**, enter a saved name or an ordinary phone number, then choose **Review recipient**. Friday hands off to the existing call review; entering a value never starts a call. The new entry point uses no additional permissions or cloud services.

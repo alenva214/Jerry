@@ -8,7 +8,7 @@ import java.util.function.BooleanSupplier;
 
 final class CompanionConsultation {
     static String reply(Context scope,String question,String history,Bitmap image,BooleanSupplier stillCurrent)throws IOException {
-        if(image!=null)return GemmaBrain.ask(scope,question,history,image);
+        if(image!=null||PocketTools.parse(question)!=null||PocketTools.translationCommand(question))return GemmaBrain.ask(scope,question,history,image);
         return GraphConsultation.run(question,()->{
             KeyguardManager lock=scope.getSystemService(KeyguardManager.class);
             return lock!=null&&!lock.isKeyguardLocked()&&stillCurrent.getAsBoolean()&&

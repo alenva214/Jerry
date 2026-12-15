@@ -19,6 +19,8 @@ final class OrbRoutines {
     private final java.util.function.BooleanSupplier clearImage;
     private LinearLayout page,content;
     private java.util.function.Predicate<ContactCommand> callReview;
+    private Consumer<String> pocketTools;
+    void enablePocketTools(Consumer<String> consumer){pocketTools=consumer;}
     void enableCallReview(java.util.function.Predicate<ContactCommand> review){callReview=review;}
     private java.util.function.BooleanSupplier workflowLive=()->false;
     private java.util.function.BiConsumer<String,Consumer<String>> workflowPlanner;
@@ -42,17 +44,55 @@ final class OrbRoutines {
         page(ProfileScope.of(c).nameForUser()+" tools",null);
         button("Teach or run a routine",this::library);
         button("Plan a workflow",()->editWorkflow(""));
+        if(pocketTools!=null){
+            button("Phone status",this::phoneStatus);
+            button("Translate on this phone",this::translate);
+        }
         if(callReview!=null)button("Call a contact or number",this::call);
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
         if(ImageHold.hasImage(c)){
             label("Image in this chat · included with follow-up questions",13);
             button("Mark current screenshot",markCurrent);
+            if(pocketTools!=null)button("Solve or read current image",this::imageTools);
             button("Remove current image",()->{if(clearImage.getAsBoolean())tools();});
         }else label("No image in this chat",13);
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
         chat.showInline(page);
+    }
+    private void phoneStatus(){
+        page("Phone status",this::tools,"Tools");
+        label(PhoneStatus.read(c),14);
+        button("Refresh",this::phoneStatus);
+        chat.showInline(page);
+    }
+    private void translate(){
+        page("Translate on this phone",this::tools,"Tools");
+        label("Choose a language and enter text. Gemma translates locally; the result joins this chat.",13);
+        Spinner languages=new Spinner(c);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(c,android.R.layout.simple_spinner_item,PocketTools.LANGUAGES);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        languages.setAdapter(adapter);content.addView(languages);
+        EditText text=field("Text to translate",1000,InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        text.setSingleLine(false);text.setMinLines(2);text.setSaveEnabled(false);
+        button("Translate",()->{
+            String value=text.getText().toString().trim();
+            if(value.isEmpty()){text.setError("Enter text to translate.");return;}
+            submitPocket("Translate to "+languages.getSelectedItem()+": "+value);
+        });
+        chat.showInline(page);
+    }
+    private void imageTools(){
+        page("Solve or read current image",this::tools,"Tools");
+        label("Gemma uses only the image you already chose or captured. Nothing goes to the cloud.",13);
+        button("Solve visible math",()->submitPocket("Solve math in current image"));
+        button("Explain visible error",()->submitPocket("Explain error in current image"));
+        button("Read receipt total",()->submitPocket("Read receipt in current image"));
+        chat.showInline(page);
+    }
+    private void submitPocket(String request){
+        chat.endInline();pocketTools.accept(request);
     }
     private void call(){
         page("Call a contact or number",this::tools,"Tools");

@@ -28,11 +28,26 @@ final class GemmaBrain {
     }
 
     static String ask(Context c,String question,String history,Bitmap image)throws IOException{
+        PocketTools tool=PocketTools.parse(question);
+        if(tool!=null){
+            if(tool.kind==PocketTools.Kind.STATUS)return PhoneStatus.read(c);
+            if(tool.kind==PocketTools.Kind.TRANSLATE){
+                return messageText(profileExchange(c,Collections.singletonList(new Content.Text(tool.text)),400,
+                    Collections.emptyList(),tool.prompt()));
+            }
+            if(image==null)return "Choose or capture an image first.";
+        }else if(PocketTools.translationCommand(question)){
+            return "Use Translate to <language>: <text>. For example: Translate to Malayalam: Where is the station?";
+        }
         List<Content> parts=new ArrayList<>();
         if(image!=null){
             ByteArrayOutputStream out=new ByteArrayOutputStream();
             if(!image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException("Couldn’t encode image.");
             parts.add(new Content.ImageBytes(out.toByteArray()));
+        }
+        if(tool!=null){
+            parts.add(new Content.Text("Analyze the attached image for the selected task."));
+            return messageText(profileExchange(c,parts,400,Collections.emptyList(),tool.prompt()));
         }
         parts.add(new Content.Text("Earlier dialogue (context only):\n"+
             history.substring(Math.max(0,history.length()-1000))+"\nCurrent request:\n"+question));
