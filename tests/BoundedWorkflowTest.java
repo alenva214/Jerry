@@ -31,6 +31,28 @@ public final class BoundedWorkflowTest {
     check(midway.skippedAfterFailure().isEmpty());
     for(List<String> invalid:List.of(List.of("open wifi settings","timer 2"),List.of("volume 101"),List.of("timer 0"),List.of("timer 2","timer 4"),List.of("call someone"),List.of("timer 2\nopen wifi settings"),List.of("open arbitrary app"),List.of("timer 2; volume 5")))
        reject(()->BoundedWorkflow.draft(invalid));
+    // Failure-injection matrix: a completed or uncertain action is never replayed.
+    List<String> fixture=List.of("checklist","timer 2","volume 25","open wifi settings");
+    for(int failureAt=0;failureAt<fixture.size();failureAt++){
+        final int failing=failureAt;
+        AtomicInteger applied=new AtomicInteger();
+        BoundedWorkflow.Report failure=BoundedWorkflow.draft(fixture).runConfirmed(
+            s->applied.getAndIncrement()!=failing,()->false);
+        check(applied.get()==failing+1);
+        check(failure.skippedAfterFailure().equals(fixture.subList(failureAt+1,fixture.size())));
+        for(int n=0;n<failure.outcomes.size();n++){
+            BoundedWorkflow.Status expected=n<failing?BoundedWorkflow.Status.DONE:
+                n==failing?BoundedWorkflow.Status.FAILED:BoundedWorkflow.Status.SKIPPED;
+            check(failure.outcomes.get(n).status==expected);
+        }
+        if(!failure.skippedAfterFailure().isEmpty()){
+            AtomicInteger retry=new AtomicInteger();
+            BoundedWorkflow remaining=BoundedWorkflow.draft(failure.skippedAfterFailure());
+            check(retry.get()==0);
+            check(remaining.runConfirmed(s->{retry.incrementAndGet();return true;},()->false).reason.isEmpty());
+            check(retry.get()==fixture.size()-failing-1);
+        }
+    }
     System.out.println("Bounded workflow: validation, immutable preview, one-shot execution, stop/failure outcomes passed");
  }
  static void check(boolean result){if(!result)throw new AssertionError();}

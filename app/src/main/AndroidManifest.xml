@@ -66,6 +66,7 @@
         <activity android:name=".MotionWatchActivity" android:exported="false"/>
         <activity android:name=".PublicInfoActivity" android:exported="false"/>
         <activity android:name=".HomeLightActivity" android:exported="false"/>
+        <activity android:name=".AgentReadinessActivity" android:exported="false"/>
         <activity android:name=".WorkflowTimelineActivity" android:exported="false"/>
         <activity android:name=".ToolkitActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".RoutineShortcutActivity" android:exported="true" android:excludeFromRecents="true"/>

@@ -43,6 +43,7 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
         button("Open chat",()->startActivity(ChatActivity.launch(this)));
         button("Task queue",()->startActivity(BrainDumpActivity.launch(this)));
         button("Task activity",()->startActivity(WorkflowTimelineActivity.launch(this)));
+        button("Agent readiness",()->startActivity(AgentReadinessActivity.launch(this)));
         button("Teach or run a routine",()->startActivity(RoutineActivity.launch(this,null)));
         button("Choose or share an image",()->startActivity(SharedImageActivity.launchDrop(this)));
         button("Take a photo and ask",()->startActivity(CameraAskActivity.launch(this)));

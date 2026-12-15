@@ -24,7 +24,7 @@ final class WorkflowAndroid {
         for(BoundedWorkflow.Outcome outcome:run.outcomes){
             boolean panel=outcome.step.kind.leavesApp();
             report.append("\n").append(outcome.status==BoundedWorkflow.Status.DONE?
-                panel?"Opened: ":"Done: ":outcome.status==BoundedWorkflow.Status.FAILED?"Couldn’t complete: ":"Skipped: ")
+                panel?"Launch requested: ":"Done: ":outcome.status==BoundedWorkflow.Status.FAILED?"Couldn’t complete: ":"Skipped: ")
                 .append(outcome.step.label());
         }
         return new Execution(report.toString(),run.skippedAfterFailure());
@@ -39,15 +39,54 @@ final class WorkflowAndroid {
                     detail.accept(lines.isEmpty()?"Checklist is empty.":String.join(" · ",lines));return true;
                 }catch(org.json.JSONException e){return false;}
             case TIMER:
-                return TimerBell.set(c,"Workflow",step.amount*60,false,false);
+                return setTimer(c,step.amount,live,detail);
             case VOLUME:
                 return setVolume(c,step.amount,live,detail);
             case WIFI:case BLUETOOTH:case DISPLAY:
                 String action=step.kind==BoundedWorkflow.Kind.WIFI?android.provider.Settings.ACTION_WIFI_SETTINGS:
                     step.kind==BoundedWorkflow.Kind.BLUETOOTH?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:
                     android.provider.Settings.ACTION_DISPLAY_SETTINGS;
-                c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));return true;
+                if(!live.getAsBoolean())return false;
+                try{
+                    c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return true; // A successful API call does not prove the panel became visible.
+                }catch(RuntimeException unavailable){
+                    detail.accept("Android could not launch that settings panel. Open it manually if needed.");
+                    return false;
+                }
             default:return false;
+        }
+    }
+    private static boolean setTimer(Context c,int minutes,BooleanSupplier live,Consumer<String> detail){
+        final String name="Workflow";
+        Context scope=ProfileScope.pin(c);
+        long duration=minutes*60_000L;
+        try{
+            TimerBook.Entry existing=TimerBook.lookup(TimerBell.read(scope),name);
+            if(existing!=null&&existing.due>android.os.SystemClock.elapsedRealtime()){
+                detail.accept("A Workflow timer is already running. Ask “List my timers” or cancel it before trying again.");
+                return false;
+            }
+            if(!live.getAsBoolean())return false;
+            long before=android.os.SystemClock.elapsedRealtime();
+            if(!TimerBell.set(scope,name,minutes*60,false,false)){
+                TimerBook.Entry current=TimerBook.lookup(TimerBell.read(scope),name);
+                detail.accept(current!=null&&current.due>android.os.SystemClock.elapsedRealtime()?
+                    "A Workflow timer is already running. No second timer was started.":
+                    "The timer couldn’t be saved. Ask “List my timers” to check for an existing timer or a full timer list.");
+                return false;
+            }
+            TimerBook.Entry saved=TimerBook.lookup(TimerBell.read(scope),name);
+            long after=android.os.SystemClock.elapsedRealtime();
+            if(saved==null||saved.focus||saved.reminder||saved.due<before+duration||saved.due>after+duration||saved.due<=after){
+                detail.accept("Couldn’t confirm the countdown. Ask “List my timers” before starting it again.");
+                return false;
+            }
+            detail.accept("Confirmed the assistant countdown. Ask “List my timers” to check the remaining time.");
+            return true;
+        }catch(RuntimeException unavailable){
+            detail.accept("Timer setup or verification failed. It may already be listed. Ask “List my timers” before trying again.");
+            return false;
         }
     }
     private static boolean setVolume(Context c,int requested,BooleanSupplier live,Consumer<String> detail){

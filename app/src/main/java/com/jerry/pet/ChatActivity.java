@@ -288,13 +288,49 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             .setMessage(String.join("\n",plan.preview()))
             .setNegativeButton("Edit message",null)
             .setPositiveButton("Run reviewed workflow",(dlg,w)->{
-                if(!reviewMatches(thread,raw)||!reserve(thread))return;
+                if(!workflowReviewLive(thread,raw)||!reserve(thread))return;
                 try{
                     ChatArchive.append(this,thread,true,raw);
                     composer.setText("");hideKeyboard();
-                    ChatArchive.append(this,thread,false,WorkflowAndroid.execute(this,plan,
-                         ()->reviewMatches(thread,"")&&!isFinishing()&&!isDestroyed()));
-                    render(true);
+                    runConfirmedWorkflow(thread,plan);
+                }finally{BUSY.remove(thread);}
+            }).show();
+    }
+    private boolean workflowReviewLive(String thread,String expected){
+        android.app.KeyguardManager lock=getSystemService(android.app.KeyguardManager.class);
+        return foregroundSpeech&&lock!=null&&!lock.isKeyguardLocked()&&reviewMatches(thread,expected)&&contains(thread);
+    }
+    private void runConfirmedWorkflow(String thread,BoundedWorkflow plan){
+        WorkflowAndroid.Execution execution=WorkflowAndroid.executeWithRecovery(this,plan,
+            ()->workflowReviewLive(thread,""));
+        ChatArchive.append(this,thread,false,execution.text);
+        render(true);
+        if(!execution.skipped.isEmpty()){
+            List<String> skipped=Collections.unmodifiableList(new ArrayList<>(execution.skipped));
+            // Wait until the original confirmation dialog has dismissed; never start a recovery here.
+            ui.post(()->{
+                if(!workflowReviewLive(thread,"")||busy())return;
+                new AlertDialog.Builder(this).setTitle("Workflow stopped")
+                    .setMessage("You can review the skipped steps separately. The earlier steps will not be repeated.")
+                    .setNegativeButton("Done",null)
+                    .setPositiveButton("Review skipped steps",(dialog,which)->ui.post(()->reviewSkippedWorkflow(thread,skipped)))
+                    .show();
+            });
+        }
+    }
+    private void reviewSkippedWorkflow(String thread,List<String> skipped){
+        if(!workflowReviewLive(thread,"")||busy())return;
+        final BoundedWorkflow remaining;
+        try{remaining=BoundedWorkflow.draft(skipped);}
+        catch(IllegalArgumentException e){notice("Those skipped steps cannot be run separately. Nothing ran.");return;}
+        new AlertDialog.Builder(this).setTitle("Review skipped steps")
+            .setMessage(String.join("\n",remaining.preview()))
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Run these steps",(dialog,which)->{
+                if(!workflowReviewLive(thread,"")||!reserve(thread))return;
+                try{
+                    ChatArchive.append(this,thread,true,"Run the reviewed skipped steps");
+                    runConfirmedWorkflow(thread,remaining);
                 }finally{BUSY.remove(thread);}
             }).show();
     }
