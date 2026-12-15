@@ -8,3 +8,5 @@ Run `mvn -B -f tests/v12-adk-host/pom.xml compile exec:java` on JDK 21. This sta
 - Gemma may request a bounded read-only specialist or delegate an eligible reasoning task to configured OpenRouter Free when automatic cloud is enabled. OpenRouter can do the reasoning heavy lifting, not operate Android or authorize actions. Report fallback honestly when it is unavailable.
 - The final reply comes from observed tool results and the model's answer, never raw plans. Do not replay uncertain side effects. A receipt is not itself authorization.
 - No Android path, real Gemma, actual OpenRouter call or tested phone upgrade is provided by this fixture. Do not label this proof or any incidental Android build as a v12 release.
+
+The final-output fixture renders only the controller’s final text, excluding structured tool calls, tool results, child events, and thought-marked parts. Screenshot is an Android acceptance fixture, not a host feature: require native MediaProjection consent, report captured only after receiving a valid bitmap, never send the image to a cloud model, and test consent denial in all three entry points.

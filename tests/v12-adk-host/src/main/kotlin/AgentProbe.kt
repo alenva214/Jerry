@@ -48,7 +48,10 @@ fun main() = runBlocking {
                 2 -> {
                     val replies = request.contents.flatMap { it.parts }.mapNotNull { it.functionResponse }
                     check(replies.any { it.name == "verify_result" && it.response.toString().contains(evidence) })
-                    model(Part(text = finalText))
+                    LlmResponse(content = Content(role = Role.MODEL, parts = listOf(
+                        Part(text = "private draft", thought = true),
+                        Part(text = finalText)
+                    )))
                 }
                 else -> error("The parent loop did not stop")
             }
@@ -65,6 +68,8 @@ fun main() = runBlocking {
         }
     }
     check(parentCalls == 2 && childCalls == 1)
-    check(events.any { it.content?.parts?.any { p -> p.text == finalText } == true })
+    val userOutput = events.filter { it.author == parent.name && it.isFinalResponse }
+        .mapNotNull { it.content?.text()?.takeIf(String::isNotBlank) }
+    check(userOutput == listOf(finalText)) { "Only the polished parent reply may reach chat" }
     println("ADK host proof passed: parent → specialist → tool result → parent answer.")
 }
