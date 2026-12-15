@@ -17,6 +17,9 @@ def prepareWakePilotAssets = tasks.register('prepareWakePilotAssets', Exec) {
 android {
     // ADK's transitives ship JVM JAR indexes irrelevant to Android's DEX class loader.
     packaging.resources.excludes.add('META-INF/INDEX.LIST')
+    // Retain upstream notices instead of dropping duplicate third-party metadata.
+    packaging.resources.merges.addAll(['META-INF/DEPENDENCIES', 'META-INF/LICENSE', 'META-INF/LICENSE.txt',
+        'META-INF/NOTICE', 'META-INF/NOTICE.txt'])
     namespace 'com.jerry.pet'
     compileSdkVersion "android-37.0"
     compileOptions {
