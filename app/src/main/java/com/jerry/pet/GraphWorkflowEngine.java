@@ -18,7 +18,7 @@ final class GraphWorkflowEngine {
     private static final String GATE="check_current_session", ACTION="run_reviewed_step", REPORT="finish_report";
     private GraphWorkflowEngine(){}
 
-    static BoundedWorkflow.Report run(List<BoundedWorkflow.Step> steps,BoundedWorkflow.Action actions,
+    static BoundedWorkflow.Report run(List<BoundedWorkflow.Step> steps,BoundedWorkflow.EvidenceAction actions,
                                       BooleanSupplier cancelled) {
         // Only an index and status enter the graph state. No serializer or checkpoint gets tools,
         // profile data or approvals. Completed outcomes stay here for partial-failure reporting.
@@ -40,13 +40,16 @@ final class GraphWorkflowEngine {
                     if(index!=outcomes.size()||index<0||index>=steps.size())
                         return Collections.singletonMap(STOP,ENGINE_ERROR);
                     BoundedWorkflow.Step step=steps.get(index);
-                    boolean ok;
-                    try{ok=actions.perform(step);}
-                    catch(RuntimeException failure){ok=false;}
-                    outcomes.add(new BoundedWorkflow.Outcome(step,ok?BoundedWorkflow.Status.DONE:BoundedWorkflow.Status.FAILED));
+                    BoundedWorkflow.Status status;
+                    try{status=actions.perform(step);}
+                    catch(RuntimeException failure){status=BoundedWorkflow.Status.UNVERIFIED;}
+                    if(status==null)status=BoundedWorkflow.Status.UNVERIFIED;
+                    outcomes.add(new BoundedWorkflow.Outcome(step,status));
                     Map<String,Object> update=new HashMap<>();
                     update.put(NEXT,index+1);
-                    if(!ok)update.put(STOP,FAILED);
+                    if(status==BoundedWorkflow.Status.FAILED)update.put(STOP,FAILED);
+                    if(status==BoundedWorkflow.Status.UNVERIFIED)update.put(STOP,"effect not verified");
+                    if(status==BoundedWorkflow.Status.SKIPPED)update.put(STOP,CANCELLED);
                     return update;
                 }))
                 .addNode(REPORT,node_async(state->Collections.singletonMap("finished",true)))

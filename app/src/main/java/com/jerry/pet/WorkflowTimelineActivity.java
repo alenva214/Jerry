@@ -105,7 +105,7 @@ public final class WorkflowTimelineActivity extends Activity implements ProfileS
                 BoundedWorkflow.Kind kind=BoundedWorkflow.Kind.valueOf(step.optString("kind"));
                 BoundedWorkflow.Status outcome=BoundedWorkflow.Status.valueOf(step.optString("status"));
                 if(summary.length()>0)summary.append('\n');
-                summary.append(outcome==BoundedWorkflow.Status.FAILED?"Failed: ":outcome==BoundedWorkflow.Status.SKIPPED?"Skipped: ":kind.leavesApp()?"Launch requested: ":"Done: ").append(kind.label);
+                summary.append(outcome.label(kind)).append(kind.label);
             }catch(IllegalArgumentException bad){/* Never echo unrecognized stored content. */}
         }
         return summary.toString();

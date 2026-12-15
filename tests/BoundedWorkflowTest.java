@@ -53,6 +53,32 @@ public final class BoundedWorkflowTest {
             check(retry.get()==fixture.size()-failing-1);
         }
     }
+    for(int stopAt=0;stopAt<fixture.size();stopAt++){
+        final int stop=stopAt;
+        for(BoundedWorkflow.Status uncertain:List.of(BoundedWorkflow.Status.UNVERIFIED,BoundedWorkflow.Status.SKIPPED)){
+            AtomicInteger attempts=new AtomicInteger();
+            BoundedWorkflow failed=BoundedWorkflow.draft(fixture);
+            BoundedWorkflow.Report result=failed.runConfirmedWithEvidence(
+                step->attempts.getAndIncrement()==stop?uncertain:BoundedWorkflow.Status.DONE,()->false);
+            check(attempts.get()==stop+1&&result.outcomes.get(stop).status==uncertain);
+            check(result.reason.equals(uncertain==BoundedWorkflow.Status.SKIPPED?"cancelled":"effect not verified"));
+            check(result.skippedAfterFailure().isEmpty());
+            for(int n=stop+1;n<fixture.size();n++)check(result.outcomes.get(n).status==BoundedWorkflow.Status.SKIPPED);
+            reject(()->failed.runConfirmedWithEvidence(step->BoundedWorkflow.Status.DONE,()->false));
+        }
+    }
+    BoundedWorkflow.Report handoff=BoundedWorkflow.draft(fixture).runConfirmedWithEvidence(
+        step->step.kind.leavesApp()?BoundedWorkflow.Status.HANDOFF:BoundedWorkflow.Status.DONE,()->false);
+    check(handoff.reason.isEmpty()&&handoff.outcomes.get(3).status==BoundedWorkflow.Status.HANDOFF);
+    check(BoundedWorkflow.Status.HANDOFF.label(BoundedWorkflow.Kind.WIFI).equals("Launch requested: "));
+    check(BoundedWorkflow.Status.DONE.label(BoundedWorkflow.Kind.WIFI).equals("Launch requested: "));
+    check(BoundedWorkflow.Status.UNVERIFIED.label(BoundedWorkflow.Kind.TIMER).equals("Couldn’t verify: "));
+    AtomicInteger failedAttempts=new AtomicInteger();
+    BoundedWorkflow.Report thrown=BoundedWorkflow.draft(fixture).runConfirmedWithEvidence(step->{
+        failedAttempts.incrementAndGet();throw new IllegalStateException("possibly acted");
+    },()->false);
+    check(failedAttempts.get()==1&&thrown.outcomes.get(0).status==BoundedWorkflow.Status.UNVERIFIED
+        &&thrown.skippedAfterFailure().isEmpty());
     System.out.println("Bounded workflow: validation, immutable preview, one-shot execution, stop/failure outcomes passed");
  }
  static void check(boolean result){if(!result)throw new AssertionError();}

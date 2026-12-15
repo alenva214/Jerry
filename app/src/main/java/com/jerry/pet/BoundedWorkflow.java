@@ -14,7 +14,18 @@ final class BoundedWorkflow {
         Kind(String label){this.label=label;}
         boolean leavesApp(){return this==WIFI||this==BLUETOOTH||this==DISPLAY;}
     }
-    enum Status { SKIPPED, DONE, FAILED }
+    enum Status {
+        SKIPPED, DONE, FAILED, HANDOFF, UNVERIFIED;
+        String label(Kind kind){
+            switch(this){
+                case DONE: return kind.leavesApp()?"Launch requested: ":"Verified: ";
+                case HANDOFF: return "Launch requested: ";
+                case FAILED: return "Couldn’t complete: ";
+                case UNVERIFIED: return "Couldn’t verify: ";
+                default: return "Skipped: ";
+            }
+        }
+    }
     static final class Step {
         final Kind kind;
         final int amount;
@@ -40,6 +51,7 @@ final class BoundedWorkflow {
         /** True only once the action completes, or Android accepts a visible panel launch. */
         boolean perform(Step step);
     }
+    interface EvidenceAction { Status perform(Step step); }
     static final class Outcome {
         final Step step; final Status status;
         Outcome(Step step,Status status){this.step=step;this.status=status;}
@@ -109,6 +121,10 @@ final class BoundedWorkflow {
     }
     /** Call only from the positive button of the matching immutable plan's preview. */
     Report runConfirmed(Action action,BooleanSupplier cancelled){
+        Objects.requireNonNull(action);
+        return runConfirmedWithEvidence(step->action.perform(step)?Status.DONE:Status.FAILED,cancelled);
+    }
+    Report runConfirmedWithEvidence(EvidenceAction action,BooleanSupplier cancelled){
         Objects.requireNonNull(action);Objects.requireNonNull(cancelled);
         if(!consumed.compareAndSet(false,true))throw new IllegalStateException("Plan already used; review again.");
         return GraphWorkflowEngine.run(steps,action,cancelled);
