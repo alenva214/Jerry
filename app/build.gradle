@@ -47,6 +47,6 @@ dependencies {
 }
 android.sourceSets.main.java.exclude '**/AssistActivity.java', '**/AiClient.java'
 
-android.sourceSets.main.assets.srcDir(wakeAssets)
-android.sourceSets.main.assets.srcDir(fridayAssets)
+android.sourceSets.main.assets.srcDir(wakeAssets.get().asFile)
+android.sourceSets.main.assets.srcDir(fridayAssets.get().asFile)
 tasks.named('preBuild').configure { dependsOn(prepareWakePilotAssets, prepareFridayWakeAssets) }
