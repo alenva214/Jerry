@@ -1,5 +1,12 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.3.6: Air gestures and a grouped toolbox
+
+Open **Tools → Air gestures** from the orb or **Dashboard → Toolbox** in the app. Test the proximity sensor without taking action, or arm a hover for play/pause or a double wave for next track. The orb also offers a double wave that opens Android’s screenshot consent screen. Each mode runs once, expires after 45 seconds, and stops on exit or lock. Phones without a usable sensor show an explanation.
+
+The in-app toolbox groups chat, routines, images, diagnostics, local translation, text export through Android Save As, and permission status. The orb has matching tool groups; it opens the full toolbox for files and permissions. Friday's white robot and the current Jarvis appearance are unchanged.
+
+
 ## Friday 8.3.5: Offline tools from the PrivateAgent feature audit
 
 From the floating Tools menu, open **Phone status**, **Translate on this phone**, or **Solve or read current image** after choosing an image. Phone status does not need a model. Translation and image presets use installed Gemma locally. See the [upstream feature audit](docs/privateagent-port-audit.md) for what is already covered, deferred, or deliberately not imported.

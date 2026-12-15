@@ -13,9 +13,9 @@ Source: [AbuZar-Ansarii/Jarvis](https://github.com/AbuZar-Ansarii/Jarvis/tree/c1
 | Brain dump, task decoupling, workflow, routine and skill memory | Existing bounded supervisor, reviewed planner/routines, editable steps and failure-stop. Future: reviewed checklist drafts and a visible task queue. No parallel consequential actions by default. |
 | Wi-Fi/Bluetooth/brightness, flashlight, volume, calendar/reminder | Existing safe built-in controls or Android-native panels and editors. Not all upstream hardware controls are in Friday. |
 | Message drafting, inbox/email/SMS triage | Existing review/share draft; no notification listener or blanket SMS access. Future: selectively shared messages only. |
-| File manager | Existing Android picker/share/export groundwork. Future: explicit system file picker and Save As. No blanket storage access or arbitrary deletion. |
+| File manager | Existing Android picker/share/export groundwork. Added explicit Save As for user-entered text; general file browsing and editing remain separate. No blanket storage access or arbitrary deletion. |
 | HUD Chat, streaming/SSE, Markdown and syntax highlighting | Existing local and free-cloud chat with Gemma final replies. Streaming only after final-answer separation, and richer formatting remain candidates. |
-| Air gestures, sound radar, proactive voice and always-on continuation | Existing opt-in local wake with a visible Stop button. Consider foreground calibration/one selected media gesture at a time; no background auto-recording or unreviewed screenshots. |
+| Air gestures, sound radar, proactive voice and always-on continuation | Existing opt-in local wake with a visible Stop button. Added foreground calibration and one-shot proximity gestures for media plus the existing Android screenshot consent. No new background microphone or left/right inference from a binary sensor. |
 | Observe/think/act, global accessibility reading, form filling, recovery and macro recorder | Existing screen guidance, explicitly reviewed one-point action and fixed-action workflows. No unrestricted app inspection, hidden recordings, silent system-dialog dismissal or unattended replay. |
 | Hermes auto-evolution, self-synthesized user memory and rules | Existing pinned rules, explicit memory and reviewed routine saving. Do not let a model rewrite its own permissions or silently memorialize conversations. |
 | Network audit, port sweeps and camera detection | Not imported. Privacy-preserving connected-network status could be evaluated separately; no automatic probing. |
@@ -23,4 +23,4 @@ Source: [AbuZar-Ansarii/Jarvis](https://github.com/AbuZar-Ansarii/Jarvis/tree/c1
 | Airspace radar, satellite passes, traffic, sports, news and web | Not present; external network/location sources and quotas require individual validation. No undisclosed location collection. |
 | Finance tracking, app usage monitoring, smart-home scenes | Not present; possible opt-in scoped integrations, no external credentials or device authority added. |
 | Studio neural Edge TTS and arbitrary AI providers | Existing native offline TTS and free-only OpenRouter, with Gemma as the base. No unofficial voice endpoints, opaque upload/caches, or paid provider fallback. |
-| Permissions/settings integrations | Existing settings sections. New local tools require no added permission. |
+| Permissions/settings integrations | Existing settings sections. Added a toolbox permission summary and Android app-settings link. New local tools require no added permission. |

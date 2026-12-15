@@ -20,6 +20,8 @@ final class OrbRoutines {
     private LinearLayout page,content;
     private java.util.function.Predicate<ContactCommand> callReview;
     private Consumer<String> pocketTools;
+    private Runnable toolkit;
+    void enableToolkit(Runnable action){toolkit=action;}
     void enablePocketTools(Consumer<String> consumer){pocketTools=consumer;}
     void enableCallReview(java.util.function.Predicate<ContactCommand> review){callReview=review;}
     private java.util.function.BooleanSupplier workflowLive=()->false;
@@ -42,13 +44,17 @@ final class OrbRoutines {
     }
     void tools(){
         page(ProfileScope.of(c).nameForUser()+" tools",null);
+        card("Tasks and calls");
         button("Teach or run a routine",this::library);
         button("Plan a workflow",()->editWorkflow(""));
+        if(callReview!=null)button("Call a contact or number",this::call);
+        card("Phone and air gestures");
         if(pocketTools!=null){
             button("Phone status",this::phoneStatus);
-            button("Translate on this phone",this::translate);
+            button("Air gestures",this::airGestures);
         }
-        if(callReview!=null)button("Call a contact or number",this::call);
+        card("Translation and images");
+        if(pocketTools!=null)button("Translate on this phone",this::translate);
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
         if(ImageHold.hasImage(c)){
@@ -59,6 +65,13 @@ final class OrbRoutines {
         }else label("No image in this chat",13);
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
+        if(toolkit!=null){card("Files and permissions");button("Open app toolbox",toolkit);}
+        chat.showInline(page);
+    }
+    private void airGestures(){
+        page("Air gestures",this::tools,"Tools");
+        AirGesturePanel panel=new AirGesturePanel(c,workflowLive,screenshot);
+        page.addView(panel,new LinearLayout.LayoutParams(-1,-2));
         chat.showInline(page);
     }
     private void phoneStatus(){

@@ -112,3 +112,17 @@ assert all(w not in status for w in ("OpenRouterCloud", "ACTION_CALL", "SharedPr
 assert "PhoneStatus.read(this)" in pet and "PhoneStatus.read(this)" in full
 assert '"Solve or read current image"' in orb and "ImageHold.hasImage(c)" in orb
 print("Pocket tools: scoped offline inference and on-demand native telemetry")
+
+gesture=body("AirGestureSession")
+panel=body("AirGesturePanel")
+toolkit=body("ToolkitActivity")
+assert "TYPE_PROXIMITY" in gesture and "TIME_LIMIT_MS=45_000" in gesture
+assert 'isKeyguardLocked()' in gesture and 'isInteractive()' in gesture
+assert 'stop(); // Disarm before any effect' in gesture and 'unregisterListener(this)' in gesture
+assert 'onDetachedFromWindow(){stop();' in panel and 'isAttachedToWindow()&&isShown()' in panel
+assert 'gestures.stop();super.onPause()' in toolkit
+assert 'ACTION_CREATE_DOCUMENT' in toolkit and '"content".equals(destination.getScheme())' in toolkit
+assert "GemmaBrain.ask(ProfileScope.pin(this)" in toolkit and "ProfileScope.Owner" in toolkit
+assert 'AirGesturePanel(c,workflowLive,screenshot)' in orb and 'requestScreen' in pet
+assert all(w not in gesture+panel for w in ("AudioRecord", "Camera2", "ACTION_CALL", "ScreenCaptureService", "OpenRouter"))
+print("Toolbox: visible one-shot sensor, native screen consent, Android file picker and pinned local translation")

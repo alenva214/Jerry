@@ -31,3 +31,6 @@ java -cp "$cp" com.jerry.pet.OpenRouterCatalogTest
 
 javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/PocketTools.java tests/PocketToolsTest.java
 java -cp "$cp" com.jerry.pet.PocketToolsTest
+
+javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/AirGestureGate.java tests/AirGestureGateTest.java
+java -cp "$cp" com.jerry.pet.AirGestureGateTest

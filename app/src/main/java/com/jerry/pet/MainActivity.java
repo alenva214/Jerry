@@ -82,6 +82,10 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
  wakeTile=dashboardTile(second,"WAKE WORD","Friday & Jarvis","Off",()->focusSetting("wake_test"));
  tiles.addView(second);root.addView(tiles);space(root,14);
+ LinearLayout toolkit=card();
+ toolkit.addView(label("Toolbox",22,white,true));
+ toolkit.addView(label("Air gestures, diagnostics, offline translation, notes export and permission status.",13,muted,false));
+ action(toolkit,"Open toolbox",true,()->startActivity(ToolkitActivity.launch(this)));
  LinearLayout remote=card();remote.setTag("cloud_models");
  remote.addView(label("OpenRouter Free (optional)",22,white,true));
  remote.addView(label("Local Gemma is the default and stays on-device. Only eligible current text can go to OpenRouter. The app uses listed free text models with zero-price caps. No paid fallback.",13,muted,false));
