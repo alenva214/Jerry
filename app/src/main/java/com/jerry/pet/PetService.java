@@ -152,7 +152,10 @@ public final class PetService extends Service implements ProfileScope.Owner {
         if(!archiveError){archiveError=true;hint("Couldn’t save this chat. Check your phone’s free storage.");}
     }
     private void archive(String id,boolean user,String line){
-        if(id!=null)try{ChatArchive.append(this,id,user,line,replyArchiveTurn);refreshMiniChat();}catch(RuntimeException e){archiveWarning();}
+        archive(id,user,line,0);
+    }
+    private void archive(String id,boolean user,String line,int activityFlags){
+        if(id!=null)try{ChatArchive.append(this,id,user,line,replyArchiveTurn,activityFlags);refreshMiniChat();}catch(RuntimeException e){archiveWarning();}
     }
     private void sendWakeResult(ResultReceiver response,boolean ok,String message){
         if(response==null)return;
@@ -1081,8 +1084,9 @@ public final class PetService extends Service implements ProfileScope.Owner {
         final long imageVersion=ImageHold.version(PetService.this);
         brain.execute(()->{
             try{
-                String answer=agentPreview?AgentAndroidChat.reply(scope,question,earlier,
-                    ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked()):
+                AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(scope,question,earlier,
+                    ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked()):null;
+                String answer=result!=null?result.getAnswer():
                     CompanionConsultation.reply(scope,question,earlier,image,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!ImageHold.hasImage(scope));
                 post(()->{
@@ -1091,7 +1095,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
                     if(!Objects.equals(chatId,overlayChat))return;
                     if(answer==null||answer.trim().isEmpty()){routeReply(textOnly,"I couldn’t make an offline reply.");return;}
                     dialogue.addTurn(question,answer.trim());
-                    routeReply(textOnly,answer.trim());
+                    routeReply(textOnly,answer.trim(),result==null?0:result.getActivityFlags());
                 });
             }catch(Exception|LinkageError|OutOfMemoryError e){post(()->{
                 thinking=false;if(miniChat!=null)miniChat.busy(false);
@@ -1356,10 +1360,11 @@ public final class PetService extends Service implements ProfileScope.Owner {
         }else speakReply(message);
     }
     private void reply(String message){routeReply(typedCommand,message);}
-    private void routeReply(boolean textOnly,String message){
+    private void routeReply(boolean textOnly,String message){routeReply(textOnly,message,0);}
+    private void routeReply(boolean textOnly,String message,int activityFlags){
         touch();
         dialogue.rememberReply(message);
-        archive(overlayChat,false,message);
+        archive(overlayChat,false,message,activityFlags);
         if(textOnly&&!TypedReplySpeech.enabled(this))return;
         speakReply(message);
     }

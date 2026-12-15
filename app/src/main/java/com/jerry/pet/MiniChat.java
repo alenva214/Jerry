@@ -45,7 +45,7 @@ final class MiniChat {
         int remaining=Math.max(0,saved.size()-60);
         for(int i=remaining;i<saved.size();i++){
             ChatArchive.Message entry=saved.get(i);
-            history.addLast(new Line(entry.user,entry.text));
+            history.addLast(new Line(entry.user,entry.text,entry.activityFlags));
         }
         if(lines==null)return;
         lines.removeAllViews();
@@ -223,7 +223,13 @@ final class MiniChat {
         bubble.setBackground(line.user?fill(palette().raised,15,palette().border):fill(palette().canvas,15,palette().border));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
         lp.gravity=line.user?Gravity.RIGHT:Gravity.LEFT;lp.bottomMargin=dp(6);
-        lines.addView(bubble,lp);
+        if(line.user||line.activityFlags==0)lines.addView(bubble,lp);
+        else{
+            LinearLayout tile=new LinearLayout(context);tile.setOrientation(LinearLayout.VERTICAL);
+            tile.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
+            AgentActivityDisclosure.attach(context,tile,line.activityFlags,palette().muted);
+            lines.addView(tile,lp);
+        }
     }
     private void empty(){
         TextView hint=text("Type a message or speak to "+assistantName()+". Both stay in this chat.",13,palette().muted);
@@ -237,7 +243,7 @@ final class MiniChat {
         GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),outline);return d;
     }
     private static final class Line {
-        final boolean user;final String value;
-        Line(boolean user,String value){this.user=user;this.value=value;}
+        final boolean user;final String value;final int activityFlags;
+        Line(boolean user,String value,int flags){this.user=user;this.value=value;this.activityFlags=flags;}
     }
 }

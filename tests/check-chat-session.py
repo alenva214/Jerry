@@ -34,7 +34,7 @@ assert not messages("awake") and rev("awake") is None
 
 assert "handle(text);" in floating and "try{handle(raw);}" in floating
 assert 'archiveRequest("Describe this screenshot.");' in floating
-assert "archiveRequest(raw);" in floating and "archive(overlayChat,false,message);" in floating
+assert "archiveRequest(raw);" in floating and "archive(overlayChat,false,message,activityFlags);" in floating
 assert "ChatArchive.context(this,overlayChat)" in floating
 assert "miniChat.sync(ChatArchive.read(this,overlayChat))" in floating
 assert "openFull.run()" in mini and "ChatActivity.launch(this,overlayChat)" in floating

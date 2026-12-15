@@ -31,15 +31,18 @@ internal object AgentAndroidChat {
         ProfileScope.prefs(c).edit().putBoolean(KEY, allowed).apply()
     }
 
+    data class Reply(val answer: String, val activityFlags: Int)
+
     @JvmStatic
     @Throws(java.io.IOException::class)
-    fun reply(c: Context, question: String, history: String, live: BooleanSupplier): String {
-        if (question.isBlank() || question.length > 3500) return "Please send a shorter request."
+    fun reply(c: Context, question: String, history: String, live: BooleanSupplier): Reply {
+        if (question.isBlank() || question.length > 3500) return Reply("Please send a shorter request.", 0)
         val scope = ProfileScope.pin(c)
         return GemmaBrain.withAgentEngine(scope) { engine ->
             fun allowed() = live.asBoolean && enabled(scope)
-            if (!allowed()) return@withAgentEngine ""
+            if (!allowed()) return@withAgentEngine Reply("", 0)
             var reads = 0
+            var activityFlags = 0
             val calls = mutableSetOf<String>()
             val readLock = Any()
             fun tool(id: String, help: String, read: () -> Map<String, Any>) = object : FunctionTool(id, help) {
@@ -52,7 +55,9 @@ internal object AgentAndroidChat {
                             mapOf("status" to "blocked")
                         else {
                             reads++
-                            try { read() } catch (_: Exception) { mapOf("status" to "unavailable") }
+                            val result = try { read() } catch (_: Exception) { mapOf("status" to "unavailable") }
+                            activityFlags = activityFlags or AgentActivitySummary.outcome(id, result["status"] == "verified")
+                            result
                         }
                     }
             }
@@ -93,7 +98,7 @@ internal object AgentAndroidChat {
                 }
             }
             if (!allowed() || final.startsWith("{") || final.startsWith("[{") || final.startsWith("```json", true))
-                "" else final.take(2400)
+                Reply("", 0) else Reply(final.take(2400), synchronized(readLock) { activityFlags })
         }
     }
 }

@@ -241,6 +241,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         body.setMaxWidth(max);body.setLineSpacing(dp(3),1.07f);
         if(!item.user)body.setPadding(0,dp(4),0,0);
         tile.addView(body);
+        if(!item.user)AgentActivityDisclosure.attach(this,tile,item.activityFlags,MUTED);
         View.OnLongClickListener actions=v->{messageActions(item.text);return true;};
         tile.setOnLongClickListener(actions);body.setOnLongClickListener(actions);
         LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-2,-2);
@@ -409,11 +410,13 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
                     FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
                 if(agentPreview&&attached!=null){FAILURES.put(thread,AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
-                String answer=agentPreview?AgentAndroidChat.reply(app,question,earlier,
-                    ()->hasThread(app,thread)):allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
+                AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(app,question,earlier,
+                    ()->hasThread(app,thread)):null;
+                String answer=result!=null?result.getAnswer():allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
                     ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
-                ChatArchive.append(app,thread,false,answer.trim(),turn);
+                if(result!=null)ChatArchive.append(app,thread,false,answer.trim(),turn,result.getActivityFlags());
+                else ChatArchive.append(app,thread,false,answer.trim(),turn);
                 speakNewAnswer(thread,epoch,answer.trim());
             }catch(Exception|LinkageError|OutOfMemoryError e){
                 if(hasThread(app,thread))FAILURES.put(thread,"Friday couldn’t finish offline. Check the model and try again.");

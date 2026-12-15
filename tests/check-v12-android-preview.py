@@ -15,3 +15,27 @@ assert "reads >= 2" in k and "maxLlmCalls = 5" in k and "calls.add(id)" in k
 assert "isFinalResponse" in k and "GraphConsultation.cleanDirect" in k
 assert all(term not in k for term in ("CloudKeyVault", "OpenRouterCloud", "startActivity", "TimerBell.set", ".edit().putString"))
 print("v12 read-only preview: common chat wiring, opt-in, bounded typed tools, final-only output")
+
+import sqlite3
+import re
+archive = (j / "ChatArchive.java").read_text()
+mini = (j / "MiniChat.java").read_text()
+disclosure = (j / "AgentActivityDisclosure.java").read_text()
+assert 'AgentActivitySummary.outcome(id, result["status"] == "verified")' in k
+assert "AgentActivityDisclosure.attach" in full and "AgentActivityDisclosure.attach" in mini
+assert "entry.activityFlags" in mini and "result.getActivityFlags()" in orb and "result.getActivityFlags()" in full
+assert "details.setVisibility(View.GONE)" in disclosure
+assert "speakNewAnswer(thread,epoch,answer.trim())" in full and "speakReply(message);" in orb
+for old_version in (1, 2):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE messages (sequence INTEGER PRIMARY KEY, body TEXT, user INTEGER"+(", turn TEXT" if old_version==2 else "")+")")
+    db.execute("INSERT INTO messages(sequence,body,user) VALUES(1,'old reply',0)")
+    if old_version == 2:
+        db.execute("UPDATE messages SET turn='audio-turn'")
+    migration = re.findall(r'if\(oldVersion==1\)db.execSQL\("([^"]+)"\);\s*db.execSQL\("([^"]+)"\);', archive)[0]
+    for sql in migration[old_version-1:]:
+        db.execute(sql)
+    assert db.execute("SELECT body,turn,activity_flags FROM messages").fetchone() == (
+        "old reply","audio-turn" if old_version==2 else None,0)
+    db.close()
+print("v12 activity: both chat surfaces, final-only speech, SQLite migrations preserve voice turns")
