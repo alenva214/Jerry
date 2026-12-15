@@ -15,7 +15,8 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
     private CompanionLook look;
     private ChatPalette palette;
     private LinearLayout body;
-    private TextView snapshot;
+    private TextView snapshot,probeResult;
+    private java.util.concurrent.atomic.AtomicBoolean activeProbe;
     static Intent launch(Context c){
         return new Intent(c,AgentReadinessActivity.class).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value);
     }
@@ -28,14 +29,36 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
         scroll.addView(body);setContentView(scroll);
         button("‹ Back",this::finish);
         label(look.nameForUser()+" agent readiness",24,palette.accent);
-        label("No phone actions or cloud requests run from this screen.",14,palette.muted);
+        label("Opening this screen runs no actions or cloud requests.",14,palette.muted);
         snapshot=label("",15,palette.text);
         button("Refresh local status",this::refresh);
+        label("v12 Android integration probe",20,palette.accent);
+        label("Uses local Gemma and one read-only battery tool. No cloud requests or changes to your phone.",14,palette.muted);
+        button("Test the local agent with battery status",this::probe);
+        probeResult=label("",14,palette.muted);
         label("Try a reviewed workflow",20,palette.accent);
         label("Show my checklist, set a 2-minute timer, then open Wi-Fi settings.",15,palette.text);
         label("A normal message can propose this plan but must ask before running it. Check each result in Task activity. A Settings launch request is not proof the panel appeared.",14,palette.muted);
     }
     @Override protected void onResume(){super.onResume();refresh();}
+    @Override protected void onStop(){if(activeProbe!=null)activeProbe.set(false);super.onStop();}
+    private void probe(){
+        if(activeProbe!=null&&activeProbe.get())return;
+        final java.util.concurrent.atomic.AtomicBoolean probeLive=new java.util.concurrent.atomic.AtomicBoolean(true);
+        activeProbe=probeLive;
+        probeResult.setText("Testing local Gemma…");
+        Context scope=ProfileScope.pin(this);
+        new Thread(()->{
+            String answer;
+            try{answer=AgentAndroidProbe.run(scope,probeLive::get);}
+            catch(java.io.IOException unavailable){answer=unavailable.getMessage();}
+            final String result=answer;
+            runOnUiThread(()->{
+                if(!probeLive.getAndSet(false)||isFinishing()||isDestroyed())return;
+                probeResult.setText(result);
+            });
+        },"Friday ADK probe").start();
+    }
     private void refresh(){
         snapshot.setText("Gemma model: "+(GemmaModel.installed(this)?"imported (not tested here)":"not imported")+
             "\nFloating tools: "+(Settings.canDrawOverlays(this)?"overlay allowed":"overlay not allowed")+

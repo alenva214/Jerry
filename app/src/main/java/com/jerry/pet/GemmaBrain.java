@@ -156,12 +156,7 @@ final class GemmaBrain {
         if(unload!=null)unload.cancel(false);
         long token=++use;
         try{
-            if(engine==null){
-                Backend cpu=new Backend.CPU(4,null);
-                Engine next=new Engine(new EngineConfig(GemmaModel.path(c).getAbsolutePath(),cpu,
-                    new Backend.CPU(),new Backend.CPU(),3072,1,c.getCacheDir().getAbsolutePath()));
-                next.initialize();engine=next;
-            }
+            ensureEngine(c);
             ConversationConfig config=new ConversationConfig(instructions,Collections.emptyList(),tools,
                 new SamplerConfig(1,1.0,0.1,42),false,null,Collections.emptyMap(),null,false,
                 maxOutput,new ThinkingConfig(false));
@@ -171,6 +166,32 @@ final class GemmaBrain {
         }catch(RuntimeException|LinkageError|OutOfMemoryError failure){
             closeEngine();
             throw new IOException("Gemma couldn’t finish on this device.",failure);
+        }finally{
+            if(engine!=null)unload=idle.schedule(()->{
+                synchronized(GemmaBrain.class){if(token==use)closeEngine();}
+            },20,TimeUnit.SECONDS);
+        }
+    }
+
+    private static void ensureEngine(Context c){
+        if(engine!=null)return;
+        Backend cpu=new Backend.CPU(4,null);
+        Engine next=new Engine(new EngineConfig(GemmaModel.path(c).getAbsolutePath(),cpu,
+            new Backend.CPU(),new Backend.CPU(),3072,1,c.getCacheDir().getAbsolutePath()));
+        next.initialize();engine=next;
+    }
+
+    /** Shares the same serialized native engine with the preview runner. */
+    static synchronized String withAgentEngine(Context c,java.util.function.Function<Engine,String> action)throws IOException{
+        if(!GemmaModel.installed(c))throw new IOException("Import Gemma 4 E2B first.");
+        if(unload!=null)unload.cancel(false);
+        long token=++use;
+        try{
+            ensureEngine(c);
+            return action.apply(engine);
+        }catch(RuntimeException|LinkageError|OutOfMemoryError failed){
+            closeEngine();
+            throw new IOException("The on-device agent couldn’t finish.",failed);
         }finally{
             if(engine!=null)unload=idle.schedule(()->{
                 synchronized(GemmaBrain.class){if(token==use)closeEngine();}

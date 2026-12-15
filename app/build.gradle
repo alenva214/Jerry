@@ -16,7 +16,7 @@ def prepareWakePilotAssets = tasks.register('prepareWakePilotAssets', Exec) {
 
 android {
     namespace 'com.jerry.pet'
-    compileSdk 35
+    compileSdkVersion "android-37.0"
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -26,14 +26,17 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
-        versionCode 67
-        versionName '11.1.0-preview.3'
+        versionCode 68
+        versionName '12.0.0-android-probe'
         // LiteRT-LM local inference uses these 64-bit native ABIs.
         ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
 }
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation 'com.google.adk:google-adk-kotlin-core-android:2.1.0'
+    implementation 'com.google.adk:google-adk-kotlin-litertlm-android:2.1.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'org.bsc.langgraph4j:langgraph4j-core:1.8.24'
     implementation 'com.alphacephei:vosk-android:0.3.47'
     implementation 'com.google.zxing:core:3.5.4'
