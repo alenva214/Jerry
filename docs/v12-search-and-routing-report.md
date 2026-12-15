@@ -27,3 +27,7 @@ The web fixtures cover opt-out, query encoding, unsafe endpoint syntax, obvious 
 - Measure real Gemma routing accuracy, wrong escalations, specialist calls, completion rate and end-to-end latency by input type and complexity. These deterministic counts are baseline expectations, not benchmark results for the model.
 - Test a configured SearXNG instance, status/JSON behavior, and live OpenRouter Free independently. Reject paid fallback, untrusted instructions in search results and proposals to run unapproved actions.
 - Trigger screenshot denial, successful capture, timeout and cancellation on Android. Never send images to search or OpenRouter; verify native capture evidence before saying it succeeded.
+
+## Context isolation fixture
+
+A two-turn ADK session confirmed the parent receives its trusted instructions and previous local messages. The child received its own instructions and the scoped task text but not the sentinel from the parent's transcript. This verifies the fixture only, not a live cloud boundary. Upstream AgentTool can forward parent session state and artifacts, so runtime integration must keep sensitive data out of shared state and use a narrow explicit bridge for external models.

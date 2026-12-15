@@ -69,6 +69,7 @@ fun main() = runBlocking {
     }
     check(parentCalls == 2 && childCalls == 1)
     check(publicOutput(events, parent.name) == listOf(finalText))
+    runContextFixture()
     runCloudFixtures()
     runWebFixtures()
     println("ADK host proof passed: parent → specialist → tool result → parent answer.")
@@ -138,4 +139,56 @@ private suspend fun runCloudFixtures() {
         check(publicOutput(events, parent.name) == listOf(c.expectedFinal))
         println("PASS route /${c.name} | controller=$localCalls | simulated cloud=$cloudCalls | ${c.expectedFinal}")
     }
+}
+
+private suspend fun runContextFixture() {
+    val privateMarker = "local-only-history-917"
+    val scopedQuery = "Check the public definition of a quorum."
+    val parentRules = "Use the trusted parent profile rules."
+    val childRules = "Use only the scoped public request."
+    var checkedChild = false
+    var calls = 0
+    val child = LlmAgent(
+        name = "context_specialist",
+        instruction = com.google.adk.kt.agents.Instruction(childRules),
+        model = FixtureModel("context_child_fixture") { request ->
+            check(request.config.systemInstruction?.text()?.contains(childRules) == true)
+            check(request.contents.any { scopedQuery in it.text() })
+            check(request.contents.none { privateMarker in it.text() || parentRules in it.text() })
+            checkedChild = true
+            model(Part(text = "Scoped result"))
+        }
+    )
+    val parent = LlmAgent(
+        name = "context_parent",
+        instruction = com.google.adk.kt.agents.Instruction(parentRules),
+        tools = listOf(AgentTool(child, includePlugins = false)),
+        model = FixtureModel("context_parent_fixture") { request ->
+            calls++
+            check(request.config.systemInstruction?.text()?.contains(parentRules) == true)
+            check(request.contents.any { privateMarker in it.text() })
+            when (calls) {
+                1 -> model(Part(text = "Noted for this fixture"))
+                2 -> model(Part(functionCall = FunctionCall(
+                    "context_specialist", mapOf("request" to scopedQuery), "scope-1"
+                )))
+                3 -> model(Part(text = "A quorum is the minimum presence required."))
+                else -> error("Unexpected extra turn")
+            }
+        }
+    )
+    InMemoryRunner(parent).use { runner ->
+        withTimeout(10_000) {
+            suspend fun submit(text: String) = runner.runAsync(
+                userId = "same-profile", sessionId = "same-chat",
+                newMessage = Content(role = Role.USER, parts = listOf(Part(text = text))),
+                runConfig = RunConfig(maxLlmCalls = 5)
+            ).toList()
+            check(publicOutput(submit(privateMarker), parent.name) == listOf("Noted for this fixture"))
+            check(publicOutput(submit(scopedQuery), parent.name) ==
+                listOf("A quorum is the minimum presence required."))
+        }
+    }
+    check(checkedChild && calls == 3)
+    println("PASS context / parent instructions and local history persist; specialist sees scoped request only")
 }
