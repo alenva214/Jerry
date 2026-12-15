@@ -44,6 +44,7 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
         button("Task queue",()->startActivity(BrainDumpActivity.launch(this)));
         button("Teach or run a routine",()->startActivity(RoutineActivity.launch(this,null)));
         button("Choose or share an image",()->startActivity(SharedImageActivity.launchDrop(this)));
+        button("Take a photo and ask",()->startActivity(CameraAskActivity.launch(this)));
         section("Phone status");
         TextView readings=label(PhoneStatus.read(this),15);
         button("Refresh phone status",()->readings.setText(PhoneStatus.read(this)));

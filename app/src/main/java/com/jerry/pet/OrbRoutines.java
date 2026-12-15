@@ -72,6 +72,7 @@ final class OrbRoutines {
             button("Remove current image",()->{if(clearImage.getAsBoolean())tools();});
         }else label("No image in this chat",13);
         button("Choose screenshot or photo",chooseImage);
+        if(openTool!=null)button("Take a photo and ask",()->openTool.accept(CameraAskActivity.launch(c)));
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
         if(openTool!=null){
             card("Documents and records");
