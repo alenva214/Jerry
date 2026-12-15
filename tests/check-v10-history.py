@@ -9,7 +9,7 @@ assert any(a.get(android+"name")==".WorkflowTimelineActivity" and a.get(android+
 for name in ("ToolkitActivity","OrbRoutines"):
     assert "WorkflowTimelineActivity.launch(" in (java/(name+".java")).read_text()
 workflow=(java/"WorkflowAndroid.java").read_text()
-assert workflow.index("reviewed.runConfirmed(")<workflow.index("WorkflowTimelineActivity.record(c,run)")
+assert workflow.index("reviewed.runConfirmedWithEvidence(")<workflow.index("WorkflowTimelineActivity.record(c,run)")
 timeline=(java/"WorkflowTimelineActivity.java").read_text()
 record=timeline[timeline.index("static synchronized void record"):timeline.index("protected void onCreate")]
 assert 'MAX=30, MAX_STEPS=4' in timeline and "ProfileScope.prefs(c,PREFS)" in timeline
