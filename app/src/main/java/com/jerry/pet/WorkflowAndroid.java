@@ -7,7 +7,15 @@ import java.util.function.Consumer;
 /** Android adapter for the same bounded, user-reviewed graph in both chat surfaces. */
 final class WorkflowAndroid {
     static String execute(Context c,BoundedWorkflow reviewed,BooleanSupplier live){
-        if(!live.getAsBoolean())return "This session is no longer available.";
+        return executeWithRecovery(c,reviewed,live).text;
+    }
+    static final class Execution{
+        final String text;
+        final java.util.List<String> skipped;
+        Execution(String text,java.util.List<String> skipped){this.text=text;this.skipped=skipped;}
+    }
+    static Execution executeWithRecovery(Context c,BoundedWorkflow reviewed,BooleanSupplier live){
+        if(!live.getAsBoolean())return new Execution("This session is no longer available.",java.util.Collections.emptyList());
         StringBuilder report=new StringBuilder("Workflow report");
         BoundedWorkflow.Report run=reviewed.runConfirmed(step->perform(c,step,live,detail->report.append("\n  "+detail)),
             ()->!live.getAsBoolean());
@@ -18,7 +26,7 @@ final class WorkflowAndroid {
                 panel?"Opened: ":"Done: ":outcome.status==BoundedWorkflow.Status.FAILED?"Couldn’t complete: ":"Skipped: ")
                 .append(outcome.step.label());
         }
-        return report.toString();
+        return new Execution(report.toString(),run.skippedAfterFailure());
     }
     private static boolean perform(Context c,BoundedWorkflow.Step step,BooleanSupplier live,Consumer<String> detail){
         switch(step.kind){

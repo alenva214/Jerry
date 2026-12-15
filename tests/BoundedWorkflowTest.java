@@ -11,6 +11,8 @@ public final class BoundedWorkflowTest {
     List<BoundedWorkflow.Outcome> o=report.outcomes;
     check(report.reason.equals("step failed"));
     check(ran.get()==2&&o.get(0).status==BoundedWorkflow.Status.DONE&&o.get(1).status==BoundedWorkflow.Status.FAILED&&o.get(2).status==BoundedWorkflow.Status.SKIPPED);
+    check(report.skippedAfterFailure().equals(List.of("volume 40","open wifi settings")));
+    check(BoundedWorkflow.draft(report.skippedAfterFailure()).preview().size()==2);
     reject(()->plan.runConfirmed(s->true,()->false));
     BoundedWorkflow p=BoundedWorkflow.draft(List.of("volume 0","timer 120"));
     check(p.runConfirmed(s->{throw new AssertionError("cancellation");},()->true).outcomes.get(0).status==BoundedWorkflow.Status.SKIPPED);
@@ -18,6 +20,7 @@ public final class BoundedWorkflowTest {
     BoundedWorkflow.Report all=BoundedWorkflow.draft(edited).runConfirmed(
         step->{observed.add(step.kind.name());return true;},()->false);
     check(all.reason.isEmpty()&&observed.equals(List.of("CHECKLIST","TIMER","VOLUME","WIFI")));
+    check(all.skippedAfterFailure().isEmpty());
     check(all.outcomes.stream().allMatch(step->step.status==BoundedWorkflow.Status.DONE));
     BoundedWorkflow.Report midway=BoundedWorkflow.draft(edited).runConfirmed(step->{
         if(step.kind!=BoundedWorkflow.Kind.CHECKLIST)throw new AssertionError("cancelled step ran");
@@ -25,6 +28,7 @@ public final class BoundedWorkflowTest {
     },observed::isEmpty);
     check(midway.reason.equals("cancelled")&&midway.outcomes.get(0).status==BoundedWorkflow.Status.DONE
         &&midway.outcomes.get(1).status==BoundedWorkflow.Status.SKIPPED);
+    check(midway.skippedAfterFailure().isEmpty());
     for(List<String> invalid:List.of(List.of("open wifi settings","timer 2"),List.of("volume 101"),List.of("timer 0"),List.of("timer 2","timer 4"),List.of("call someone"),List.of("timer 2\nopen wifi settings"),List.of("open arbitrary app"),List.of("timer 2; volume 5")))
        reject(()->BoundedWorkflow.draft(invalid));
     System.out.println("Bounded workflow: validation, immutable preview, one-shot execution, stop/failure outcomes passed");

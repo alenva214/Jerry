@@ -19,6 +19,17 @@ final class BoundedWorkflow {
         final Kind kind;
         final int amount;
         private Step(Kind kind,int amount){this.kind=kind;this.amount=amount;}
+        String spec(){
+            switch(kind){
+                case CHECKLIST:return "checklist";
+                case TIMER:return "timer "+amount;
+                case VOLUME:return "volume "+amount;
+                case WIFI:return "open wifi settings";
+                case BLUETOOTH:return "open bluetooth settings";
+                case DISPLAY:return "open display settings";
+                default:throw new IllegalStateException("Unknown step");
+            }
+        }
         String label(){
             if(kind==Kind.TIMER)return kind.label+" for "+amount+" minutes";
             if(kind==Kind.VOLUME)return kind.label+" to "+amount+"%";
@@ -82,6 +93,16 @@ final class BoundedWorkflow {
     static final class Report {
         final List<Outcome> outcomes;
         final String reason;
+        List<String> skippedAfterFailure(){
+            if(!"step failed".equals(reason))return Collections.emptyList();
+            List<String> skipped=new ArrayList<>();
+            boolean failure=false;
+            for(Outcome item:outcomes){
+                if(item.status==Status.FAILED)failure=true;
+                else if(failure&&item.status==Status.SKIPPED)skipped.add(item.step.spec());
+            }
+            return Collections.unmodifiableList(skipped);
+        }
         Report(List<Outcome> outcomes,String reason){
             this.outcomes=Collections.unmodifiableList(new ArrayList<>(outcomes));this.reason=reason;
         }

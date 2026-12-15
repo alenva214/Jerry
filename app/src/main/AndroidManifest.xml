@@ -37,6 +37,7 @@
             android:theme="@style/JerryWakeTheme"/>
         <activity android:name=".AttachmentActivity" android:exported="false"
             android:excludeFromRecents="true" android:taskAffinity="com.jerry.pet.capture" android:theme="@style/JerryWakeTheme"/>
+        <activity android:name=".AssistantRoleActivity" android:exported="false"/>
         <activity android:name=".TorchPermissionActivity" android:exported="false"/>
         <activity android:name=".PointTapSetupActivity" android:exported="false"/>
         <activity android:name=".CameraAskActivity" android:exported="false" android:configChanges="orientation|screenSize"/>

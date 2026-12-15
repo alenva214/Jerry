@@ -14,13 +14,18 @@ import static org.bsc.langgraph4j.action.AsyncEdgeAction.edge_async;
 
 /** A bounded supervisor: decide locally, consult one text worker, return to the supervisor. */
 final class GraphConsultation {
+    enum Route { LOCAL, CLOUD_ASSISTED, CLOUD_FALLBACK }
     interface Decide { String get(boolean cloudEligible) throws IOException; }
     interface Draft { String plan() throws IOException; }
     interface Worker { OpenRouterCloud.Result ask(String currentText); }
     interface Finish { String reply(String draft,boolean external) throws IOException; }
 
     static String run(String current,BooleanSupplier allowed,Decide decide,Draft local,Worker worker,Finish finish)throws IOException {
-        if(!MessageRoute.cloudConsultable(current))return finish.reply(null,false);
+        return run(current,allowed,decide,local,worker,finish,ignored->{});
+    }
+    static String run(String current,BooleanSupplier allowed,Decide decide,Draft local,Worker worker,Finish finish,
+                      java.util.function.Consumer<Route> receipt)throws IOException {
+        if(!MessageRoute.cloudConsultable(current))return mark(finish.reply(null,false),Route.LOCAL,receipt);
         OpenRouterCloud.Result[] advice={null};
         String[] localPlan={null};
         try {
@@ -56,19 +61,24 @@ final class GraphConsultation {
         }catch(Exception|LinkageError ignored){ advice[0]=null; }
         OpenRouterCloud.Result used=advice[0];
         if(used==null||!used.ok()||!allowed.getAsBoolean()){
+            Route route=used==null?Route.LOCAL:Route.CLOUD_FALLBACK;
             String plan=localPlan[0];
-            if(plan==null||plan.trim().isEmpty())return finish.reply(null,false);
+            if(plan==null||plan.trim().isEmpty())return mark(finish.reply(null,false),route,receipt);
             try{
                 String planned=finalAnswer(finish.reply(plan,false));
-                if(!planned.isEmpty())return planned;
+                if(!planned.isEmpty())return mark(planned,route,receipt);
             }catch(IOException ignored){}
-            return finish.reply(null,false);
+            return mark(finish.reply(null,false),route,receipt);
         }
         try{
             String answer=finalAnswer(finish.reply(used.text,true));
-            if(!answer.isEmpty())return answer;
+            if(!answer.isEmpty())return mark(answer,Route.CLOUD_ASSISTED,receipt);
         }catch(IOException ignored){}
-        return finish.reply(null,false);
+        return mark(finish.reply(null,false),Route.CLOUD_FALLBACK,receipt);
+    }
+    private static String mark(String answer,Route route,java.util.function.Consumer<Route> receipt){
+        if(answer!=null&&!answer.trim().isEmpty())receipt.accept(route);
+        return answer;
     }
     static String finalAnswer(String text){
         if(text==null)return "";

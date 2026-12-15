@@ -1352,12 +1352,13 @@ public final class PetService extends Service implements ProfileScope.Owner {
         touch();
         dialogue.rememberReply(message);
         archive(overlayChat,false,message);
-        if(textOnly)return;
+        if(textOnly&&profile()!=CompanionLook.JARVIS)return;
         speakReply(message);
     }
     private void speakReply(String message){
         if(!chosen){pending=message;return;}
-        line=message.substring(0,Math.min(message.length(),850));
+        line=ChatSpeech.plain(message,TextToSpeech.getMaxSpeechInputLength());
+        if(line.isEmpty())return;
         speechPages=CaptionText.split(line,132);speechPage=-1;rangeAt=0;replyStart=SystemClock.uptimeMillis();
         showSpeechPage(0);
         if(chosenVoice==null){
@@ -1366,7 +1367,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
         }
         utterance="jerry-"+(++voiceSeq);speaking=true;lipTrack.begin(utterance,line);
         if(tts.speak(line,TextToSpeech.QUEUE_FLUSH,null,utterance)==TextToSpeech.ERROR)finishVoice();
-        else {ui.removeCallbacks(endVoice);ui.postDelayed(endVoice,46_000);}
+        else {ui.removeCallbacks(endVoice);ui.postDelayed(endVoice,Math.max(46_000,7500L+75L*line.length()));}
     }
     private void showSpeechPage(int charOffset){
         int next=CaptionText.index(speechPages,charOffset);

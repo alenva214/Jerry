@@ -59,6 +59,7 @@ final class OrbRoutines {
         if(openTool!=null){
             button("App time",()->openTool.accept(LocalUsageActivity.launch(c)));
             button("Motion watch",()->openTool.accept(MotionWatchActivity.launch(c)));
+            button("Android assistant shortcut",()->openTool.accept(new android.content.Intent(c,AssistantRoleActivity.class)));
         }
         card("Translation and images");
         if(openTool!=null)button("Speak and translate",()->openTool.accept(VoiceTranslateActivity.launch(c)));
@@ -179,12 +180,24 @@ final class OrbRoutines {
         page("Review workflow",()->editWorkflow(original));
         int n=1;
         for(String step:reviewed.preview())label((n++)+". "+step,14);
-        label("LangGraph4j runs the reviewed steps on this phone. A failure skips the remaining steps.",12);
+        label("Only the steps shown here will run. If one fails, the rest won’t start.",12);
         button("Edit steps",()->editWorkflow(original));
         button("Run reviewed workflow",()->{
             if(!workflowLive.getAsBoolean()){result.accept("This session is no longer available.");return;}
             chat.endInline();
-            result.accept(WorkflowAndroid.execute(c,reviewed,workflowLive));
+            WorkflowAndroid.Execution execution=WorkflowAndroid.executeWithRecovery(c,reviewed,workflowLive);
+            result.accept(execution.text);
+            if(!execution.skipped.isEmpty()&&workflowLive.getAsBoolean())recoverWorkflow(execution);
+        });
+        chat.showInline(page);
+    }
+    private void recoverWorkflow(WorkflowAndroid.Execution execution){
+        page("Workflow stopped",null);
+        label(execution.text,13);
+        label("You can review the skipped steps separately. Completed steps and the failed step won’t be repeated.",12);
+        button("Review skipped steps",()->{
+            if(workflowLive.getAsBoolean())offerWorkflow(execution.skipped);
+            else chat.endInline();
         });
         chat.showInline(page);
     }

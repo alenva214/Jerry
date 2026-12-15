@@ -17,6 +17,8 @@ import java.util.function.Supplier;
 final class MiniChat {
     private final Context context;
     private final WindowManager windows;
+    private String assistantName(){return ProfileScope.of(context).nameForUser();}
+    private int accent(){return ProfileScope.of(context)==CompanionLook.JARVIS?0xffffc27c:0xffa6f4ff;}
     private final Supplier<Rect> bounds;
     private final Runnable activity, openFull, openTools;
     private final Consumer<String> submit;
@@ -62,7 +64,7 @@ final class MiniChat {
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,PixelFormat.TRANSLUCENT);
         params.gravity=Gravity.TOP|Gravity.LEFT;
         params.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-        params.setTitle("Friday mini chat");
+        params.setTitle(assistantName()+" mini chat");
         layout(x,y,w,h,false);
         card=new LinearLayout(context){
             @Override public boolean dispatchKeyEvent(KeyEvent event){
@@ -72,18 +74,19 @@ final class MiniChat {
         };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(10),dp(3),dp(10),dp(4));
-        card.setBackground(fill(0xe61a1410,21,0xbe99683f));
+        card.setBackground(fill(0xf0191e2b,20,0xcc47526a));
         card.setElevation(dp(9));
         LinearLayout header=row();
-        TextView title=text("⠿  Friday",15,0xffadf3ff);title.setTypeface(null,Typeface.BOLD);
-        title.setContentDescription("Friday mini chat. Drag the title to move the window.");
+        TextView title=text(assistantName(),15,accent());title.setTypeface(null,Typeface.BOLD);
+        title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setContentDescription(assistantName()+" mini chat. Drag the title to move the window.");
         header.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
         movement(title,false);
-        TextView routines=text("≡",20,0xffadf3ff);routines.setGravity(Gravity.CENTER);
-        routines.setContentDescription("Open Friday tools");
+        TextView routines=text("≡",20,accent());routines.setGravity(Gravity.CENTER);
+        routines.setContentDescription("Open "+assistantName()+" tools");
         routines.setOnClickListener(v->openTools.run());
         header.addView(routines,new LinearLayout.LayoutParams(dp(44),dp(44)));
-        TextView expand=text("↗",20,0xffadf3ff);expand.setGravity(Gravity.CENTER);
+        TextView expand=text("↗",20,accent());expand.setGravity(Gravity.CENTER);
         expand.setContentDescription("Open this conversation in full chat");
         expand.setOnClickListener(v->openFull.run());
         header.addView(expand,new LinearLayout.LayoutParams(dp(45),dp(44)));
@@ -91,8 +94,11 @@ final class MiniChat {
         close.setContentDescription("Close mini chat");close.setOnClickListener(v->close());
         header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
         card.addView(header);
+        View divider=new View(context);divider.setBackgroundColor(0x5b707a94);
+        card.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
         scroll=new ScrollView(context);scroll.setFillViewport(true);
         lines=new LinearLayout(context);lines.setOrientation(LinearLayout.VERTICAL);
+        lines.setPadding(0,dp(7),0,dp(4));
         scroll.addView(lines,new ScrollView.LayoutParams(-1,-2));
         scroll.setOnTouchListener((view,event)->{activity.run();return false;});
         card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -105,7 +111,7 @@ final class MiniChat {
         input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setSingleLine(true);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(900)});
-        input.setContentDescription("Message to Friday");input.setHint("Message Friday");
+        input.setContentDescription("Message to "+assistantName());input.setHint("Message "+assistantName());
         input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xee202841,17,0xff495784));
         input.setText(draft);input.setSelection(input.length());
         input.addTextChangedListener(new android.text.TextWatcher(){
@@ -120,13 +126,13 @@ final class MiniChat {
         });
         compose.addView(input,new LinearLayout.LayoutParams(0,dp(46),1));
         TextView send=text("↑",21,0xff0e1730);send.setGravity(Gravity.CENTER);
-        send.setTypeface(null,Typeface.BOLD);send.setBackground(fill(0xffa6f4ff,22,0xffc6f8ff));
-        send.setOnClickListener(v->send());send.setContentDescription("Send message to Friday");
+        send.setTypeface(null,Typeface.BOLD);send.setBackground(fill(accent(),16,accent()));
+        send.setOnClickListener(v->send());send.setContentDescription("Send message to "+assistantName());
         LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(44),dp(44));
         sendSize.leftMargin=dp(7);compose.addView(send,sendSize);
         card.addView(compose);
         TextView resize=text("↘  Resize",11,0xffc8c3f0);resize.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
-        resize.setContentDescription("Drag to resize Friday mini chat");
+        resize.setContentDescription("Drag to resize "+assistantName()+" mini chat");
         movement(resize,true);card.addView(resize,new LinearLayout.LayoutParams(-1,dp(26)));
         try{windows.addView(card,params);}
         catch(RuntimeException e){card=null;input=null;lines=null;status=null;scroll=null;throw e;}
@@ -169,7 +175,7 @@ final class MiniChat {
         if(input==null)return;
         String value=input.getText().toString().trim();
         if(value.isEmpty())return;
-        if(busy){Toast.makeText(context,"Wait for Friday to finish the current reply.",Toast.LENGTH_SHORT).show();return;}
+        if(busy){Toast.makeText(context,"Wait for "+assistantName()+" to finish the current reply.",Toast.LENGTH_SHORT).show();return;}
         input.setText("");draft="";
         submit.accept(value);
     }
@@ -213,13 +219,13 @@ final class MiniChat {
         TextView bubble=text(line.value,14,line.user?0xffebf1ff:0xfff5f2ed);
         if(!line.user)ChatMarkdown.apply(bubble,line.value);
         bubble.setPadding(dp(11),dp(7),dp(11),dp(7));
-        if(line.user)bubble.setBackground(fill(0xff293650,18,0xff465280));
+        bubble.setBackground(line.user?fill(0xff2c3950,15,0xff495b77):fill(0xb8232938,15,0x70495369));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
         lp.gravity=line.user?Gravity.RIGHT:Gravity.LEFT;lp.bottomMargin=dp(6);
         lines.addView(bubble,lp);
     }
     private void empty(){
-        TextView hint=text("Type here or speak from the core. Both stay in this chat.",13,0xffcabdd2);
+        TextView hint=text("Type a message or speak to "+assistantName()+". Both stay in this chat.",13,0xffcabdd2);
         hint.setPadding(dp(4),dp(8),dp(4),dp(4));lines.addView(hint);
     }
     private void bottom(){ScrollView view=scroll;if(view!=null)view.post(()->view.scrollTo(0,view.getChildAt(0).getHeight()));}

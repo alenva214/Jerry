@@ -54,3 +54,5 @@ sh tests/run-workflow-tests.sh
 javac -cp "$out" -d "$out" app/src/main/java/com/jerry/pet/CompanionPrompts.java tests/CompanionPromptsTest.java
 java -cp "$out" com.jerry.pet.CompanionPromptsTest
 python3 tests/check-camera-ask.py
+javac -d "$out" app/src/main/java/com/jerry/pet/ChatSpeech.java tests/ChatSpeechTest.java
+java -cp "$out" com.jerry.pet.ChatSpeechTest

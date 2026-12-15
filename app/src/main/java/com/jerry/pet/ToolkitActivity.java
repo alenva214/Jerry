@@ -50,6 +50,7 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
         button("Refresh phone status",()->readings.setText(PhoneStatus.read(this)));
         button("App time",()->startActivity(LocalUsageActivity.launch(this)));
         button("Motion watch",()->startActivity(MotionWatchActivity.launch(this)));
+        button("Android assistant shortcut",()->startActivity(new Intent(this,AssistantRoleActivity.class)));
         section("Air gestures");
         gestures=new AirGesturePanel(this,()->foreground,null);group.addView(gestures,new LinearLayout.LayoutParams(-1,-2));
         section("Translate offline");

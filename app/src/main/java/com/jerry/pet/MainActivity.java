@@ -48,10 +48,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
 
  private boolean launcherWakePending;
  int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+ void addRipple(View v){android.util.TypedValue a=new android.util.TypedValue();if(getTheme().resolveAttribute(android.R.attr.selectableItemBackground,a,true)&&a.resourceId!=0)v.setForeground(getDrawable(a.resourceId));}
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
  void space(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
- LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(20),dp(20),dp(20),dp(20));l.setBackground(bg(surface,24));root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,14);return l;}
+ LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(16),dp(15),dp(16),dp(15));GradientDrawable panel=bg(surface,18);panel.setStroke(dp(1),0xff323a55);l.setBackground(panel);root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,12);return l;}
  void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff2b3150));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){
  super.onCreate(b);displayLook=ProfileScope.from(this,getIntent());getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
@@ -67,6 +68,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  root=new LinearLayout(this);root.setOrientation(1);root.setPadding(dp(20),dp(21),dp(20),dp(28));
  config.addView(root);body.addView(config,new FrameLayout.LayoutParams(-1,-1));
  setContentView(shell);
+ TextView eyebrow=label("ASSISTANT SETTINGS",11,gold,true);eyebrow.setLetterSpacing(.12f);root.addView(eyebrow);space(root,4);
  root.addView(label(profile().nameForUser()+" dashboard",29,white,true));space(root,6);
  root.addView(label("Each assistant has its own chats, voice, settings and routines.",14,muted,false));space(root,15);
  LinearLayout profiles=card();profiles.addView(label("Assistant profile",21,white,true));chooseLook(profiles);
@@ -81,7 +83,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  LinearLayout second=new LinearLayout(this);second.setOrientation(0);
  dashboardTile(second,"SCREENSHOTS","Share or drop","Review first",()->startActivity(SharedImageActivity.launchDrop(this)));
  wakeTile=dashboardTile(second,"WAKE WORD","Friday & Jarvis","Off",()->focusSetting("wake_test"));
- tiles.addView(second);root.addView(tiles);space(root,14);
+ tiles.addView(second);space(tiles,8);
+ LinearLayout access=new LinearLayout(this);access.setOrientation(0);
+ dashboardTile(access,"TOOLS","Toolbox","Images, phone & offline tools",()->startActivity(ToolkitActivity.launch(this)));
+ dashboardTile(access,"MODELS","Cloud settings","Optional OpenRouter",()->focusSetting("cloud_models"));
+ tiles.addView(access);root.addView(tiles);space(root,14);
  LinearLayout toolkit=card();
  toolkit.addView(label("Toolbox",22,white,true));
  toolkit.addView(label("Air gestures, diagnostics, offline translation, notes export and permission status.",13,muted,false));
@@ -90,6 +96,9 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  remote.addView(label("OpenRouter Free (optional)",22,white,true));
  remote.addView(label("Local Gemma is the default and stays on-device. Only eligible current text can go to OpenRouter. The app uses listed free text models with zero-price caps. No paid fallback.",13,muted,false));
  addCloudKeyControls(remote);
+ action(remote,"Check last text model route",false,()->new androidx.appcompat.app.AlertDialog.Builder(this)
+   .setTitle("Last completed text model reply").setMessage(CompanionConsultation.lastRoute(this))
+   .setPositiveButton("Close",null).show());
  Switch cloudOffers=new Switch(this);
  cloudOffers.setText("Automatically use OpenRouter for eligible hard requests");
  cloudOffers.setTextColor(white);cloudOffers.setMinHeight(dp(48));
@@ -246,7 +255,7 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(dp(3),0,dp(3),0);
   tile.addView(label(category,11,gold,true));space(tile,5);tile.addView(label(title,16,white,true));
   TextView info=label(description,12,muted,false);tile.addView(info);row.addView(tile,p);
-  tile.setFocusable(true);tile.setOnClickListener(v->tap.run());return info;
+  addRipple(tile);tile.setFocusable(true);tile.setOnClickListener(v->tap.run());return info;
  }
  private void focusSetting(String tag){
   View target=root.findViewWithTag(tag);

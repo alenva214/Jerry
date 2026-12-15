@@ -39,6 +39,13 @@ final class GraphConsultationTest {
         check(GraphConsultation.cleanDirect("<think>secret</think>Visible answer").equals("Visible answer"));
         check(GraphConsultation.cleanDirect("<think>unclosed").isEmpty());
         check(GraphConsultation.finalAnswer("<final_answer>unfinished").isEmpty());
+        java.util.List<GraphConsultation.Route> routes=new java.util.ArrayList<>();
+        GraphConsultation.run(question,ready::get,eligible->"CONSULT",local,worker,finish,routes::add);
+        GraphConsultation.run(question,ready::get,eligible->"LOCAL",local,worker,finish,routes::add);
+        GraphConsultation.run(question,ready::get,eligible->"CONSULT",local,
+            q->new OpenRouterCloud.Result(null,"no quota",null,1),finish,routes::add);
+        check(routes.equals(java.util.List.of(GraphConsultation.Route.CLOUD_ASSISTED,
+            GraphConsultation.Route.LOCAL,GraphConsultation.Route.CLOUD_FALLBACK)));
         System.out.println("Gemma supervisor: strict routing, exact payload, one worker, return to Gemma and local fallback");
     }
 }

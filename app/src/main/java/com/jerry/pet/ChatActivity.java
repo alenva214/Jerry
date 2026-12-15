@@ -47,6 +47,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private ChatArchive.ThreadInfo threadInfo;
     private final Map<Long,View> messageRows=new HashMap<>();
     private MediaPlayer originalPlayer;
+    private int spokenEpoch;
+    private boolean foregroundSpeech;
+    private FullChatSpeech spoken;
     private android.app.AlertDialog originalDialog;
     private Uri originalPickedUri;
     private final Runnable refresh=new Runnable(){
@@ -84,7 +87,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     @Override protected void onNewIntent(Intent i){
         super.onNewIntent(i);setIntent(i);
         if(ProfileScope.from(this,i)!=profile()){
-            id=null;pickThread=null;exportThread=null;clearImage();composer.setText("");recreate();return;
+            resetSpoken();id=null;pickThread=null;exportThread=null;clearImage();composer.setText("");recreate();return;
         }
         String thread=i.getStringExtra(EXTRA);
         if(thread==null)thread=PetService.activeChatId();
@@ -107,7 +110,22 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         saved.putString("pick",pickThread);saved.putString("export",exportThread);super.onSaveInstanceState(saved);
     }
     @Override protected void onStart(){super.onStart();ui.removeCallbacks(refresh);ui.post(refresh);}
-    @Override protected void onResume(){super.onResume();if(id!=null)render(false);}
+    @Override protected void onResume(){super.onResume();foregroundSpeech=true;if(id!=null)render(false);}
+    @Override protected void onPause(){foregroundSpeech=false;resetSpoken();super.onPause();}
+    private void resetSpoken(){
+        spokenEpoch++;
+        if(spoken!=null){spoken.close();spoken=null;}
+    }
+    private void speakNewAnswer(String thread,int epoch,String text){
+        ui.post(()->{
+            if(!foregroundSpeech||epoch!=spokenEpoch||isFinishing()||isDestroyed()
+                ||profile()!=CompanionLook.JARVIS||!Objects.equals(id,thread))return;
+            try{
+                if(spoken==null)spoken=new FullChatSpeech(ProfileScope.pin(this));
+                spoken.speak(text);
+            }catch(RuntimeException ignored){}
+        });
+    }
     @Override protected void onStop(){ui.removeCallbacks(refresh);closeOriginal();super.onStop();}
     @Override protected void onDestroy(){ui.removeCallbacksAndMessages(null);clearImage();super.onDestroy();}
 
@@ -279,6 +297,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void sendCloud(String raw,String text){
         if(!hasModel()){notice("Import Gemma 4 E2B first so it can finish your reply.");return;}
         String thread=id;
+        final int epoch=spokenEpoch;
         android.app.KeyguardManager lock=getSystemService(android.app.KeyguardManager.class);
         if(lock==null||lock.isKeyguardLocked()||!reviewMatches(thread,raw)||!reserve(thread))return;
         Context scope=ProfileScope.pin(this);
@@ -295,7 +314,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                     OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),text,false);
                     if(result.ok()){
                         String answer=CompanionConsultation.polishCloud(scope,text,result);
-                        if(!answer.isEmpty())ChatArchive.append(scope,thread,false,answer);
+                        if(!answer.isEmpty()){
+                            ChatArchive.append(scope,thread,false,answer);
+                            speakNewAnswer(thread,epoch,answer);
+                        }
                         else if(hasThread(scope,thread))FAILURES.put(thread,"Gemma couldn’t finish a clean reply. Try rephrasing.");
                     }
                     else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
@@ -332,6 +354,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn,boolean allowConsult){
         Context app=ProfileScope.pin(this);
+        final int epoch=spokenEpoch;
         BRAIN.execute(()->{
             try{
                 if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
@@ -340,6 +363,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                     ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
                 ChatArchive.append(app,thread,false,answer.trim(),turn);
+                speakNewAnswer(thread,epoch,answer.trim());
             }catch(Exception|LinkageError|OutOfMemoryError e){
                 if(hasThread(app,thread))FAILURES.put(thread,"Friday couldn’t finish offline. Check the model and try again.");
             }finally{
@@ -644,7 +668,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void openThread(String thread){
         if(!contains(thread))return;
         if(!Objects.equals(id,thread)){
-            clearImage();hideKeyboard();composer.setText("");id=thread;remember();
+            resetSpoken();clearImage();hideKeyboard();composer.setText("");id=thread;remember();
         }
         render(true);
     }
