@@ -68,8 +68,74 @@ fun main() = runBlocking {
         }
     }
     check(parentCalls == 2 && childCalls == 1)
-    val userOutput = events.filter { it.author == parent.name && it.isFinalResponse }
-        .mapNotNull { it.content?.text()?.takeIf(String::isNotBlank) }
-    check(userOutput == listOf(finalText)) { "Only the polished parent reply may reach chat" }
+    check(publicOutput(events, parent.name) == listOf(finalText))
+    runCloudFixtures()
+    runWebFixtures()
     println("ADK host proof passed: parent → specialist → tool result → parent answer.")
+}
+
+private fun publicOutput(events: List<com.google.adk.kt.events.Event>, agent: String) =
+    events.filter { it.author == agent && it.isFinalResponse }
+        .mapNotNull { it.content?.text()?.takeIf(String::isNotBlank) }
+
+private suspend fun runCloudFixtures() {
+    data class Case(val name: String, val enabled: Boolean, val eligible: Boolean,
+                    val needsHelp: Boolean, val encodedReply: String,
+                    val expectedCloud: Int, val expectedFinal: String)
+    val cases = listOf(
+        Case("greeting", true, true, false, "", 0, "Local reply"),
+        Case("short factual", true, true, false, "", 0, "Local reply"),
+        Case("complex public", true, true, true, """{"answer":"fixture result"}""", 1, "Verified draft accepted"),
+        Case("complex cloud off", false, true, true, "", 0, "Local reply"),
+        Case("private input", true, false, true, "", 0, "Local reply"),
+        Case("429 rate limited", true, true, true, """{"error":"429"}""", 1, "Local fallback"),
+        Case("timeout", true, true, true, """{"error":"timeout"}""", 1, "Local fallback"),
+        Case("unavailable models", true, true, true, """{"error":"no_free_model"}""", 1, "Local fallback"),
+        Case("malformed draft", true, true, true, "{", 1, "Local fallback"),
+        Case("tool-shaped cloud draft", true, true, true, """{"tool":"send_message","answer":"fixture result"}""", 1, "Local fallback"),
+        Case("blank response", true, true, true, "", 1, "Local fallback"),
+    )
+    // Test doubles drive selection and simulate transport outcomes. No network or real Gemma.
+    for ((index, c) in cases.withIndex()) {
+        var localCalls = 0
+        var cloudCalls = 0
+        val shouldDelegate = c.enabled && c.eligible && c.needsHelp
+        val simulatedCloud = LlmAgent(
+            name = "reasoning_specialist",
+            model = FixtureModel("fake_openrouter") {
+                cloudCalls++
+                val decoded = runCatching {
+                    kotlinx.serialization.json.Json.parseToJsonElement(c.encodedReply) as kotlinx.serialization.json.JsonObject
+                }.getOrNull()
+                val valid = decoded?.keys == setOf("answer") &&
+                    decoded?.get("answer")?.toString() == "\"fixture result\""
+                model(Part(text = if (valid) "candidate_ok" else "candidate_rejected"))
+            }
+        )
+        val parent = LlmAgent(name = "local_controller", model = FixtureModel("fake_gemma") { request ->
+            localCalls++
+            if (localCalls == 1) {
+                if (shouldDelegate) model(Part(functionCall = FunctionCall(
+                    "reasoning_specialist", mapOf("request" to "Synthetic public reasoning task"), "case-$index"
+                ))) else model(Part(text = "Local reply"))
+            } else {
+                val results = request.contents.flatMap { it.parts }.mapNotNull { it.functionResponse }
+                check(results.any { it.name == "reasoning_specialist" })
+                model(Part(text = if (results.any { it.response.toString().contains("candidate_ok") })
+                    "Verified draft accepted" else "Local fallback"))
+            }
+        }, tools = if (c.enabled && c.eligible) listOf(AgentTool(simulatedCloud)) else emptyList())
+        val events = InMemoryRunner(parent).use { runner ->
+            withTimeout(10_000) {
+                runner.runAsync(
+                    userId = "test-profile", sessionId = "case-$index",
+                    newMessage = Content(role = Role.USER, parts = listOf(Part(text = c.name))),
+                    runConfig = RunConfig(maxLlmCalls = 5)
+                ).toList()
+            }
+        }
+        check(cloudCalls == c.expectedCloud && localCalls == 1 + c.expectedCloud)
+        check(publicOutput(events, parent.name) == listOf(c.expectedFinal))
+        println("PASS route /${c.name} | controller=$localCalls | simulated cloud=$cloudCalls | ${c.expectedFinal}")
+    }
 }
