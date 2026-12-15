@@ -268,6 +268,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             expected.equals(composer.getText().toString().trim())&&image==null&&!(isLive()&&ImageHold.hasImage(this));
     }
     private void sendCloud(String raw,String text){
+        if(!hasModel()){notice("Import Gemma 4 E2B first so it can finish your reply.");return;}
         String thread=id;
         android.app.KeyguardManager lock=getSystemService(android.app.KeyguardManager.class);
         if(lock==null||lock.isKeyguardLocked()||!reviewMatches(thread,raw)||!reserve(thread))return;
@@ -283,8 +284,14 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                         FAILURES.put(thread,"Cloud routing is off. Nothing was sent.");return;
                     }
                     OpenRouterCloud.Result result=OpenRouterCloud.send(CloudKeyVault.load(scope),text,false);
-                    if(result.ok())ChatArchive.append(scope,thread,false,"[Cloud · "+result.model+"] "+result.text);
+                    if(result.ok()){
+                        String answer=CompanionConsultation.polishCloud(scope,text,result);
+                        if(!answer.isEmpty())ChatArchive.append(scope,thread,false,answer);
+                        else if(hasThread(scope,thread))FAILURES.put(thread,"Gemma couldn’t finish a clean reply. Try rephrasing.");
+                    }
                     else if(hasThread(scope,thread))FAILURES.put(thread,result.error);
+                }catch(Exception|LinkageError|OutOfMemoryError e){
+                    if(hasThread(scope,thread))FAILURES.put(thread,"Gemma couldn’t finish the cloud-assisted reply.");
                 }finally{BUSY.remove(thread);}
             });
         }catch(RuntimeException e){BUSY.remove(thread);notice("Couldn’t start the cloud reply.");}

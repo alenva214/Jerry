@@ -17,5 +17,10 @@ final class CompanionConsultation {
             text->OpenRouterCloud.send(CloudKeyVault.load(scope),text,false),
             (draft,external)->draft==null?GemmaBrain.ask(scope,question,history,null):GemmaBrain.withDraft(scope,question,history,draft,external));
     }
+    static String polishCloud(Context scope,String request,OpenRouterCloud.Result result)throws IOException {
+        String answer=GraphConsultation.finalAnswer(GemmaBrain.withDraft(scope,request,"",result.text,true));
+        if(!answer.isEmpty())return answer;
+        return GemmaBrain.ask(scope,request,"",null);
+    }
     private CompanionConsultation(){}
 }

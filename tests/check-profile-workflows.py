@@ -96,3 +96,7 @@ assert 'panel.enableCallReview(contact->Objects.equals(workflowChat,overlayChat)
 assert 'isGuideLocked()' in call_bridge and 'ContactDialActivity.launch(this,contact)' in call_bridge
 assert 'ACTION_CALL' not in call_panel+call_bridge and 'archive' not in call_panel+call_bridge
 print("Orb call form: validates recipient, reuses native review and has no direct dial or archive")
+
+assert "CompanionConsultation.polishCloud(scope,text,result)" in full
+assert "CompanionConsultation.polishCloud(scope,exactText,result)" in pet
+assert "[Cloud · " not in full and "[Cloud · " not in pet

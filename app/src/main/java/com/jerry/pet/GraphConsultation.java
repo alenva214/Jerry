@@ -58,26 +58,33 @@ final class GraphConsultation {
         if(used==null||!used.ok()||!allowed.getAsBoolean()){
             String plan=localPlan[0];
             if(plan==null||plan.trim().isEmpty())return finish.reply(null,false);
-            String planned=finish.reply(plan,false);
-            return planned==null||planned.trim().isEmpty()?finish.reply(null,false):completion(planned);
+            try{
+                String planned=finalAnswer(finish.reply(plan,false));
+                if(!planned.isEmpty())return planned;
+            }catch(IOException ignored){}
+            return finish.reply(null,false);
         }
-        String answer;
-        try{answer=finish.reply(used.text,true);}catch(IOException failed){return finish.reply(null,false);}
-        if(answer==null||answer.trim().isEmpty())return finish.reply(null,false);
-        return "[Gemma + OpenRouter · "+used.model+"] "+completion(answer);
+        try{
+            String answer=finalAnswer(finish.reply(used.text,true));
+            if(!answer.isEmpty())return answer;
+        }catch(IOException ignored){}
+        return finish.reply(null,false);
     }
-    private static String completion(String text){
-        String answer=text.trim();
-        int newline=answer.indexOf('\n');
-        if(newline>0){
-            String state=answer.substring(0,newline).trim();
-            String body=answer.substring(newline+1).trim();
-            if(!body.isEmpty()){
-                if("ANSWERED".equals(state))return "[Answered] "+body;
-                if("BLOCKED".equals(state))return "[Needs follow-up] "+body;
-            }
-        }
-        return "[Completion not verified] "+answer;
+    static String finalAnswer(String text){
+        if(text==null)return "";
+        java.util.regex.Matcher match=java.util.regex.Pattern.compile(
+            "(?is)<final_answer>(.*?)</final_answer>").matcher(text);
+        if(!match.find())return "";
+        String body=cleanDirect(match.group(1));
+        return match.find()?"":body;
+    }
+    static String cleanDirect(String text){
+        if(text==null)return "";
+        String answer=text.replaceAll("(?is)<(think|thinking|analysis|reasoning|scratchpad|internal_plan)\\b[^>]*>.*?</\\1\\s*>","").trim();
+        answer=answer.replaceFirst("(?i)^(?:ANSWERED|BLOCKED)\\s*\\R", "").trim();
+        if(answer.matches("(?is).*</?(?:think|thinking|analysis|reasoning|scratchpad|internal_plan|final_answer)\\b.*")
+            ||answer.matches("(?is)^(?:internal (?:plan|draft|notes)|chain of thought|scratchpad)\\s*:.*"))return "";
+        return answer;
     }
     private GraphConsultation(){}
 }

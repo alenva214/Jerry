@@ -1025,6 +1025,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
     }
     private boolean hasModel(){return GemmaModel.installed(this);}
     private void askCloud(String original,String exactText,boolean textOnly,String chatId){
+        if(!hasModel()){routeReply(textOnly,"Import Gemma 4 E2B first so it can finish your reply.");return;}
         final Context scope=ProfileScope.pin(this);
         thinking=true;touch();
         if(miniChat!=null)miniChat.busy(true);
@@ -1032,11 +1033,17 @@ public final class PetService extends Service implements ProfileScope.Owner {
         brain.execute(()->{
             OpenRouterCloud.Result result=CloudKeyVault.canOffer(scope,original)
                 ?OpenRouterCloud.send(CloudKeyVault.load(scope),exactText,false):null;
+            String polished=null;
+            if(result!=null&&result.ok())try{
+                polished=CompanionConsultation.polishCloud(scope,exactText,result);
+            }catch(Exception|LinkageError|OutOfMemoryError ignored){}
+            final String answer=polished;
             post(()->{
                 thinking=false;if(miniChat!=null)miniChat.busy(false);
                 if(!visible||closed||!Objects.equals(chatId,overlayChat))return;
                 routeReply(textOnly,result==null?"Cloud routing was switched off. Nothing was sent.":
-                    result.ok()?"[Cloud · "+result.model+"] "+result.text:result.error);
+                    !result.ok()?result.error:answer==null||answer.isEmpty()?
+                    "Gemma couldn’t finish a clean reply. Try rephrasing.":answer);
             });
         });
     }
