@@ -59,3 +59,4 @@ java -cp "$out" com.jerry.pet.ChatSpeechTest
 
 python3 tests/check-chat-palette.py
 python3 tests/check-v10-history.py
+python3 tests/check-v11-adaptations.py

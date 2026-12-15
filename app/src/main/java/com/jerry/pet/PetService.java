@@ -1352,7 +1352,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
         touch();
         dialogue.rememberReply(message);
         archive(overlayChat,false,message);
-        if(textOnly&&profile()!=CompanionLook.JARVIS)return;
+        if(textOnly&&!TypedReplySpeech.enabled(this))return;
         speakReply(message);
     }
     private void speakReply(String message){

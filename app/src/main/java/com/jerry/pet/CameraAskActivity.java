@@ -42,20 +42,22 @@ public final class CameraAskActivity extends Activity implements ProfileScope.Ow
     @Override public CompanionLook profile(){return look;}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);look=ProfileScope.from(this,getIntent());
-        ScrollView scroll=new ScrollView(this);
+        ChatPalette palette=ChatPalette.of(this);
+        getWindow().setStatusBarColor(palette.canvas);getWindow().setNavigationBarColor(palette.canvas);
+        ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(palette.canvas);
         LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);
         int pad=Math.round(18*getResources().getDisplayMetrics().density);
         box.setPadding(pad,pad,pad,pad);scroll.addView(box);setContentView(scroll);
-        TextView title=new TextView(this);title.setText("Ask "+look.nameForUser()+" about a photo");title.setTextSize(22);box.addView(title);
-        TextView info=new TextView(this);info.setText("Take a photo in Android’s camera, then review it before asking. Friday uses local Gemma and does not add this photo to chat history.");box.addView(info);
-        capture=new Button(this);capture.setText("Open camera");box.addView(capture);
+        TextView title=new TextView(this);title.setText("Ask "+look.nameForUser()+" about a photo");title.setTextSize(22);title.setTextColor(palette.accent);box.addView(title);
+        TextView info=new TextView(this);info.setText("Take a photo in Android’s camera, then review it before asking. Friday uses local Gemma and does not add this photo to chat history.");info.setTextColor(palette.muted);box.addView(info);
+        capture=new Button(this);capture.setText("Open camera");capture.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));box.addView(capture);
         preview=new ImageView(this);preview.setContentDescription("Photo to review");preview.setAdjustViewBounds(true);
         preview.setMaxHeight(Math.round(260*getResources().getDisplayMetrics().density));box.addView(preview);
-        question=new EditText(this);question.setHint("What should I look for? (optional)");question.setSaveEnabled(false);
+        question=new EditText(this);question.setHint("What should I look for? (optional)");question.setSaveEnabled(false);question.setTextColor(palette.text);question.setHintTextColor(palette.muted);
         question.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         question.setFilters(new InputFilter[]{new InputFilter.LengthFilter(500)});box.addView(question);
-        analyze=new Button(this);analyze.setText("Analyze photo offline");box.addView(analyze);
-        status=new TextView(this);status.setTextIsSelectable(true);box.addView(status);
+        analyze=new Button(this);analyze.setText("Analyze photo offline");analyze.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));box.addView(analyze);
+        status=new TextView(this);status.setTextIsSelectable(true);status.setTextColor(palette.text);box.addView(status);
         capture.setOnClickListener(v->openCamera());
         analyze.setOnClickListener(v->analyzePhoto());
         if(state!=null){

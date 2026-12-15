@@ -14,13 +14,15 @@ import android.widget.TextView;
 /** Visible, rootless assistant role setup; never reads screen context or activates a microphone. */
 public final class AssistantRoleActivity extends Activity {
     private static final int ROLE_REQUEST=74;
+    private ChatPalette palette;
     private LinearLayout body;
     private TextView status;
     private Button choose;
 
     @Override protected void onCreate(Bundle saved){
-        super.onCreate(saved);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
+        super.onCreate(saved);palette=ChatPalette.of(this);
+        getWindow().setStatusBarColor(palette.canvas);getWindow().setNavigationBarColor(palette.canvas);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(palette.canvas);
         body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
         int pad=Math.round(18*getResources().getDisplayMetrics().density);
         body.setPadding(pad,pad,pad,pad);scroll.addView(body);setContentView(scroll);
@@ -64,12 +66,12 @@ public final class AssistantRoleActivity extends Activity {
         }
     }
     private TextView label(String text,int size){
-        TextView v=new TextView(this);v.setText(text);v.setTextSize(size);
+        TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(size>=24?palette.accent:palette.text);
         int gap=Math.round(10*getResources().getDisplayMetrics().density);
         v.setPadding(0,gap,0,gap);body.addView(v);return v;
     }
     private Button button(String text,Runnable action){
-        Button v=new Button(this);v.setText(text);v.setAllCaps(false);
+        Button v=new Button(this);v.setText(text);v.setAllCaps(false);v.setMinHeight(Math.round(48*getResources().getDisplayMetrics().density));
         v.setOnClickListener(view->action.run());body.addView(v,new LinearLayout.LayoutParams(-1,-2));return v;
     }
 }

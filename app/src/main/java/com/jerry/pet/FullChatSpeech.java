@@ -5,7 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 
-/** Speaks only a newly generated reply in the still-open Jarvis chat. */
+/** Speaks only a newly generated reply in the still-open chat with read-aloud enabled. */
 final class FullChatSpeech {
     private final Context scope;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -31,7 +31,7 @@ final class FullChatSpeech {
     private void play(){
         if(pending.isEmpty())return;
         String line=pending;pending="";
-        try{tts.speak(line,TextToSpeech.QUEUE_FLUSH,null,"jarvis-chat");}catch(RuntimeException ignored){}
+        try{tts.speak(line,TextToSpeech.QUEUE_FLUSH,null,"assistant-chat");}catch(RuntimeException ignored){}
     }
     void close(){
         closed=true;pending="";

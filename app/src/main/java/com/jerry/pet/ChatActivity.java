@@ -26,6 +26,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private static final String PREF="manual_chat_open";
     private static final int PICK=74,EXPORT=75;
     private static final String PINNED="chat_pinned_v1";
+    private static final String ARCHIVED="chat_archived_v1";
     private int INK,SURFACE,EDGE,WHITE,MUTED,GOLD,USER,ON_ACCENT;
     private static final int MAX_TEXT=2200;
     private static final ExecutorService BRAIN=Executors.newSingleThreadExecutor(r->new Thread(r,"Friday full chat"));
@@ -75,7 +76,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         String requested=saved==null||saved.getString("thread")==null?getIntent().getStringExtra(EXTRA):saved.getString("thread");
         if(requested==null)requested=PetService.activeChatId();
-        if(requested==null)requested=ProfileScope.prefs(this).getString(PREF,null);
+        if(requested==null){
+            String recent=ProfileScope.prefs(this).getString(PREF,null);
+            if(!isThreadArchived(recent,archivedThreads()))requested=recent;
+        }
         id=contains(requested)?requested:mostRecent();
         if(id==null)id=ChatArchive.create(this,false);
         build();
@@ -122,7 +126,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private void speakNewAnswer(String thread,int epoch,String text){
         ui.post(()->{
             if(!foregroundSpeech||epoch!=spokenEpoch||isFinishing()||isDestroyed()
-                ||profile()!=CompanionLook.JARVIS||!Objects.equals(id,thread))return;
+                ||!TypedReplySpeech.enabled(this)||!Objects.equals(id,thread))return;
             try{
                 if(spoken==null)spoken=new FullChatSpeech(ProfileScope.pin(this));
                 spoken.speak(text);
@@ -203,6 +207,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         oldBusy=busy();oldLive=isLive();
         title.setText(assistant());
         String mode=oldLive?"Live":threadInfo!=null&&threadInfo.overlay?"Floating":"On device";
+        if(isThreadArchived(id,archivedThreads()))mode="Archived · "+mode;
         subtitle.setText(threadInfo==null?mode:mode+" · "+threadInfo.title);
         messages.removeAllViews();messageRows.clear();
         if(all.isEmpty()){
@@ -449,6 +454,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         search.setPadding(dp(12),dp(9),dp(12),dp(9));search.setBackground(bg(INK,EDGE,16));
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
         pane.addView(search,new LinearLayout.LayoutParams(-1,dp(47)));
+        final boolean[] archiveView={false};
+        Button archiveFilter=button("Show archived chats",()->{});
+        archiveFilter.setMinHeight(dp(48));pane.addView(archiveFilter);
         TextView empty=label("No matching chats",13,MUTED,true);
         empty.setPadding(dp(5),dp(18),0,dp(6));pane.addView(empty);
         ListView matches=new ListView(this);matches.setDivider(null);
@@ -471,7 +479,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 TextView name=label(item.title,15,WHITE,item.id.equals(id));
                 name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);entry.addView(name);
                 DateFormat fmt=DateFormat.getDateInstance(DateFormat.MEDIUM);
-                entry.addView(label((row.pinned?"Pinned · ":"")+
+                entry.addView(label((archiveView[0]?"Archived · ":"")+(row.pinned?"Pinned · ":"")+
                     (item.id.equals(PetService.activeChatId())?"Live session":
                         (item.overlay?"Floating · ":"")+fmt.format(new Date(item.updated))),12,MUTED,false));
                 return entry;
@@ -480,18 +488,32 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         matches.setAdapter(adapter);
         Runnable reload=()->{
             List<ChatArchive.ThreadInfo> found=ChatArchive.search(this,search.getText().toString());
-            Set<String> pins=pinnedThreads();
+            Set<String> pins=pinnedThreads(),archived=archivedThreads();
             List<HistoryRow> rows=new ArrayList<>();
-            for(boolean pinned:new boolean[]{true,false}){
-                boolean heading=false;
-                for(ChatArchive.ThreadInfo thread:found)if(pins.contains(thread.id)==pinned){
-                    if(!heading){rows.add(new HistoryRow(pinned?"Pinned":"Recent",null,false));heading=true;}
-                    rows.add(new HistoryRow("",thread,pinned));
+            if(archiveView[0]){
+                for(ChatArchive.ThreadInfo thread:found)if(isThreadArchived(thread.id,archived)){
+                    if(rows.isEmpty())rows.add(new HistoryRow("Archived",null,false));
+                    rows.add(new HistoryRow("",thread,pins.contains(thread.id)));
                 }
+            }else for(boolean pinned:new boolean[]{true,false}){
+                boolean heading=false;
+                for(ChatArchive.ThreadInfo thread:found)
+                    if(!isThreadArchived(thread.id,archived)&&pins.contains(thread.id)==pinned){
+                        if(!heading){rows.add(new HistoryRow(pinned?"Pinned":"Recent",null,false));heading=true;}
+                        rows.add(new HistoryRow("",thread,pinned));
+                    }
             }
             adapter.clear();adapter.addAll(rows);
-            empty.setVisibility(found.isEmpty()?View.VISIBLE:View.GONE);
+            String noResults=search.length()==0
+                ? (archiveView[0]?"No archived chats":"No active chats")
+                : (archiveView[0]?"No matching archived chats":"No matching chats");
+            empty.setText(noResults);empty.setVisibility(rows.isEmpty()?View.VISIBLE:View.GONE);
         };
+        archiveFilter.setOnClickListener(v->{
+            archiveView[0]=!archiveView[0];
+            archiveFilter.setText(archiveView[0]?"Back to active chats":"Show archived chats");
+            reload.run();
+        });
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int count){reload.run();}
@@ -504,10 +526,16 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         matches.setOnItemLongClickListener((parent,view,index,key)->{
             HistoryRow row=adapter.getItem(index);
             if(row.item==null)return false;
-            String action=row.pinned?"Unpin chat":"Pin chat";
+            String pin=row.pinned?"Unpin chat":"Pin chat";
+            boolean archived=archiveView[0];
+            String restore=archived?"Restore chat":"Archive chat";
+            String[] actions=row.item.id.equals(PetService.activeChatId())
+                ? new String[]{pin}:new String[]{pin,restore};
             new AlertDialog.Builder(this).setTitle(row.item.title)
-                .setItems(new String[]{action},(dialog,n)->{
-                    setPinned(row.item.id,!row.pinned);reload.run();
+                .setItems(actions,(dialog,n)->{
+                    if(n==0)setPinned(row.item.id,!row.pinned);
+                    else setArchived(row.item.id,!archived);
+                    reload.run();
                 }).show();
             return true;
         });
@@ -530,6 +558,30 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         Set<String> pins=pinnedThreads();
         boolean changed=enabled?pins.add(thread):pins.remove(thread);
         if(changed)ProfileScope.prefs(this).edit().putStringSet(PINNED,pins).apply();
+    }
+    private Set<String> archivedThreads(){
+        return new HashSet<>(ProfileScope.prefs(this).getStringSet(ARCHIVED,Collections.emptySet()));
+    }
+    private boolean isThreadArchived(String thread,Set<String> archive){
+        return thread!=null&&!thread.equals(PetService.activeChatId())&&archive.contains(thread);
+    }
+    private void setArchived(String thread,boolean archived){
+        if(thread==null)return;
+        if(archived){
+            if(!contains(thread))return;
+            if(thread.equals(PetService.activeChatId())||isGenerating(thread)||PetService.floatingBusy(thread)){
+                notice("Wait for the live chat or reply to finish before archiving.");
+                return;
+            }
+        }
+        Set<String> selected=archivedThreads();
+        boolean changed=archived?selected.add(thread):selected.remove(thread);
+        if(changed){
+            SharedPreferences prefs=ProfileScope.prefs(this);
+            SharedPreferences.Editor edit=prefs.edit().putStringSet(ARCHIVED,selected);
+            if(archived&&thread.equals(prefs.getString(PREF,null)))edit.remove(PREF);
+            edit.apply();
+        }
     }
     private void closeDrawer(){
         if(drawer==null)return;
@@ -681,9 +733,11 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void menu(){
         String thread=id;
-        boolean pinned=pinnedThreads().contains(thread);
-        String[] options={"New chat","Rename chat","Generate another reply","Save chat as text","Delete chat",
-            pinned?"Unpin chat":"Pin chat"};
+        boolean pinned=pinnedThreads().contains(thread),archived=isThreadArchived(thread,archivedThreads());
+        List<String> actions=new ArrayList<>(Arrays.asList("New chat","Rename chat","Generate another reply","Save chat as text","Delete chat",
+            pinned?"Unpin chat":"Pin chat"));
+        if(!isLive())actions.add(archived?"Restore chat":"Archive chat");
+        String[] options=actions.toArray(new String[0]);
         new AlertDialog.Builder(this).setTitle("Chat options").setItems(options,(d,choice)->{
             switch(choice){
                 case 0:newThread();break;
@@ -692,6 +746,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 case 3:exportChat();break;
                 case 4:delete();break;
                 case 5:setPinned(thread,!pinned);break;
+                case 6:setArchived(thread,!archived);render(false);break;
                 default:break;
             }
         }).show();
@@ -713,7 +768,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         new AlertDialog.Builder(this).setTitle("Delete this chat?")
             .setMessage("This permanently removes its saved messages and original media from Friday on this phone.")
             .setPositiveButton("Delete",(d,w)->{
-                ChatArchive.delete(this,thread);setPinned(thread,false);clearError(thread);
+                ChatArchive.delete(this,thread);setPinned(thread,false);setArchived(thread,false);clearError(thread);
                 String next=mostRecent();if(next==null)next=ChatArchive.create(this,false);
                 openThread(next);
             }).setNegativeButton("Cancel",null).show();
@@ -728,8 +783,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private String mostRecent(){
         List<ChatArchive.ThreadInfo> chats=ChatArchive.list(this);
-        for(ChatArchive.ThreadInfo t:chats)if(!t.overlay)return t.id;
-        return chats.isEmpty()?null:chats.get(0).id;
+        Set<String> archived=archivedThreads();
+        for(ChatArchive.ThreadInfo t:chats)if(!t.overlay&&!isThreadArchived(t.id,archived))return t.id;
+        for(ChatArchive.ThreadInfo t:chats)if(!isThreadArchived(t.id,archived))return t.id;
+        return null;
     }
     private String threadTitle(String thread){
         ChatArchive.ThreadInfo info=ChatArchive.find(this,thread);
@@ -741,7 +798,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     private void remember(){
         ChatArchive.ThreadInfo info=ChatArchive.find(this,id);
-        if(info!=null&&!info.overlay)ProfileScope.prefs(this).edit().putString(PREF,id).apply();
+        if(info!=null&&!info.overlay&&!isThreadArchived(id,archivedThreads()))
+            ProfileScope.prefs(this).edit().putString(PREF,id).apply();
     }
     private void messageActions(String text){
         new AlertDialog.Builder(this).setTitle("Message").setItems(new String[]{"Copy text","Share text…"},(d,n)->{

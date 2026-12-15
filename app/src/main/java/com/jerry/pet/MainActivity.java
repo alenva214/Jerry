@@ -147,6 +147,11 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  }
  LinearLayout setup=card();setup.setTag("voice");
  setup.addView(label("Voice settings",22,white,true));space(setup,8);
+ Switch typedSpeech=new Switch(this);
+ typedSpeech.setText("Read typed replies aloud");typedSpeech.setTextColor(white);typedSpeech.setMinHeight(dp(48));
+ typedSpeech.setChecked(TypedReplySpeech.enabled(this));
+ typedSpeech.setOnCheckedChangeListener((v,value)->TypedReplySpeech.set(this,value));setup.addView(typedSpeech);
+ setup.addView(label("Use an installed offline voice for new replies in this profile. This doesn’t turn on the microphone.",13,muted,false));space(setup,8);
  setup.addView(label("Tap once to open the adjustable mini chat. Drag its title to move and its bottom handle to resize. Hold Friday to record; let go to finish. Double-tap to lock, then tap once to finish. The microphone is off in idle mode. Clips are capped at 28 seconds.",13,muted,false));space(setup,12);
  action(setup,"Floating display permission",false,this::overlay);
  action(setup,"Choose screenshot or image",false,()->{
