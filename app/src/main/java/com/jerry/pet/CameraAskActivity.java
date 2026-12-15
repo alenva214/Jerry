@@ -93,8 +93,8 @@ public final class CameraAskActivity extends Activity implements ProfileScope.Ow
             pending=File.createTempFile("photo",SUFFIX,dir);
             Uri uri=uri(pending);
             Intent intent=new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT,uri)
-                .setClipData(ClipData.newRawUri("Photo",uri))
                 .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            intent.setClipData(ClipData.newRawUri("Photo",uri));
             busy=true;buttons();startActivityForResult(intent,TAKE_PHOTO);
         }catch(IOException|RuntimeException failure){
             clearPending();busy=false;buttons();status.setText("Couldn’t open Android’s camera.");
