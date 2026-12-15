@@ -18,6 +18,8 @@ final class OrbRoutines {
     private final Consumer<String> result;
     private final java.util.function.BooleanSupplier clearImage;
     private LinearLayout page,content;
+    private java.util.function.Predicate<ContactCommand> callReview;
+    void enableCallReview(java.util.function.Predicate<ContactCommand> review){callReview=review;}
     private java.util.function.BooleanSupplier workflowLive=()->false;
     private java.util.function.BiConsumer<String,Consumer<String>> workflowPlanner;
     void enableWorkflows(java.util.function.BooleanSupplier live,
@@ -29,14 +31,18 @@ final class OrbRoutines {
         this.c=c;this.chat=chat;this.touch=touch;this.screenshot=screenshot;this.chooseImage=chooseImage;this.markScreen=markScreen;this.markCurrent=markCurrent;this.clearImage=clearImage;this.result=result;store=new RoutineStore(c);
     }
     private void page(String title,Runnable back){
+        page(title,back,back==null?"Chat":"Routines");
+    }
+    private void page(String title,Runnable back,String backLabel){
         page=new LinearLayout(c);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(2),dp(4),dp(2),dp(8));content=page;
-        button("‹ "+(back==null?"Chat":"Routines"),back==null?chat::endInline:back);
+        button("‹ "+backLabel,back==null?chat::endInline:back);
         label(title,18).setTypeface(null,Typeface.BOLD);
     }
     void tools(){
         page(ProfileScope.of(c).nameForUser()+" tools",null);
         button("Teach or run a routine",this::library);
         button("Plan a workflow",()->editWorkflow(""));
+        if(callReview!=null)button("Call a contact or number",this::call);
         button("Capture & describe screen",screenshot);
         button("Capture & mark screen",markScreen);
         if(ImageHold.hasImage(c)){
@@ -46,6 +52,22 @@ final class OrbRoutines {
         }else label("No image in this chat",13);
         button("Choose screenshot or photo",chooseImage);
         label("Android asks before sharing a screen. Your reply joins this chat.",13);
+        chat.showInline(page);
+    }
+    private void call(){
+        page("Call a contact or number",this::tools,"Tools");
+        label("Enter a saved name or phone number. You’ll review the recipient before calling.",13);
+        EditText recipient=field("Contact name or number",75,InputType.TYPE_CLASS_TEXT);
+        recipient.setSaveEnabled(false);
+        TextView note=label("",13);
+        button("Review recipient",()->{
+            ContactCommand command=ContactCommand.parse("Call "+recipient.getText().toString().trim());
+            if(command.kind!=ContactCommand.Kind.NAME&&command.kind!=ContactCommand.Kind.NUMBER){
+                recipient.setError("Enter a contact name or an ordinary phone number.");return;
+            }
+            if(callReview.test(command))recipient.setText("");
+            else note.setText("Couldn’t open call review. Make sure the phone is unlocked and try again.");
+        });
         chat.showInline(page);
     }
     void editWorkflow(String initial){

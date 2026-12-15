@@ -1,5 +1,10 @@
 # Friday · offline Android desk-robot companion
 
+## Friday 8.3.2: Call review from the floating companion
+
+Open **Tools → Call a contact or number**, enter a saved name or an ordinary phone number, then choose **Review recipient**. Friday hands off to the existing call review; entering a value never starts a call. The new entry point uses no additional permissions or cloud services.
+
+
 ## Friday 8.3.1: Copy a routine from the floating companion
 
 In **Tools → Teach or run a routine → Review routine**, choose **Copy as new routine**. Friday copies the checklist, timer duration, volume, and final screen into an unsaved form. Give it a new name, adjust what you need, then save and review. The original remains unchanged and nothing runs until you confirm.

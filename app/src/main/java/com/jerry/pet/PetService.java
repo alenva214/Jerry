@@ -810,6 +810,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
                 hint(message);
             });
             final String workflowChat=overlayChat;
+            panel.enableCallReview(contact->Objects.equals(workflowChat,overlayChat)&&openContactReview(contact));
             panel.enableWorkflows(()->visible&&!closed&&!isGuideLocked()&&Objects.equals(workflowChat,overlayChat),
                 (request,done)->{
                     if(!GemmaModel.installed(this)){done.accept(null);return;}
@@ -826,6 +827,14 @@ public final class PetService extends Service implements ProfileScope.Owner {
             if(showTools)panel.tools();else if(workflow)panel.editWorkflow("");
             else if(name==null)panel.library();else panel.open(name);
         }catch(RuntimeException e){hint("Couldn’t open routines over this app.");}
+    }
+    private boolean openContactReview(ContactCommand contact){
+        if(!visible||closed||isGuideLocked())return false;
+        try{
+            startActivity(ContactDialActivity.launch(this,contact));
+            if(miniChat!=null)miniChat.close();
+            return true;
+        }catch(RuntimeException e){return false;}
     }
     private void handleTyped(String raw){
         if(miniChat==null||!visible)return;
@@ -948,11 +957,8 @@ public final class PetService extends Service implements ProfileScope.Owner {
         switch(contact.kind){
             case INVALID:reply("Give an ordinary phone number or a contact name.");return;
             case NUMBER:case NAME:
-                try{
-                    startActivity(ContactDialActivity.launch(this,contact));
-                    reply("Review the exact contact or number and confirm to call. Friday hasn’t placed a call yet.");
-                    if(miniChat!=null)miniChat.close();
-                }catch(RuntimeException e){reply("Couldn’t open Android’s contact and dial controls.");}
+                if(openContactReview(contact))reply("Review the exact contact or number and confirm to call. No call was placed yet.");
+                else reply("Couldn’t open Android’s contact and dial controls.");
                 return;
             default:break;
         }

@@ -86,3 +86,13 @@ assert 'previous==null?title:previous.timerLabel' in orb
 assert 'store.save(entry,previous!=null)' in orb
 assert 'RoutineRunner.run' not in copy_view and 'store.save' not in copy_view
 print("Orb routine copy: prefilled draft, fresh identity and timer name, no automatic save or run")
+
+call_panel=orb.split("private void call()",1)[1].split("void editWorkflow",1)[0]
+call_bridge=pet.split("private boolean openContactReview",1)[1].split("private void handleTyped",1)[0]
+assert 'button("Call a contact or number",this::call)' in orb
+assert 'button("Review recipient"' in call_panel and 'ContactCommand.parse(' in call_panel
+assert 'callReview.test(command)' in call_panel and 'recipient.setSaveEnabled(false)' in call_panel
+assert 'panel.enableCallReview(contact->Objects.equals(workflowChat,overlayChat)&&openContactReview(contact))' in pet
+assert 'isGuideLocked()' in call_bridge and 'ContactDialActivity.launch(this,contact)' in call_bridge
+assert 'ACTION_CALL' not in call_panel+call_bridge and 'archive' not in call_panel+call_bridge
+print("Orb call form: validates recipient, reuses native review and has no direct dial or archive")
