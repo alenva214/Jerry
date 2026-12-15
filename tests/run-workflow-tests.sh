@@ -47,3 +47,5 @@ python3 tests/check-chat-markdown.py
 
 javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/BrainDump.java tests/BrainDumpTest.java
 java -cp "$cp" com.jerry.pet.BrainDumpTest
+javac -d "$out" app/src/main/java/com/jerry/pet/WorkflowVolume.java tests/WorkflowVolumeTest.java
+java -cp "$out" com.jerry.pet.WorkflowVolumeTest

@@ -9,7 +9,7 @@ final class WorkflowAndroid {
     static String execute(Context c,BoundedWorkflow reviewed,BooleanSupplier live){
         if(!live.getAsBoolean())return "This session is no longer available.";
         StringBuilder report=new StringBuilder("Workflow report");
-        BoundedWorkflow.Report run=reviewed.runConfirmed(step->perform(c,step,detail->report.append("\n  "+detail)),
+        BoundedWorkflow.Report run=reviewed.runConfirmed(step->perform(c,step,live,detail->report.append("\n  "+detail)),
             ()->!live.getAsBoolean());
         if(!run.reason.isEmpty())report.append(" · ").append(run.reason);
         for(BoundedWorkflow.Outcome outcome:run.outcomes){
@@ -20,7 +20,7 @@ final class WorkflowAndroid {
         }
         return report.toString();
     }
-    private static boolean perform(Context c,BoundedWorkflow.Step step,Consumer<String> detail){
+    private static boolean perform(Context c,BoundedWorkflow.Step step,BooleanSupplier live,Consumer<String> detail){
         switch(step.kind){
             case CHECKLIST:
                 try{
@@ -32,20 +32,50 @@ final class WorkflowAndroid {
             case TIMER:
                 return TimerBell.set(c,"Workflow",step.amount*60,false,false);
             case VOLUME:
-                android.media.AudioManager audio=c.getSystemService(android.media.AudioManager.class);
-                if(audio==null||audio.isVolumeFixed())return false;
-                int max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
-                if(max<=0)return false;
-                int volume=Math.round(max*step.amount/100f);
-                if(android.os.Build.VERSION.SDK_INT>=28)volume=Math.max(audio.getStreamMinVolume(android.media.AudioManager.STREAM_MUSIC),volume);
-                audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,volume,0);
-                return audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)==volume;
+                return setVolume(c,step.amount,live,detail);
             case WIFI:case BLUETOOTH:case DISPLAY:
                 String action=step.kind==BoundedWorkflow.Kind.WIFI?android.provider.Settings.ACTION_WIFI_SETTINGS:
                     step.kind==BoundedWorkflow.Kind.BLUETOOTH?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:
                     android.provider.Settings.ACTION_DISPLAY_SETTINGS;
                 c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));return true;
             default:return false;
+        }
+    }
+    private static boolean setVolume(Context c,int requested,BooleanSupplier live,Consumer<String> detail){
+        try{
+            android.media.AudioManager audio=c.getSystemService(android.media.AudioManager.class);
+            if(audio==null||audio.isVolumeFixed()){
+                detail.accept("Android reports that media volume can’t be adjusted for this audio output.");
+                return false;
+            }
+            int stream=android.media.AudioManager.STREAM_MUSIC;
+            int min=android.os.Build.VERSION.SDK_INT>=28?audio.getStreamMinVolume(stream):0;
+            int max=audio.getStreamMaxVolume(stream);
+            if(max<=min){detail.accept("This audio output has no adjustable media volume steps.");return false;}
+            int target=WorkflowVolume.index(min,max,requested);
+            if(!live.getAsBoolean())return false;
+            // One write only. Some audio outputs report the new level after a short delay.
+            if(audio.getStreamVolume(stream)!=target)
+                audio.setStreamVolume(stream,target,android.media.AudioManager.FLAG_SHOW_UI);
+            int observed=WorkflowVolume.observe(target,()->audio.getStreamVolume(stream),live,
+                ()->android.os.SystemClock.sleep(45));
+            if(observed!=target){
+                detail.accept("Android still reports "+WorkflowVolume.percent(min,max,observed)+"% media volume, not the requested level. Check the active audio output and try again.");
+                return false;
+            }
+            boolean muted=audio.isStreamMute(stream);
+            if(muted&&target>min){
+                detail.accept("Android reports media is muted. Unmute it and rerun the workflow.");
+                return false;
+            }
+            detail.accept("Verified media volume: "+WorkflowVolume.percent(min,max,observed)+"% (nearest available device step).");
+            return true;
+        }catch(SecurityException denied){
+            detail.accept("Android blocked this volume change. Check Do Not Disturb and the active audio output.");
+            return false;
+        }catch(RuntimeException unavailable){
+            detail.accept("Android could not change or confirm media volume for the current audio output.");
+            return false;
         }
     }
     private WorkflowAndroid(){}
