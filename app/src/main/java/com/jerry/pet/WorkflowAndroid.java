@@ -19,6 +19,7 @@ final class WorkflowAndroid {
         StringBuilder report=new StringBuilder("Workflow report");
         BoundedWorkflow.Report run=reviewed.runConfirmed(step->perform(c,step,live,detail->report.append("\n  "+detail)),
             ()->!live.getAsBoolean());
+        WorkflowTimelineActivity.record(c,run);
         if(!run.reason.isEmpty())report.append(" · ").append(run.reason);
         for(BoundedWorkflow.Outcome outcome:run.outcomes){
             boolean panel=outcome.step.kind.leavesApp();

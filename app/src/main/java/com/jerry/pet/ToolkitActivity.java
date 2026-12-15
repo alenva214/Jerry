@@ -19,7 +19,7 @@ import java.util.concurrent.Executors;
 /** In-app counterpart to floating Tools. No capability is enabled simply by opening it. */
 public final class ToolkitActivity extends Activity implements ProfileScope.Owner {
     private static final int SAVE_TEXT=83;
-    private static final int INK=0xff101323, CARD=0xff202740, BODY=0xffe4edff;
+    private ChatPalette palette;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private AirGesturePanel gestures;
     private CompanionLook selected;
@@ -31,9 +31,9 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
     static Intent launch(Context c){return new Intent(c,ToolkitActivity.class).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value);}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
-        selected=ProfileScope.from(this,getIntent());
-        getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(INK);
+        selected=ProfileScope.from(this,getIntent());palette=ChatPalette.of(this);
+        getWindow().setStatusBarColor(palette.canvas);getWindow().setNavigationBarColor(palette.canvas);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(palette.canvas);
         root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(18),dp(13),dp(18),dp(23));scroll.addView(root);
         setContentView(scroll);group=root;
         button("‹ Dashboard",this::finish);
@@ -42,6 +42,7 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
         section("Tasks and images");
         button("Open chat",()->startActivity(ChatActivity.launch(this)));
         button("Task queue",()->startActivity(BrainDumpActivity.launch(this)));
+        button("Task activity",()->startActivity(WorkflowTimelineActivity.launch(this)));
         button("Teach or run a routine",()->startActivity(RoutineActivity.launch(this,null)));
         button("Choose or share an image",()->startActivity(SharedImageActivity.launchDrop(this)));
         button("Take a photo and ask",()->startActivity(CameraAskActivity.launch(this)));
@@ -134,13 +135,13 @@ public final class ToolkitActivity extends Activity implements ProfileScope.Owne
     private void section(String heading){
         group=new LinearLayout(this);group.setOrientation(LinearLayout.VERTICAL);group.setPadding(dp(14),dp(12),dp(14),dp(12));
         android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
-        bg.setColor(CARD);bg.setCornerRadius(dp(18));group.setBackground(bg);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);root.addView(group,p);label(heading,20);
+        bg.setColor(palette.surface);bg.setStroke(dp(1),palette.border);bg.setCornerRadius(dp(18));group.setBackground(bg);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(12);root.addView(group,p);label(heading,20).setTextColor(palette.accent);
     }
-    private TextView label(String value,int size){TextView n=new TextView(this);n.setTextSize(size);n.setTextColor(BODY);n.setText(value);group.addView(n);return n;}
-    private Button button(String name,Runnable run){Button b=new Button(this);b.setText(name);b.setAllCaps(false);b.setOnClickListener(v->run.run());group.addView(b,new LinearLayout.LayoutParams(-1,-2));return b;}
+    private TextView label(String value,int size){TextView n=new TextView(this);n.setTextSize(size);n.setTextColor(palette.text);n.setText(value);group.addView(n);return n;}
+    private Button button(String name,Runnable run){Button b=new Button(this);b.setText(name);b.setTextColor(palette.text);b.setMinHeight(dp(48));b.setAllCaps(false);b.setOnClickListener(v->run.run());group.addView(b,new LinearLayout.LayoutParams(-1,-2));return b;}
     private EditText field(String hint,int limit){
-        EditText e=new EditText(this);e.setHint(hint);e.setTextColor(BODY);e.setHintTextColor(0xffb5bfd6);e.setMinLines(2);
+        EditText e=new EditText(this);e.setHint(hint);e.setTextColor(palette.text);e.setHintTextColor(palette.muted);e.setMinLines(2);
         e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         e.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);e.setSaveEnabled(false);
         e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});group.addView(e,new LinearLayout.LayoutParams(-1,-2));return e;

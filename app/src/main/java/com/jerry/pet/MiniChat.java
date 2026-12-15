@@ -18,7 +18,8 @@ final class MiniChat {
     private final Context context;
     private final WindowManager windows;
     private String assistantName(){return ProfileScope.of(context).nameForUser();}
-    private int accent(){return ProfileScope.of(context)==CompanionLook.JARVIS?0xffffc27c:0xffa6f4ff;}
+    private ChatPalette palette(){return ChatPalette.of(context);}
+    private int accent(){return palette().accent;}
     private final Supplier<Rect> bounds;
     private final Runnable activity, openFull, openTools;
     private final Consumer<String> submit;
@@ -74,27 +75,27 @@ final class MiniChat {
         };
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(10),dp(3),dp(10),dp(4));
-        card.setBackground(fill(0xf0191e2b,20,0xcc47526a));
+        card.setBackground(fill(palette().surface,20,palette().border));
         card.setElevation(dp(9));
         LinearLayout header=row();
         TextView title=text(assistantName(),15,accent());title.setTypeface(null,Typeface.BOLD);
         title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setContentDescription(assistantName()+" mini chat. Drag the title to move the window.");
-        header.addView(title,new LinearLayout.LayoutParams(0,dp(44),1));
+        header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
         movement(title,false);
         TextView routines=text("≡",20,accent());routines.setGravity(Gravity.CENTER);
         routines.setContentDescription("Open "+assistantName()+" tools");
         routines.setOnClickListener(v->openTools.run());
-        header.addView(routines,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        header.addView(routines,new LinearLayout.LayoutParams(dp(48),dp(48)));
         TextView expand=text("↗",20,accent());expand.setGravity(Gravity.CENTER);
         expand.setContentDescription("Open this conversation in full chat");
         expand.setOnClickListener(v->openFull.run());
-        header.addView(expand,new LinearLayout.LayoutParams(dp(45),dp(44)));
-        TextView close=text("×",25,0xfff8e9ff);close.setGravity(Gravity.CENTER);
+        header.addView(expand,new LinearLayout.LayoutParams(dp(48),dp(48)));
+        TextView close=text("×",25,palette().text);close.setGravity(Gravity.CENTER);
         close.setContentDescription("Close mini chat");close.setOnClickListener(v->close());
-        header.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        header.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));
         card.addView(header);
-        View divider=new View(context);divider.setBackgroundColor(0x5b707a94);
+        View divider=new View(context);divider.setBackgroundColor(palette().border);
         card.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
         scroll=new ScrollView(context);scroll.setFillViewport(true);
         lines=new LinearLayout(context);lines.setOrientation(LinearLayout.VERTICAL);
@@ -103,16 +104,16 @@ final class MiniChat {
         scroll.setOnTouchListener((view,event)->{activity.run();return false;});
         card.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         if(history.isEmpty())empty();else for(Line line:history)drawLine(line);
-        status=text("",11,0xffaeb8db);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status=text("",11,palette().muted);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         card.addView(status);busy(busy);
         compose=row();
         input=new EditText(context);
-        input.setTextSize(14);input.setTextColor(0xfffaf8f4);input.setHintTextColor(0xffaeb8db);
+        input.setTextSize(14);input.setTextColor(palette().text);input.setHintTextColor(palette().muted);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setSingleLine(true);input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(900)});
         input.setContentDescription("Message to "+assistantName());input.setHint("Message "+assistantName());
-        input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(0xee202841,17,0xff495784));
+        input.setPadding(dp(11),dp(6),dp(11),dp(6));input.setBackground(fill(palette().raised,17,palette().border));
         input.setText(draft);input.setSelection(input.length());
         input.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -124,14 +125,14 @@ final class MiniChat {
             if(event==null||event.getAction()==KeyEvent.ACTION_UP)send();
             return true;
         });
-        compose.addView(input,new LinearLayout.LayoutParams(0,dp(46),1));
-        TextView send=text("↑",21,0xff0e1730);send.setGravity(Gravity.CENTER);
+        compose.addView(input,new LinearLayout.LayoutParams(0,dp(48),1));
+        TextView send=text("↑",21,palette().ink);send.setGravity(Gravity.CENTER);
         send.setTypeface(null,Typeface.BOLD);send.setBackground(fill(accent(),16,accent()));
         send.setOnClickListener(v->send());send.setContentDescription("Send message to "+assistantName());
-        LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(44),dp(44));
+        LinearLayout.LayoutParams sendSize=new LinearLayout.LayoutParams(dp(48),dp(48));
         sendSize.leftMargin=dp(7);compose.addView(send,sendSize);
         card.addView(compose);
-        TextView resize=text("↘  Resize",11,0xffc8c3f0);resize.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
+        TextView resize=text("↘  Resize",11,palette().muted);resize.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);
         resize.setContentDescription("Drag to resize "+assistantName()+" mini chat");
         movement(resize,true);card.addView(resize,new LinearLayout.LayoutParams(-1,dp(26)));
         try{windows.addView(card,params);}
@@ -216,16 +217,16 @@ final class MiniChat {
         if(update&&card!=null)try{windows.updateViewLayout(card,params);}catch(RuntimeException ignored){}
     }
     private void drawLine(Line line){
-        TextView bubble=text(line.value,14,line.user?0xffebf1ff:0xfff5f2ed);
+        TextView bubble=text(line.value,14,palette().text);
         if(!line.user)ChatMarkdown.apply(bubble,line.value);
         bubble.setPadding(dp(11),dp(7),dp(11),dp(7));
-        bubble.setBackground(line.user?fill(0xff2c3950,15,0xff495b77):fill(0xb8232938,15,0x70495369));
+        bubble.setBackground(line.user?fill(palette().raised,15,palette().border):fill(palette().canvas,15,palette().border));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
         lp.gravity=line.user?Gravity.RIGHT:Gravity.LEFT;lp.bottomMargin=dp(6);
         lines.addView(bubble,lp);
     }
     private void empty(){
-        TextView hint=text("Type a message or speak to "+assistantName()+". Both stay in this chat.",13,0xffcabdd2);
+        TextView hint=text("Type a message or speak to "+assistantName()+". Both stay in this chat.",13,palette().muted);
         hint.setPadding(dp(4),dp(8),dp(4),dp(4));lines.addView(hint);
     }
     private void bottom(){ScrollView view=scroll;if(view!=null)view.post(()->view.scrollTo(0,view.getChildAt(0).getHeight()));}

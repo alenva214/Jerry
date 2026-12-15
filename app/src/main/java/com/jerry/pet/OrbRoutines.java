@@ -50,6 +50,7 @@ final class OrbRoutines {
         button("Teach or run a routine",this::library);
         button("Plan a workflow",()->editWorkflow(""));
         if(openTool!=null)button("Task queue",()->openTool.accept(BrainDumpActivity.launch(c)));
+        if(openTool!=null)button("Task activity",()->openTool.accept(WorkflowTimelineActivity.launch(c)));
         if(callReview!=null)button("Call a contact or number",this::call);
         card("Phone and air gestures");
         if(pocketTools!=null){

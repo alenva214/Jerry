@@ -3,7 +3,8 @@ import android.app.*;import android.os.*;import android.content.*;import android
 import com.jerry.pet.JerryMotion.Pose;
 public class MainActivity extends androidx.appcompat.app.AppCompatActivity implements ProfileScope.Owner {
  static final String SECTION="com.jerry.pet.APP_SECTION";
- final int ink=0xff0c1020, surface=0xff191e34, gold=0xffa6f4ff, white=0xfff0f2ff, muted=0xffaeb8db;
+ private ChatPalette palette;
+ private int ink,surface,gold,white,muted;
  LinearLayout root; TextView status,checklistReadout,timerReadout,gemmaStatus,heroStatus,modelTile,wakeTile,wakeStatus;
  private ScrollView cockpit,config;
  private SectionNav nav;
@@ -52,15 +53,16 @@ public class MainActivity extends androidx.appcompat.app.AppCompatActivity imple
  GradientDrawable bg(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
  TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));return t;}
  void space(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
- LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(16),dp(15),dp(16),dp(15));GradientDrawable panel=bg(surface,18);panel.setStroke(dp(1),0xff323a55);l.setBackground(panel);root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,12);return l;}
- void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:0xff2b3150));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
+ LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(16),dp(15),dp(16),dp(15));GradientDrawable panel=bg(surface,18);panel.setStroke(dp(1),palette.border);l.setBackground(panel);root.addView(l,new LinearLayout.LayoutParams(-1,-2));space(root,12);return l;}
+ void action(LinearLayout l,String name,boolean primary,Runnable run){com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(this);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(primary?gold:palette.raised));b.setTextColor(primary?ink:white);b.setOnClickListener(v->run.run());l.addView(b,new LinearLayout.LayoutParams(-1,dp(54)));}
  public void onCreate(Bundle b){
- super.onCreate(b);displayLook=ProfileScope.from(this,getIntent());getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
+ super.onCreate(b);displayLook=ProfileScope.from(this,getIntent());palette=ChatPalette.of(this);
+ ink=palette.canvas;surface=palette.surface;gold=palette.accent;white=palette.text;muted=palette.muted;getWindow().setStatusBarColor(ink);getWindow().setNavigationBarColor(ink);
  LinearLayout shell=new LinearLayout(this);shell.setOrientation(LinearLayout.VERTICAL);shell.setBackgroundColor(ink);
  nav=new SectionNav(this,SectionNav.HOME,()->selectSection(SectionNav.HOME),
     ()->startActivity(ChatActivity.launch(this)),()->selectSection(SectionNav.DASHBOARD));
  shell.addView(nav,new LinearLayout.LayoutParams(-1,-2));
- View separator=new View(this);separator.setBackgroundColor(0xff2d3557);
+ View separator=new View(this);separator.setBackgroundColor(palette.border);
  shell.addView(separator,new LinearLayout.LayoutParams(-1,dp(1)));
  FrameLayout body=new FrameLayout(this);shell.addView(body,new LinearLayout.LayoutParams(-1,0,1));
  cockpit=buildCockpit();body.addView(cockpit,new FrameLayout.LayoutParams(-1,-1));

@@ -25,8 +25,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private static final String IMAGE_NOTE="\n[Image attached; not saved]";
     private static final String PREF="manual_chat_open";
     private static final int PICK=74,EXPORT=75;
-    private static final int INK=0xff0c1020, SURFACE=0xff191e34, EDGE=0xff465286,
-        WHITE=0xfff0f2ff, MUTED=0xffaeb8db, GOLD=0xffa6f4ff, USER=0xff28334f;
+    private static final String PINNED="chat_pinned_v1";
+    private int INK,SURFACE,EDGE,WHITE,MUTED,GOLD,USER,ON_ACCENT;
     private static final int MAX_TEXT=2200;
     private static final ExecutorService BRAIN=Executors.newSingleThreadExecutor(r->new Thread(r,"Friday full chat"));
     private static final Set<String> BUSY=ConcurrentHashMap.newKeySet();
@@ -68,6 +68,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     }
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);look=ProfileScope.from(this,getIntent());
+        ChatPalette palette=ChatPalette.of(this);
+        INK=palette.canvas;SURFACE=palette.surface;EDGE=palette.border;WHITE=palette.text;
+        MUTED=palette.muted;GOLD=palette.accent;USER=palette.raised;ON_ACCENT=palette.ink;
         getWindow().setStatusBarColor(INK);getWindow().setNavigationBarColor(INK);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         String requested=saved==null||saved.getString("thread")==null?getIntent().getStringExtra(EXTRA):saved.getString("thread");
@@ -169,7 +172,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         composer.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(MAX_TEXT)});
         composer.setPadding(dp(5),dp(10),dp(5),dp(10));composer.setBackgroundColor(Color.TRANSPARENT);
         row.addView(composer,new LinearLayout.LayoutParams(0,-2,1));
-        send=button("↑",this::send);send.setTextColor(INK);
+        send=button("↑",this::send);send.setTextColor(ON_ACCENT);
         send.setBackground(new android.graphics.drawable.RippleDrawable(
             android.content.res.ColorStateList.valueOf(0x40792d00),bg(GOLD,GOLD,30),null));
         send.setContentDescription("Send message");
@@ -446,28 +449,48 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         search.setPadding(dp(12),dp(9),dp(12),dp(9));search.setBackground(bg(INK,EDGE,16));
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
         pane.addView(search,new LinearLayout.LayoutParams(-1,dp(47)));
-        TextView recent=label("Chats",13,MUTED,true);recent.setPadding(dp(5),dp(18),0,dp(6));pane.addView(recent);
-        ListView matches=new ListView(this);matches.setDivider(null);pane.addView(matches,new LinearLayout.LayoutParams(-1,0,1));
-        ArrayAdapter<ChatArchive.ThreadInfo> adapter=new ArrayAdapter<ChatArchive.ThreadInfo>(this,android.R.layout.simple_list_item_1,new ArrayList<>()){
+        TextView empty=label("No matching chats",13,MUTED,true);
+        empty.setPadding(dp(5),dp(18),0,dp(6));pane.addView(empty);
+        ListView matches=new ListView(this);matches.setDivider(null);
+        pane.addView(matches,new LinearLayout.LayoutParams(-1,0,1));
+        ArrayAdapter<HistoryRow> adapter=new ArrayAdapter<HistoryRow>(this,android.R.layout.simple_list_item_1,new ArrayList<>()){
+            @Override public boolean areAllItemsEnabled(){return false;}
+            @Override public boolean isEnabled(int position){return getItem(position).item!=null;}
             @Override public View getView(int position, View reused, android.view.ViewGroup parent){
-                ChatArchive.ThreadInfo item=getItem(position);
+                HistoryRow row=getItem(position);
+                ChatArchive.ThreadInfo item=row.item;
+                if(item==null){
+                    TextView heading=label(row.section,13,MUTED,true);
+                    heading.setPadding(dp(5),dp(15),0,dp(5));
+                    if(Build.VERSION.SDK_INT>=28)heading.setAccessibilityHeading(true);
+                    return heading;
+                }
                 LinearLayout entry=new LinearLayout(ChatActivity.this);entry.setOrientation(1);
-                entry.setPadding(dp(12),dp(8),dp(12),dp(9));
-                if(item.id.equals(id))entry.setBackground(bg(USER,USER,14));
+                entry.setPadding(dp(12),dp(8),dp(12),dp(9));entry.setMinimumHeight(dp(48));
+                if(item.id.equals(id))entry.setBackground(bg(USER,EDGE,14));
                 TextView name=label(item.title,15,WHITE,item.id.equals(id));
-                name.setSingleLine(true);name.setEllipsize(android.text.TextUtils.TruncateAt.END);entry.addView(name);
+                name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);entry.addView(name);
                 DateFormat fmt=DateFormat.getDateInstance(DateFormat.MEDIUM);
-                entry.addView(label(item.id.equals(PetService.activeChatId())?"Live session":
-                    (item.overlay?"Floating · ":"")+fmt.format(new Date(item.updated)),11,MUTED,false));
+                entry.addView(label((row.pinned?"Pinned · ":"")+
+                    (item.id.equals(PetService.activeChatId())?"Live session":
+                        (item.overlay?"Floating · ":"")+fmt.format(new Date(item.updated))),12,MUTED,false));
                 return entry;
             }
         };
         matches.setAdapter(adapter);
         Runnable reload=()->{
             List<ChatArchive.ThreadInfo> found=ChatArchive.search(this,search.getText().toString());
-            adapter.clear();adapter.addAll(found);
-            recent.setText(found.isEmpty()?"No matching chats":"Chats");
-            recent.setVisibility(View.VISIBLE);
+            Set<String> pins=pinnedThreads();
+            List<HistoryRow> rows=new ArrayList<>();
+            for(boolean pinned:new boolean[]{true,false}){
+                boolean heading=false;
+                for(ChatArchive.ThreadInfo thread:found)if(pins.contains(thread.id)==pinned){
+                    if(!heading){rows.add(new HistoryRow(pinned?"Pinned":"Recent",null,false));heading=true;}
+                    rows.add(new HistoryRow("",thread,pinned));
+                }
+            }
+            adapter.clear();adapter.addAll(rows);
+            empty.setVisibility(found.isEmpty()?View.VISIBLE:View.GONE);
         };
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int start,int count,int after){}
@@ -475,11 +498,38 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             public void afterTextChanged(android.text.Editable s){}
         });
         matches.setOnItemClickListener((parent,view,index,key)->{
-            ChatArchive.ThreadInfo thread=adapter.getItem(index);
-            closeDrawer();openThread(thread.id);
+            ChatArchive.ThreadInfo thread=adapter.getItem(index).item;
+            if(thread!=null){closeDrawer();openThread(thread.id);}
+        });
+        matches.setOnItemLongClickListener((parent,view,index,key)->{
+            HistoryRow row=adapter.getItem(index);
+            if(row.item==null)return false;
+            String action=row.pinned?"Unpin chat":"Pin chat";
+            new AlertDialog.Builder(this).setTitle(row.item.title)
+                .setItems(new String[]{action},(dialog,n)->{
+                    setPinned(row.item.id,!row.pinned);reload.run();
+                }).show();
+            return true;
         });
         screen.addView(drawer,new FrameLayout.LayoutParams(-1,-1));
         pane.setFocusableInTouchMode(true);pane.requestFocus();reload.run();
+    }
+    private static final class HistoryRow {
+        final String section;
+        final ChatArchive.ThreadInfo item;
+        final boolean pinned;
+        HistoryRow(String section,ChatArchive.ThreadInfo item,boolean pinned){
+            this.section=section;this.item=item;this.pinned=pinned;
+        }
+    }
+    private Set<String> pinnedThreads(){
+        return new HashSet<>(ProfileScope.prefs(this).getStringSet(PINNED,Collections.emptySet()));
+    }
+    private void setPinned(String thread,boolean enabled){
+        if(thread==null||(enabled&&!contains(thread)))return;
+        Set<String> pins=pinnedThreads();
+        boolean changed=enabled?pins.add(thread):pins.remove(thread);
+        if(changed)ProfileScope.prefs(this).edit().putStringSet(PINNED,pins).apply();
     }
     private void closeDrawer(){
         if(drawer==null)return;
@@ -630,7 +680,10 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         },"Friday transcript export").start();
     }
     private void menu(){
-        String[] options={"New chat","Rename chat","Generate another reply","Save chat as text","Delete chat"};
+        String thread=id;
+        boolean pinned=pinnedThreads().contains(thread);
+        String[] options={"New chat","Rename chat","Generate another reply","Save chat as text","Delete chat",
+            pinned?"Unpin chat":"Pin chat"};
         new AlertDialog.Builder(this).setTitle("Chat options").setItems(options,(d,choice)->{
             switch(choice){
                 case 0:newThread();break;
@@ -638,6 +691,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                 case 2:regenerate();break;
                 case 3:exportChat();break;
                 case 4:delete();break;
+                case 5:setPinned(thread,!pinned);break;
                 default:break;
             }
         }).show();
@@ -659,7 +713,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         new AlertDialog.Builder(this).setTitle("Delete this chat?")
             .setMessage("This permanently removes its saved messages and original media from Friday on this phone.")
             .setPositiveButton("Delete",(d,w)->{
-                ChatArchive.delete(this,thread);clearError(thread);
+                ChatArchive.delete(this,thread);setPinned(thread,false);clearError(thread);
                 String next=mostRecent();if(next==null)next=ChatArchive.create(this,false);
                 openThread(next);
             }).setNegativeButton("Cancel",null).show();
