@@ -182,7 +182,7 @@ final class GemmaBrain {
     }
 
     /** Shares the same serialized native engine with the preview runner. */
-    static synchronized String withAgentEngine(Context c,java.util.function.Function<Engine,String> action)throws IOException{
+    static synchronized <T> T withAgentEngine(Context c,java.util.function.Function<Engine,T> action)throws IOException{
         if(!GemmaModel.installed(c))throw new IOException("Import Gemma 4 E2B first.");
         if(unload!=null)unload.cancel(false);
         long token=++use;
