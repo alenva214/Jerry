@@ -268,17 +268,38 @@ final class OrbRoutines {
         content=page;
         checklist.setOnCheckedChangeListener((v,checked)->touch.run());
         TextView error=label("",13);
-        button("Save and preview",()->{
+        button("Preview changes",()->{
             String title=name.getText().toString(),raw=timer.getText().toString().trim();
             if(!RoutineSpec.validName(title)){name.setError("Use 1–32 letters, digits, spaces, dashes or underscores.");return;}
             try{
                 RoutineSpec entry=new RoutineSpec(previous==null?UUID.randomUUID().toString():previous.id,
                     title,previous==null?title:previous.timerLabel,checklist.isChecked(),
                     raw.isEmpty()?0:Integer.parseInt(raw),target[0],volume.length()==0?-1:Integer.parseInt(volume.getText().toString()));
-                String failure=store.save(entry,previous!=null);
-                if(failure!=null){error.setText(failure);return;}
-                preview(entry);
+                reviewDraft(entry,previous,source);
             }catch(IllegalArgumentException e){error.setText("Pick at least one action. Check that minutes are 0–120 and volume is 0–100%.");}
+        });
+        chat.showInline(page);
+    }
+    private void reviewDraft(RoutineSpec draft,RoutineSpec previous,RoutineSpec source){
+        Runnable revise=()->edit(previous,draft.name,draft.checklist,draft.minutes,draft.volume,draft.target,source);
+        page("Preview: "+draft.name,revise,"Edit draft");
+        label(previous==null?"This routine is not saved yet.":"The saved routine stays unchanged until you save these edits.",13);
+        card("Steps in this draft");
+        label(RoutineRunner.preview(c,draft),14);
+        content=page;
+        label("Saving won’t run these steps.",13);
+        TextView note=label("",13);
+        final LinearLayout review=page;
+        button("Save routine",()->{
+            if(page!=review||!review.isShown()||!workflowLive.getAsBoolean())return;
+            String failure=store.save(draft,previous!=null);
+            if(failure!=null){note.setText(failure);return;}
+            preview(draft);
+        });
+        button("Discard draft",()->{
+            if(previous!=null)preview(previous);
+            else if(source!=null)preview(source);
+            else library();
         });
         chat.showInline(page);
     }

@@ -83,7 +83,7 @@ assert 'edit(null,"",source.checklist,source.minutes,source.volume,source.target
 assert 'source==null?this::library:()->preview(source)' in orb
 assert 'previous==null?UUID.randomUUID().toString():previous.id' in orb
 assert 'previous==null?title:previous.timerLabel' in orb
-assert 'store.save(entry,previous!=null)' in orb
+assert 'store.save(draft,previous!=null)' in orb
 assert 'RoutineRunner.run' not in copy_view and 'store.save' not in copy_view
 print("Orb routine copy: prefilled draft, fresh identity and timer name, no automatic save or run")
 

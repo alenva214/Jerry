@@ -61,3 +61,5 @@ python3 tests/check-chat-palette.py
 python3 tests/check-v10-history.py
 python3 tests/check-v11-adaptations.py
 python3 tests/check-v11-1-agent.py
+
+python3 tests/check-orb-routine-draft.py
