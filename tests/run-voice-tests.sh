@@ -67,3 +67,5 @@ python3 tests/check-orb-routine-draft.py
 python3 tests/check-v12-android-preview.py
 javac -d "$out" app/src/main/java/com/jerry/pet/AgentActivitySummary.java tests/AgentActivitySummaryTest.java
 java -cp "$out" com.jerry.pet.AgentActivitySummaryTest
+javac -d "$out" app/src/main/java/com/jerry/pet/AgentActionApproval.java tests/AgentActionApprovalTest.java
+java -cp "$out" com.jerry.pet.AgentActionApprovalTest

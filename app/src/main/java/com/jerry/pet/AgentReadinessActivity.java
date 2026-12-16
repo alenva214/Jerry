@@ -37,12 +37,12 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
         button("Test the local agent with battery status",this::probe);
         probeResult=label("",14,palette.muted);
         android.widget.Switch useAgent=new android.widget.Switch(this);
-        useAgent.setText("Enable v12 read-only chat preview");
+        useAgent.setText("Enable v12 chat preview");
         useAgent.setTextColor(palette.text);
         useAgent.setChecked(AgentAndroidChat.enabled(this));
         useAgent.setOnCheckedChangeListener((control,allowed)->AgentAndroidChat.setEnabled(this,allowed));
         body.addView(useAgent);
-        label("Applies to this profile’s voice, mini and full chat. Only battery and checklist tools are available. Turn off to return to the regular assistant.",14,palette.muted);
+        label("Applies to this profile’s voice, mini and full chat. Battery and checklist are read-only. Starting a timer always asks for confirmation. Turn off to return to the regular assistant.",14,palette.muted);
         label("Try a reviewed workflow",20,palette.accent);
         label("Show my checklist, set a 2-minute timer, then open Wi-Fi settings.",15,palette.text);
         label("A normal message can propose this plan but must ask before running it. Check each result in Task activity. A Settings launch request is not proof the panel appeared.",14,palette.muted);

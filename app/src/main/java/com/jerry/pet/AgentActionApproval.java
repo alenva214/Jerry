@@ -1,0 +1,23 @@
+package com.jerry.pet;
+
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** In-memory, expiring approval tied to one specifically displayed duration. */
+final class AgentActionApproval {
+    private static final int PENDING=0, APPROVED=1, DENIED=2, USED=3;
+    private final AtomicInteger state=new AtomicInteger(PENDING);
+    final int minutes;
+    final long until;
+    AgentActionApproval(int minutes,long until){this.minutes=minutes;this.until=until;}
+    static int timerMinutes(Map<String,?> args){
+        if(args.size()!=1||!(args.get("minutes") instanceof Number))return 0;
+        double n=((Number)args.get("minutes")).doubleValue();
+        return n>=1&&n<=120&&n==Math.rint(n)?(int)n:0;
+    }
+    boolean approve(long now){return now<until&&state.compareAndSet(PENDING,APPROVED);}
+    void decline(){state.compareAndSet(PENDING,DENIED);}
+    boolean pending(long now){return now<until&&state.get()==PENDING;}
+    boolean consume(long now){return now<until&&state.compareAndSet(APPROVED,USED);}
+    void revoke(){state.getAndUpdate(value->value==USED?USED:DENIED);}
+}

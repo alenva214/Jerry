@@ -39,3 +39,11 @@ for old_version in (1, 2):
         "old reply","audio-turn" if old_version==2 else None,0)
     db.close()
 print("v12 activity: both chat surfaces, final-only speech, SQLite migrations preserve voice turns")
+review = (j / "AgentActionReview.java").read_text()
+assert 'name = "start_assistant_timer"' in k
+assert 'approval.consume(SystemClock.elapsedRealtime())' in k and 'timerOffered.compareAndSet(false, true)' in k
+assert k.index('approval.consume(SystemClock.elapsedRealtime())') < k.index('WorkflowAndroid.setTimer')
+assert 'request->AgentActionReview.timer' in full and 'request->AgentActionReview.timer' in orb
+assert 'setPositiveButton("Start timer"' in review and 'setOnDismissListener(d->request.decline())' in review
+assert 'actionReview?' in full and 'false,false);' in full
+print("v12 reviewed timer: one typed proposal, foreground confirmation, no regenerate action")

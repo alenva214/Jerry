@@ -1085,7 +1085,9 @@ public final class PetService extends Service implements ProfileScope.Owner {
         brain.execute(()->{
             try{
                 AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(scope,question,earlier,
-                    ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked()):null;
+                    ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked(),
+                    request->AgentActionReview.timer(this,ui,true,request,()->visible&&!closed&&
+                        Objects.equals(chatId,overlayChat)&&!isGuideLocked()&&AgentAndroidChat.enabled(scope))):null;
                 String answer=result!=null?result.getAnswer():
                     CompanionConsultation.reply(scope,question,earlier,image,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!ImageHold.hasImage(scope));

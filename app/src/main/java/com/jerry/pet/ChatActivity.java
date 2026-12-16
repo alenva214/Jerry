@@ -39,7 +39,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private TextView title,state,attachment,subtitle;
     private EditText composer;
     private Button send;
-    private String id;
+    private volatile String id;
     private String pickThread,exportThread;
     private Bitmap image;
     private int selection;
@@ -48,8 +48,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
     private ChatArchive.ThreadInfo threadInfo;
     private final Map<Long,View> messageRows=new HashMap<>();
     private MediaPlayer originalPlayer;
-    private int spokenEpoch;
-    private boolean foregroundSpeech;
+    private volatile int spokenEpoch;
+    private volatile boolean foregroundSpeech;
     private FullChatSpeech spoken;
     private android.app.AlertDialog originalDialog;
     private Uri originalPickedUri;
@@ -393,7 +393,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         String turn=originalUri==null?null:LocalChatMedia.newTurn();
         ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question,turn);
         image=null;composer.setText("");hideKeyboard();
-        generate(current,question,earlier,attached,originalUri,turn,!picked&&!hasActiveImage);
+        generate(current,question,earlier,attached,originalUri,turn,!picked&&!hasActiveImage,true);
         render(true);
     }
     private boolean reserve(String current){
@@ -401,7 +401,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(BUSY.size()>=3){notice("Finish an existing reply first.");return false;}
         return BUSY.add(current);
     }
-    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn,boolean allowConsult){
+    private void generate(String thread,String question,String earlier,Bitmap attached,Uri originalUri,String turn,boolean allowConsult,boolean actionReview){
         Context app=ProfileScope.pin(this);
         final int epoch=spokenEpoch;
         final boolean agentPreview=AgentAndroidChat.enabled(app);
@@ -411,7 +411,9 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                     FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
                 if(agentPreview&&attached!=null){FAILURES.put(thread,AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
                 AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(app,question,earlier,
-                    ()->hasThread(app,thread)):null;
+                    ()->hasThread(app,thread),actionReview?(request->AgentActionReview.timer(this,ui,false,request,
+                        ()->foregroundSpeech&&epoch==spokenEpoch&&thread.equals(id)&&hasThread(app,thread)
+                            &&AgentAndroidChat.enabled(app))):null):null;
                 String answer=result!=null?result.getAnswer():allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
                     ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();
@@ -435,7 +437,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         if(last.text.endsWith(IMAGE_NOTE)){notice("Attach that image again to ask for another answer.");return;}
         if(!reserve(id))return;
         clearError(id);
-        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null,null,false);
+        generate(id,"Give a fresh answer to this request, instead of repeating your earlier answer: "+last.text,ChatArchive.context(this,id),null,null,null,false,false);
         updateComposer();
     }
     private void clearError(String thread){FAILURES.remove(thread);}

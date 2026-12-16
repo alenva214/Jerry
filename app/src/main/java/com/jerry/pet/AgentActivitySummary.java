@@ -2,12 +2,13 @@ package com.jerry.pet;
 
 /** Stores only app-defined action/outcome flags, never model text or tool arguments. */
 final class AgentActivitySummary {
-    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8;
+    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32;
     private AgentActivitySummary(){}
-    static int flags(int value){return value & 15;}
+    static int flags(int value){return value & 63;}
     static int outcome(String registeredTool,boolean verified){
         if("get_battery_level".equals(registeredTool))return verified?BATTERY_OK:BATTERY_FAILED;
         if("read_checklist".equals(registeredTool))return verified?CHECKLIST_OK:CHECKLIST_FAILED;
+        if("start_assistant_timer".equals(registeredTool))return verified?TIMER_OK:TIMER_NOT_VERIFIED;
         return 0;
     }
     static String text(int value){
@@ -16,6 +17,8 @@ final class AgentActivitySummary {
         append(out,value,BATTERY_FAILED,"Couldn’t read battery level");
         append(out,value,CHECKLIST_OK,"Read local checklist");
         append(out,value,CHECKLIST_FAILED,"Couldn’t read local checklist");
+        append(out,value,TIMER_OK,"Verified local countdown");
+        append(out,value,TIMER_NOT_VERIFIED,"Timer not verified");
         return out.toString();
     }
     private static void append(StringBuilder out,int value,int mask,String label){

@@ -1,0 +1,44 @@
+package com.jerry.pet;
+
+import android.app.AlertDialog;
+import android.app.KeyguardManager;
+import android.content.Context;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.view.WindowManager;
+import java.util.function.BooleanSupplier;
+
+/** UI review is an explicit app control, not a string emitted by Gemma. */
+final class AgentActionReview {
+    static boolean unlocked(Context c){
+        KeyguardManager manager=c.getSystemService(KeyguardManager.class);
+        return manager!=null&&!manager.isKeyguardLocked();
+    }
+    static void timer(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live){
+        main.post(()->{
+            if(!live.getAsBoolean()||!unlocked(c)||!request.pending(SystemClock.elapsedRealtime())){request.decline();return;}
+            try{
+                AlertDialog dialog=new AlertDialog.Builder(c)
+                    .setTitle("Start an assistant timer?")
+                    .setMessage("Start a local countdown for "+request.minutes+(request.minutes==1?" minute?":" minutes?"))
+                    .setNegativeButton("Cancel",(d,w)->request.decline())
+                    .setPositiveButton("Start timer",(d,w)->{
+                        if(live.getAsBoolean()&&unlocked(c))request.approve(SystemClock.elapsedRealtime());
+                        else request.decline();
+                    }).create();
+                if(floating)dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
+                dialog.setOnDismissListener(d->request.decline());
+                dialog.show();
+                Runnable watch=new Runnable(){public void run(){
+                    if(!dialog.isShowing())return;
+                    if(!live.getAsBoolean()||!unlocked(c)||!request.pending(SystemClock.elapsedRealtime())){
+                        request.decline();dialog.dismiss();return;
+                    }
+                    main.postDelayed(this,200);
+                }};
+                main.post(watch);
+            }catch(RuntimeException unavailable){request.decline();}
+        });
+    }
+    private AgentActionReview(){}
+}

@@ -55,7 +55,7 @@ final class WorkflowAndroid {
             default:return FAILED;
         }
     }
-    private static BoundedWorkflow.Status setTimer(Context c,int minutes,BooleanSupplier live,Consumer<String> detail){
+    static BoundedWorkflow.Status setTimer(Context c,int minutes,BooleanSupplier live,Consumer<String> detail){
         final String name="Workflow";
         Context scope=ProfileScope.pin(c);
         long duration=minutes*60_000L;
