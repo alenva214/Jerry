@@ -178,6 +178,7 @@ internal object AgentAndroidChat {
             val query = SearxPreview.query(question)
             var webSources = listOf<String>()
             var triedSearch = false
+            var searchUnavailable = false
             val web = object : FunctionTool("search_public_web", "Ask to look up the current public query using the configured SearXNG server.") {
                 override fun declaration() = FunctionDeclaration(
                     name = "search_public_web", description = "Reviewed public web search for current typed text only.",
@@ -192,11 +193,14 @@ internal object AgentAndroidChat {
                         while (searchSite() == site && consent.pending(SystemClock.elapsedRealtime())) delay(150)
                         if (searchSite() != site || !consent.consume(SystemClock.elapsedRealtime()))
                             return mapOf("status" to "not_sent")
-                        val hits = try { SearxPreview.lookup(site, query) } catch (_: Exception) { emptyList() }
+                        val hits = try { SearxPreview.lookup(site, query) } catch (_: java.io.IOException) { null }
+                            catch (_: org.json.JSONException) { null }
                         if (searchSite() != site) return mapOf("status" to "no_longer_current")
                         triedSearch = true
-                        webSources = hits.map { it.url }
-                        synchronized(readLock) { activityFlags = activityFlags or AgentActivitySummary.searchOutcome(hits.isNotEmpty()) }
+                        searchUnavailable = hits == null
+                        webSources = hits.orEmpty().map { it.url }
+                        synchronized(readLock) { activityFlags = activityFlags or AgentActivitySummary.searchOutcome(!hits.isNullOrEmpty()) }
+                        if (hits == null) return mapOf("status" to "unavailable")
                         return mapOf("status" to if (hits.isEmpty()) "no_results" else "found",
                             "untrusted_results" to hits.mapIndexed { index, hit ->
                                 mapOf("number" to index+1, "title" to hit.title, "snippet" to hit.summary)
@@ -246,6 +250,7 @@ internal object AgentAndroidChat {
             }
             actionReceipt?.let { if (allowed()) return@withAgentEngine Reply(it, synchronized(readLock) { activityFlags }) }
             if (triedSearch && allowed()) {
+                if (searchUnavailable) return@withAgentEngine Reply("Web search was unavailable. Check that your SearXNG server is reachable and has JSON search enabled.", activityFlags)
                 if (webSources.isEmpty()) return@withAgentEngine Reply("Web search returned no usable results.", activityFlags)
                 val links = webSources.mapIndexed { i, url -> "[Source ${i+1}](${url})" }.joinToString(" · ")
                 val answer = final.takeUnless { it.startsWith("{") || it.startsWith("[") || it.startsWith("```json", true) }?.take(1500).orEmpty()
