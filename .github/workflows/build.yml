@@ -51,7 +51,18 @@ jobs:
         run: |
           set -euxo pipefail
           timeout 150 sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
-          timeout 20 avdmanager create avd --force --name v12_smoke --package "system-images;android-35;google_apis;x86_64" <<< no
+          export ANDROID_USER_HOME="$RUNNER_TEMP/v12-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          export ANDROID_SDK_HOME="$RUNNER_TEMP/v12-legacy-home"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_SDK_HOME"
+          timeout 20 avdmanager create avd --force --name v12_smoke --path "$ANDROID_AVD_HOME/v12_smoke.avd" --package "system-images;android-35;google_apis;x86_64" <<< no
+          if [ ! -s "$ANDROID_AVD_HOME/v12_smoke.ini" ]; then
+            ini=$(find "$ANDROID_USER_HOME" "$ANDROID_SDK_HOME" "$HOME/.android" -name v12_smoke.ini -type f -print -quit 2>/dev/null || true)
+            test -n "$ini"
+            cp "$ini" "$ANDROID_AVD_HOME/v12_smoke.ini"
+          fi
+          timeout 15 "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x v12_smoke
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
           emu="$ANDROID_HOME/emulator/emulator"
