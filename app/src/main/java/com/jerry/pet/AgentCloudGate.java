@@ -14,6 +14,10 @@ final class AgentCloudGate {
         this.ui=ui;this.main=main;this.floating=floating;this.session=session;
     }
     boolean live(){return session.getAsBoolean()&&AgentActionReview.unlocked(ui);}
+    void reviewSearch(AgentActionApproval approval,String origin,String exact,BooleanSupplier stillAllowed){
+        AgentActionReview.show(ui,main,floating,approval,stillAllowed,
+            "Search with your SearXNG server?","Send only this query to "+origin+":\n\n"+exact,"Search");
+    }
     void review(AgentActionApproval approval,String exact,BooleanSupplier stillAllowed){
         AgentActionReview.show(ui,main,floating,approval,stillAllowed,
             "Send this text to OpenRouter Free?",

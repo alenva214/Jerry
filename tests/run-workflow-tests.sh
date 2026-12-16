@@ -49,3 +49,5 @@ javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/BrainDump.java tests/B
 java -cp "$cp" com.jerry.pet.BrainDumpTest
 javac -d "$out" app/src/main/java/com/jerry/pet/WorkflowVolume.java tests/WorkflowVolumeTest.java
 java -cp "$out" com.jerry.pet.WorkflowVolumeTest
+javac -cp "$cp" -d "$out" app/src/main/java/com/jerry/pet/SearxPreview.java tests/SearxPreviewTest.java
+java -cp "$cp" com.jerry.pet.SearxPreviewTest

@@ -1,0 +1,6 @@
+# SearXNG web search preview
+From the app's **Agent readiness → Configure web search (SearXNG)**, enter the HTTPS origin of a SearXNG deployment you trust. Its [official JSON search API](https://docs.searxng.org/dev/search_api.html) must be enabled. Saving no origin turns search off. This app doesn't install SearXNG, choose a public instance, or bundle its server code. Hosting and enabled search engines remain the operator's responsibility.
+
+With the v12 preview enabled, enter a public query in either typed chat; e.g. “Search web: How are monsoon forecasts made?” Gemma can request the typed tool, but Android reviews the exact query and destination before transmission. The adapter sends no chat history, credentials, audio, screenshot, or other tool results. It doesn't follow redirects or retrieve result pages. Search result links come from the reviewed response, and snippets are treated as untrusted. No usable results is reported as such. See the [host proof](https://github.com/alenva214/Jerry/blob/b977f6e79e31ab2c05508134d0ab9eeb9025336b/docs/v12-search-and-routing-report.md) for the adaptation baseline.
+
+Tests exercise real JSON parsing with simulated responses and the request URL policy. They don't establish a real deployment's configuration, response accuracy, handset latency or Gemma tool selection. Voice-only queries are not sent by this preview.

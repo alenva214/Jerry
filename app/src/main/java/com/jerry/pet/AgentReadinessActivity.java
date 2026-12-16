@@ -43,6 +43,7 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
         useAgent.setOnCheckedChangeListener((control,allowed)->AgentAndroidChat.setEnabled(this,allowed));
         body.addView(useAgent);
         label("Applies to this profile’s voice, mini and full chat. Timers and screenshots require review; screenshots need an active floating chat. Turn off to return to the regular assistant.",14,palette.muted);
+        button("Configure web search (SearXNG)",this::configureSearch);
         label("Try a reviewed workflow",20,palette.accent);
         label("Show my checklist, set a 2-minute timer, then open Wi-Fi settings.",15,palette.text);
         label("A normal message can propose this plan but must ask before running it. Check each result in Task activity. A Settings launch request is not proof the panel appeared.",14,palette.muted);
@@ -66,11 +67,30 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
             });
         },"Friday ADK probe").start();
     }
+    private void configureSearch(){
+        android.widget.EditText input=new android.widget.EditText(this);
+        input.setSingleLine(true);input.setHint("https://search.example.org");
+        input.setText(ProfileScope.prefs(this).getString(SearxPreview.ORIGIN,""));
+        android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this)
+            .setTitle("Use your own SearXNG server")
+            .setMessage("Enter an HTTPS origin with JSON search enabled. Leave blank to disable. The app asks before sending each query.")
+            .setView(input).setNegativeButton("Cancel",null).setPositiveButton("Save",null).create();
+        dialog.setOnShowListener(ignored->dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String text=input.getText().toString().trim();
+            String origin=SearxPreview.origin(text);
+            if(!text.isEmpty()&&origin==null){input.setError("Enter an HTTPS hostname with no path, port or credentials.");return;}
+            if(origin==null)ProfileScope.prefs(this).edit().remove(SearxPreview.ORIGIN).apply();
+            else ProfileScope.prefs(this).edit().putString(SearxPreview.ORIGIN,origin).apply();
+            dialog.dismiss();refresh();
+        }));
+        dialog.show();
+    }
     private void refresh(){
         snapshot.setText("Gemma model: "+(GemmaModel.installed(this)?"imported (not tested here)":"not imported")+
             "\nFloating tools: "+(Settings.canDrawOverlays(this)?"overlay allowed":"overlay not allowed")+
             "\nOpenRouter key: "+(CloudKeyVault.has(this)?"saved (connection not tested here)":"not set")+
             "\nAutomatic cloud advice: "+(ProfileScope.prefs(this).getBoolean(CloudKeyVault.AUTOMATIC,false)?"enabled for eligible text":"off")+
+            "\nSearXNG: "+(ProfileScope.prefs(this).contains(SearxPreview.ORIGIN)?"configured (not tested here)":"off")+
             "\nLast text model route: "+CompanionConsultation.lastRoute(this)+
             "\nSupported workflow actions: checklist, assistant timer, media volume, and opening Wi-Fi, Bluetooth or Display settings.");
     }

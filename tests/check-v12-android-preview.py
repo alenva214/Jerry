@@ -63,5 +63,11 @@ assert 'name = "consult_openrouter_free"' in k and 'OpenRouterCloud.send(key, ex
 assert k.index("approval.consume",k.index("val askCloud")) < k.index("OpenRouterCloud.send(key, exact, false)")
 assert 'MessageRoute.reviewedCloudPayload(question,' in k
 assert 'textOnly?new AgentCloudGate' in orb and 'actionReview?new AgentCloudGate' in full
-assert 'ChatArchive' not in cloud and 'history' not in k[k.index("val askCloud"):k.index("val trusted")]
+assert 'ChatArchive' not in cloud and 'history' not in k[k.index("val askCloud"):k.index("fun searchSite")]
 print("v12 OpenRouter: exact approved typed text, no history or attachment forwarding, no phone authority")
+search = (j / "SearxPreview.java").read_text()
+assert 'name = "search_public_web"' in k and "SearxPreview.query(question)" in k
+assert "cloud.reviewSearch" in k and "consent.consume(" in k and "SearxPreview.lookup(site, query)" in k
+assert 'setInstanceFollowRedirects(false)' in search and '"/search?format=json&q="' in search
+assert 'webSources = hits.map { it.url }' in k and 'Configure web search (SearXNG)' in settings
+print("v12 web search: configured origin, reviewed query, validated returned links")
