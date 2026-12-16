@@ -26,19 +26,39 @@ jobs:
 
       - name: Launch and open Chat on Android 35
         if: github.ref == 'refs/heads/verify/v12-emulator-smoke'
-        timeout-minutes: 14
+        timeout-minutes: 11
         shell: bash
         run: |
-          set -euo pipefail
-          sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd --force --name v12_smoke --package "system-images;android-35;google_apis;x86_64"
-          test -e /dev/kvm
+          set -euxo pipefail
+          timeout 150 sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
+          timeout 20 avdmanager create avd --force --name v12_smoke --package "system-images;android-35;google_apis;x86_64" <<< no
+          test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
-          "$ANDROID_HOME/emulator/emulator" -avd v12_smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/v12-emulator.log 2>&1 &
-          adb start-server
-          trap 'cat /tmp/v12-emulator.log | tail -50; adb logcat -d -s AndroidRuntime:E | tail -90; adb emu kill || true' EXIT
-          timeout 240 adb wait-for-device
-          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
+          emu="$ANDROID_HOME/emulator/emulator"
+          timeout 20 "$emu" -accel-check
+          timeout 15 adb start-server
+          "$emu" -avd v12_smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu software > /tmp/v12-emulator.log 2>&1 &
+          emu_pid=$!
+          cleanup() {
+            tail -80 /tmp/v12-emulator.log || true
+            timeout 8 adb devices -l || true
+            timeout 8 adb -s emulator-5554 logcat -d -s AndroidRuntime:E | tail -90 || true
+            kill "$emu_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          adb() { timeout 35 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 "$@"; }
+          for ((i=0;i<75;i++)); do
+            kill -0 "$emu_pid"
+            if [ "$(timeout 3 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              echo 'Android emulator boot completed.'
+              break
+            fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
           adb shell input keyevent 82
           adb install app/build/outputs/apk/debug/app-debug.apk
           adb logcat -c
