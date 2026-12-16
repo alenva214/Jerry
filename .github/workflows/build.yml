@@ -51,17 +51,29 @@ jobs:
         run: |
           set -euxo pipefail
           timeout 150 sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
-          export ANDROID_USER_HOME="$RUNNER_TEMP/v12-android-home"
-          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
-          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
-          export ANDROID_SDK_HOME="$RUNNER_TEMP/v12-legacy-home"
-          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_SDK_HOME"
-          timeout 20 avdmanager create avd --force --name v12_smoke --path "$ANDROID_AVD_HOME/v12_smoke.avd" --package "system-images;android-35;google_apis;x86_64" <<< no
-          if [ ! -s "$ANDROID_AVD_HOME/v12_smoke.ini" ]; then
-            ini=$(find "$ANDROID_USER_HOME" "$ANDROID_SDK_HOME" "$HOME/.android" -name v12_smoke.ini -type f -print -quit 2>/dev/null || true)
-            test -n "$ini"
-            cp "$ini" "$ANDROID_AVD_HOME/v12_smoke.ini"
-          fi
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          avd="$ANDROID_AVD_HOME/v12_smoke.avd"
+          mkdir -p "$avd"
+          test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/system.img"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" > "$ANDROID_AVD_HOME/v12_smoke.ini"
+          cat > "$avd/config.ini" <<'AVD'
+          AvdId=v12_smoke
+          avd.ini.encoding=UTF-8
+          abi.type=x86_64
+          hw.cpu.arch=x86_64
+          hw.cpu.ncore=2
+          hw.ramSize=2048
+          hw.lcd.width=1080
+          hw.lcd.height=1920
+          hw.lcd.density=320
+          hw.mainKeys=no
+          hw.keyboard=yes
+          disk.dataPartition.size=4G
+          image.sysdir.1=system-images/android-35/google_apis/x86_64/
+          tag.id=google_apis
+          tag.display=Google APIs
+          showDeviceFrame=no
+          AVD
           timeout 15 "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x v12_smoke
           test -c /dev/kvm
           sudo chmod a+rw /dev/kvm
