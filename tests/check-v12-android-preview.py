@@ -41,9 +41,20 @@ for old_version in (1, 2):
 print("v12 activity: both chat surfaces, final-only speech, SQLite migrations preserve voice turns")
 review = (j / "AgentActionReview.java").read_text()
 assert 'name = "start_assistant_timer"' in k
-assert 'approval.consume(SystemClock.elapsedRealtime())' in k and 'timerOffered.compareAndSet(false, true)' in k
+assert 'approval.consume(SystemClock.elapsedRealtime())' in k and 'actionOffered.compareAndSet(false, true)' in k
 assert k.index('approval.consume(SystemClock.elapsedRealtime())') < k.index('WorkflowAndroid.setTimer')
 assert 'request->AgentActionReview.timer' in full and 'request->AgentActionReview.timer' in orb
 assert 'setPositiveButton("Start timer"' in review and 'setOnDismissListener(d->request.decline())' in review
 assert 'actionReview?' in full and 'false,false);' in full
 print("v12 reviewed timer: one typed proposal, foreground confirmation, no regenerate action")
+attachment = (j / "AttachmentActivity.java").read_text()
+capture = (j / "ScreenCaptureService.java").read_text()
+assert 'name = "capture_screenshot"' in k and 'screen.accept(request)' in k
+assert "PetService.requestAgentScreen" in full and "PetService.requestAgentScreen" in orb
+assert "ProfileScope.of(scope)!=pet.profile()" in orb and "thread.equals(activeChatId())" in orb
+assert 'createScreenCaptureIntent' in attachment and 'RESULT_OK&&data!=null' in attachment
+assert "cancelScreenConsent" in attachment
+assert "acceptedOwner.isScreenCaptureSafe(request)" in capture
+assert "review.complete(AgentScreenRequest.Outcome.CAPTURED)" in orb
+assert orb.index('if(!visible||result==null||isGuideLocked()') < orb.index('review.complete(AgentScreenRequest.Outcome.CAPTURED)')
+print("v12 screenshot: same live orb/profile, native consent, outcome from an actual frame")

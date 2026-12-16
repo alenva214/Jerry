@@ -19,6 +19,7 @@ public final class AttachmentActivity extends Activity {
             MediaProjectionManager manager=getSystemService(MediaProjectionManager.class);
             PetService pet=PetService.active;
             int request=getIntent().getIntExtra(REQUEST,0);
+            if(pet==null||!pet.isScreenRequest(request)){finish();return;}
             boolean guide=pet!=null&&pet.isGuideScreenRequest(request);
             Intent prompt=guide&&Build.VERSION.SDK_INT>=34
                 ? manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
@@ -34,6 +35,8 @@ public final class AttachmentActivity extends Activity {
         try{
             if(result==RESULT_OK&&data!=null&&PetService.active!=null&&PetService.active.isScreenRequest(id)){
                 startForegroundService(new Intent(this,ScreenCaptureService.class).putExtra(REQUEST,id).putExtra(CONSENT,data));
+            }else if(result==RESULT_CANCELED&&PetService.active!=null){
+                PetService.active.cancelScreenConsent(id);
             }else fail();
         }catch(RuntimeException ex){fail();}
         finish();

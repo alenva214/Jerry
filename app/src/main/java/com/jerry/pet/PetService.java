@@ -33,6 +33,9 @@ public final class PetService extends Service implements ProfileScope.Owner {
     private int guideOrbX,guideOrbY;
     private boolean guideOrbMoved;
     private final Runnable guideExpiry=this::clearGuideMarker;
+    private AgentScreenRequest agentScreen;
+    private String agentScreenThread;
+    private CompanionLook agentScreenProfile;
     private final Runnable screenTimeout=()->finishScreen(screenRequest,null);
     private int micGeneration;
     private TextToSpeech tts;
@@ -243,17 +246,33 @@ public final class PetService extends Service implements ProfileScope.Owner {
     private void requestScreen(){requestScreen(null,false);}
     private void requestScreen(String goal){requestScreen(goal,false);}
     private void requestMarkedScreen(){requestScreen(null,true);}
-    private void requestScreen(String goal,boolean mark){
-        if(!visible||walking||startingMic||listening||thinking||fullChatBusy()||capturingScreen||pointApproval||targetPicker!=null){
+    static void requestAgentScreen(Context scope,String thread,AgentScreenRequest review){
+        PetService pet=active;
+        if(pet==null||thread==null||!thread.equals(activeChatId())||ProfileScope.of(scope)!=pet.profile()){
+            review.complete(AgentScreenRequest.Outcome.NO_LIVE_ORB);return;
+        }
+        pet.requestScreen(null,true,review);
+    }
+    private void requestScreen(String goal,boolean mark){requestScreen(goal,mark,null);}
+    private void requestScreen(String goal,boolean mark,AgentScreenRequest review){
+        if(review!=null&&(!review.pending(SystemClock.elapsedRealtime())||!AgentAndroidChat.enabled(this))){
+            review.complete(AgentScreenRequest.Outcome.FAILED);return;
+        }
+        if(!visible||walking||startingMic||listening||(review==null&&(thinking||fullChatBusy()))||capturingScreen||pointApproval||targetPicker!=null){
+            if(review!=null){review.complete(AgentScreenRequest.Outcome.FAILED);return;}
             hint(goal==null?"Wait for Friday to finish before taking a screenshot.":"Wait for Friday to finish, then ask for the next pointer.");
             return;
         }
         if(!mark&&!GemmaModel.installed(this)){hint("Import Gemma 4 E2B in Friday before using screen tools.");return;}
-        if(isGuideLocked()||(goal!=null&&guideDisplay()==null)){hint("Open the screen on your unlocked phone first.");return;}
+        if(isGuideLocked()||(goal!=null&&guideDisplay()==null)){
+            if(review!=null)review.complete(AgentScreenRequest.Outcome.FAILED);
+            else hint("Open the screen on your unlocked phone first.");return;
+        }
         clearGuideMarker();
         if(speaking){if(tts!=null)tts.stop();finishVoice();}
         if(miniChat!=null)miniChat.close();
-        guideGoal=goal;markScreen=mark;
+        guideGoal=goal;markScreen=mark;agentScreen=review;
+        agentScreenThread=review==null?null:overlayChat;agentScreenProfile=review==null?null:profile();
         captureMediaTurn=goal==null&&!mark&&LocalChatMedia.enabled(this)?LocalChatMedia.newTurn():null;
         guidanceDisplay=goal==null?null:guideDisplay();
         capturingScreen=true;touch();clearCloudTask.run();
@@ -263,15 +282,31 @@ public final class PetService extends Service implements ProfileScope.Owner {
             startActivity(new Intent(this,AttachmentActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra(AttachmentActivity.REQUEST,request));
             ui.postDelayed(screenTimeout,60_000);
+            if(review!=null)ui.post(new Runnable(){public void run(){
+                if(!isScreenRequest(request)||agentScreen!=review)return;
+                if(!agentScreenMatches()||isGuideLocked()){
+                    finishScreen(request,null);return;
+                }
+                ui.postDelayed(this,250);
+            }});
         }catch(RuntimeException e){finishScreen(request,null);}
     }
     boolean isScreenRequest(int request){return !closed&&visible&&capturingScreen&&screenRequest==request;}
+    private boolean agentScreenMatches(){
+        return agentScreen==null||(agentScreenThread!=null&&agentScreenThread.equals(overlayChat)
+            &&agentScreenProfile==profile()&&agentScreen.pending(SystemClock.elapsedRealtime())&&AgentAndroidChat.enabled(this));
+    }
     boolean isScreenCaptureSafe(int request){
         return isScreenRequest(request)&&!isGuideLocked()
-            &&mouse!=null&&mouse.getVisibility()==View.INVISIBLE&&cloud==null&&guidePointer==null;
+            &&mouse!=null&&mouse.getVisibility()==View.INVISIBLE&&cloud==null&&guidePointer==null
+            &&agentScreenMatches();
     }
     String screenshotTurn(int request){return isScreenRequest(request)?captureMediaTurn:null;}
     boolean isGuideScreenRequest(int request){return guideGoal!=null&&isScreenRequest(request);}
+    void cancelScreenConsent(int request){
+        if(isScreenRequest(request)&&agentScreen!=null)agentScreen.complete(AgentScreenRequest.Outcome.CANCELLED);
+        finishScreen(request,null);
+    }
     void finishScreen(int request,Bitmap result){
         if(!isScreenRequest(request)){if(result!=null)result.recycle();return;}
         String goal=guideGoal;guideGoal=null;
@@ -279,7 +314,19 @@ public final class PetService extends Service implements ProfileScope.Owner {
         String turn=captureMediaTurn;captureMediaTurn=null;
         DisplayStamp stamp=guidanceDisplay;guidanceDisplay=null;
         capturingScreen=false;ui.removeCallbacks(screenTimeout);
+        boolean matched=agentScreenMatches();
+        AgentScreenRequest review=agentScreen;agentScreen=null;agentScreenThread=null;agentScreenProfile=null;
         if(mouse!=null)mouse.setVisibility(View.VISIBLE);
+        if(review!=null){
+            if(!visible||result==null||isGuideLocked()||!matched||
+                !review.pending(SystemClock.elapsedRealtime())){
+                if(result!=null)result.recycle();
+                review.complete(AgentScreenRequest.Outcome.FAILED);return;
+            }
+            // This is a real frame, not a successful permission prompt. Pixels never go to the agent.
+            if(!review.complete(AgentScreenRequest.Outcome.CAPTURED)){result.recycle();return;}
+            openFloatingMarkup(result);return;
+        }
         if(!visible||result==null){
             if(result!=null)result.recycle();
             if(visible)hint(goal==null?"No screenshot captured. Your previous image is unchanged.":"No screen shared. Nothing was captured for guidance.");
@@ -1087,7 +1134,8 @@ public final class PetService extends Service implements ProfileScope.Owner {
                 AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(scope,question,earlier,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked(),
                     request->AgentActionReview.timer(this,ui,true,request,()->visible&&!closed&&
-                        Objects.equals(chatId,overlayChat)&&!isGuideLocked()&&AgentAndroidChat.enabled(scope))):null;
+                        Objects.equals(chatId,overlayChat)&&!isGuideLocked()&&AgentAndroidChat.enabled(scope)),
+                    request->ui.post(()->PetService.requestAgentScreen(scope,chatId,request))):null;
                 String answer=result!=null?result.getAnswer():
                     CompanionConsultation.reply(scope,question,earlier,image,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!ImageHold.hasImage(scope));
