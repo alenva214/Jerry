@@ -13,7 +13,7 @@ assert "getBoolean(KEY, false)" in k and "ProfileScope.pin(c)" in k
 assert "get_battery_level" in k and "read_checklist" in k and "args.isNotEmpty()" in k
 assert "reads >= 2" in k and "maxLlmCalls = 5" in k and "calls.add(id)" in k
 assert "isFinalResponse" in k and "GraphConsultation.cleanDirect" in k
-assert all(term not in k for term in ("CloudKeyVault", "OpenRouterCloud", "startActivity", "TimerBell.set", ".edit().putString"))
+assert all(term not in k for term in ("startActivity", "TimerBell.set", ".edit().putString"))
 print("v12 read-only preview: common chat wiring, opt-in, bounded typed tools, final-only output")
 
 import sqlite3
@@ -44,7 +44,7 @@ assert 'name = "start_assistant_timer"' in k
 assert 'approval.consume(SystemClock.elapsedRealtime())' in k and 'actionOffered.compareAndSet(false, true)' in k
 assert k.index('approval.consume(SystemClock.elapsedRealtime())') < k.index('WorkflowAndroid.setTimer')
 assert 'request->AgentActionReview.timer' in full and 'request->AgentActionReview.timer' in orb
-assert 'setPositiveButton("Start timer"' in review and 'setOnDismissListener(d->request.decline())' in review
+assert 'setPositiveButton(confirm' in review and 'setOnDismissListener(d->request.decline())' in review
 assert 'actionReview?' in full and 'false,false);' in full
 print("v12 reviewed timer: one typed proposal, foreground confirmation, no regenerate action")
 attachment = (j / "AttachmentActivity.java").read_text()
@@ -58,3 +58,10 @@ assert "acceptedOwner.isScreenCaptureSafe(request)" in capture
 assert "review.complete(AgentScreenRequest.Outcome.CAPTURED)" in orb
 assert orb.index('if(!visible||result==null||isGuideLocked()') < orb.index('review.complete(AgentScreenRequest.Outcome.CAPTURED)')
 print("v12 screenshot: same live orb/profile, native consent, outcome from an actual frame")
+cloud = (j / "AgentCloudGate.java").read_text()
+assert 'name = "consult_openrouter_free"' in k and 'OpenRouterCloud.send(key, exact, false)' in k
+assert k.index("approval.consume",k.index("val askCloud")) < k.index("OpenRouterCloud.send(key, exact, false)")
+assert 'MessageRoute.reviewedCloudPayload(question,' in k
+assert 'textOnly?new AgentCloudGate' in orb and 'actionReview?new AgentCloudGate' in full
+assert 'ChatArchive' not in cloud and 'history' not in k[k.index("val askCloud"):k.index("val trusted")]
+print("v12 OpenRouter: exact approved typed text, no history or attachment forwarding, no phone authority")

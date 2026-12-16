@@ -38,6 +38,14 @@ final class MessageRoute {
         return text.length()>=5&&clean(text)&&!PRIVATE.matcher(text).find()&&!OS.matcher(text.replaceFirst("(?i)^(?:(?:can|could|would|will) you|i want you to) +(?:please +)?","")).find()
             &&!explicit(text)&&!unavailableProvider(text)&&OpenRouterCloud.safeText(text);
     }
+    static String reviewedCloudPayload(String request,boolean automatic){
+        if(MessageRoute.explicit(request)){
+            MessageRoute.Decision choice=MessageRoute.decide(request,true);
+            return choice.kind==MessageRoute.Kind.CLOUD_REPLY&&MessageRoute.cloudConsultable(choice.cloudText)
+                ?choice.cloudText:null;
+        }
+        return automatic&&MessageRoute.cloudConsultable(request)?request:null;
+    }
     static boolean looksMixed(String raw){
         if(raw==null||raw.length()>1000)return false;
         String[] phrases=SPLIT.split(raw.trim(),-1);

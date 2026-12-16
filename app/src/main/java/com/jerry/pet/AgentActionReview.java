@@ -15,14 +15,19 @@ final class AgentActionReview {
         return manager!=null&&!manager.isKeyguardLocked();
     }
     static void timer(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live){
+        show(c,main,floating,request,live,"Start an assistant timer?",
+            "Start a local countdown for "+request.minutes+(request.minutes==1?" minute?":" minutes?"),"Start timer");
+    }
+    static void show(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live,
+                     String title,String message,String confirm){
         main.post(()->{
             if(!live.getAsBoolean()||!unlocked(c)||!request.pending(SystemClock.elapsedRealtime())){request.decline();return;}
             try{
                 AlertDialog dialog=new AlertDialog.Builder(c)
-                    .setTitle("Start an assistant timer?")
-                    .setMessage("Start a local countdown for "+request.minutes+(request.minutes==1?" minute?":" minutes?"))
+                    .setTitle(title)
+                    .setMessage(message)
                     .setNegativeButton("Cancel",(d,w)->request.decline())
-                    .setPositiveButton("Start timer",(d,w)->{
+                    .setPositiveButton(confirm,(d,w)->{
                         if(live.getAsBoolean()&&unlocked(c))request.approve(SystemClock.elapsedRealtime());
                         else request.decline();
                     }).create();

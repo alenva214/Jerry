@@ -417,7 +417,8 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                         if(foregroundSpeech&&epoch==spokenEpoch&&thread.equals(id)&&hasThread(app,thread)
                             &&AgentAndroidChat.enabled(app))PetService.requestAgentScreen(app,thread,request);
                         else request.complete(AgentScreenRequest.Outcome.FAILED);
-                    })):null):null;
+                    })):null,actionReview?new AgentCloudGate(this,ui,false,()->foregroundSpeech&&epoch==spokenEpoch
+                        &&thread.equals(id)&&hasThread(app,thread)):null):null;
                 String answer=result!=null?result.getAnswer():allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
                     ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();

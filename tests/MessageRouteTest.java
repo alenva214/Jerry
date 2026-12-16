@@ -16,6 +16,13 @@ final class MessageRouteTest {
        check(route.cloudText==null);
        check(route.workflowSteps.equals(Arrays.asList("checklist","timer 25","volume 50","open wifi settings")));
        try{route.workflowSteps.add("timer 30");throw new AssertionError();}catch(UnsupportedOperationException expected){}
+       String publicQuestion="How does rainfall affect pasture growth?";
+       if(!publicQuestion.equals(MessageRoute.reviewedCloudPayload(publicQuestion,true))
+          ||!publicQuestion.equals(MessageRoute.reviewedCloudPayload("Ask OpenRouter: "+publicQuestion,false))
+          ||MessageRoute.reviewedCloudPayload(publicQuestion,false)!=null
+          ||MessageRoute.reviewedCloudPayload("Ask OpenRouter: What is my API key?",true)!=null
+          ||MessageRoute.reviewedCloudPayload("Ask OpenRouter: Open Wi-Fi settings",true)!=null
+          ||MessageRoute.reviewedCloudPayload("Can you please send my screenshot",true)!=null)throw new AssertionError("Cloud review boundary");
        System.out.println("Message route checks passed.");
     }
 }
