@@ -23,3 +23,47 @@ jobs:
           name: Friday-v12-Android-Integration-Probe
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Launch and open Chat on Android 35
+        if: github.ref == 'refs/heads/verify/v12-emulator-smoke'
+        timeout-minutes: 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name v12_smoke --package "system-images;android-35;google_apis;x86_64"
+          test -e /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd v12_smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/v12-emulator.log 2>&1 &
+          adb start-server
+          trap 'cat /tmp/v12-emulator.log | tail -50; adb logcat -d -s AndroidRuntime:E | tail -90; adb emu kill || true' EXIT
+          timeout 240 adb wait-for-device
+          timeout 240 bash -c 'until adb shell getprop sys.boot_completed | tr -d "\r" | grep -qx 1; do sleep 2; done'
+          adb shell input keyevent 82
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.jerry.pet/.MainActivity | tee /tmp/v12-launch.txt
+          grep -q 'Status: ok' /tmp/v12-launch.txt
+          adb shell uiautomator dump /sdcard/v12-home.xml
+          adb pull /sdcard/v12-home.xml /tmp/v12-home.xml
+          read -r x y < <(python3 - <<'PY'
+          import re, xml.etree.ElementTree as ET
+          nodes = ET.parse("/tmp/v12-home.xml").findall(".//node[@content-desc='Chat']")
+          assert len(nodes)==1, "Expected one accessible Chat tab"
+          x1,y1,x2,y2 = map(int,re.findall(r"\d+",nodes[0].attrib["bounds"]))
+          assert x1<x2 and y1<y2
+          print((x1+x2)//2,(y1+y2)//2)
+          PY
+          )
+          adb shell input tap "$x" "$y"
+          adb shell uiautomator dump /sdcard/v12-chat.xml
+          adb pull /sdcard/v12-chat.xml /tmp/v12-chat.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          nodes=ET.parse("/tmp/v12-chat.xml").findall(".//node")
+          assert any(n.attrib.get("text")=="What’s on your mind?" for n in nodes), "Chat did not render"
+          print("Welcome chat rendered on Android 35.")
+          PY
+          adb shell pidof com.jerry.pet
+          if adb logcat -d -s AndroidRuntime:E | grep -q 'Process: com.jerry.pet'; then exit 1; fi
+          echo 'Install and in-app Chat navigation verified. Gemma, voice, overlay, actions and providers were not exercised.'
