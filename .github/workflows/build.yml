@@ -1,5 +1,8 @@
 name: Build Jerry APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
+  actions: read
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -14,16 +17,33 @@ jobs:
           packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
+        if: github.ref != 'refs/heads/verify/v12-emulator-smoke'
         with:
           gradle-version: '9.3.1'
-      - run: sh tests/run-voice-tests.sh && sh tests/run-animation-tests.sh && sh tests/run-qr-tests.sh
-      - run: gradle assembleDebug --stacktrace
+      - if: github.ref != 'refs/heads/verify/v12-emulator-smoke'
+        run: sh tests/run-voice-tests.sh && sh tests/run-animation-tests.sh && sh tests/run-qr-tests.sh
+      - if: github.ref != 'refs/heads/verify/v12-emulator-smoke'
+        run: gradle assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/verify/v12-emulator-smoke'
         with:
           name: Friday-v12-Android-Integration-Probe
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Verify the app source matches the previously tested APK
+        if: github.ref == 'refs/heads/verify/v12-emulator-smoke'
+        run: |
+          git fetch --depth=1 origin d65fb486f197b96b67cf87dc6748e8889097a785
+          git diff --exit-code d65fb486f197b96b67cf87dc6748e8889097a785 HEAD -- . ':(exclude).github/workflows/build.yml'
+      - name: Retrieve APK from the exact successful build
+        if: github.ref == 'refs/heads/verify/v12-emulator-smoke'
+        uses: actions/download-artifact@v4
+        with:
+          name: Friday-v12-Android-Integration-Probe
+          run-id: 49777937905
+          github-token: ${{ github.token }}
+          path: app/build/outputs/apk/debug
       - name: Launch and open Chat on Android 35
         if: github.ref == 'refs/heads/verify/v12-emulator-smoke'
         timeout-minutes: 11
