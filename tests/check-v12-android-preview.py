@@ -76,3 +76,8 @@ assert 'if (hits == null) return mapOf("status" to "unavailable")' in k
 assert 'if (hits.isEmpty()) "no_results" else "found"' in k
 assert k.index("if (searchUnavailable) return") < k.index("if (webSources.isEmpty()) return")
 print("v12 web outcome: transport/schema failure differs from a valid empty response")
+
+assert 'val deviceTime = tool("read_device_datetime"' in k
+assert 'listOfNotNull(battery, checklist, deviceTime,' in k
+assert "AgentDeviceClock.read(java.time.Clock.systemDefaultZone())" in k
+print("v12 clock: typed no-argument device read using shared agent and tool gate")
