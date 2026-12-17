@@ -31,6 +31,7 @@ android {
         applicationId 'com.jerry.pet'
         minSdk 26
         targetSdk 34
+        testInstrumentationRunner 'com.jerry.pet.V12ToolInstrumentation'
         versionCode 68
         versionName '12.0.0-android-probe'
         // LiteRT-LM local inference uses these 64-bit native ABIs.

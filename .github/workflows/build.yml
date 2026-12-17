@@ -23,3 +23,97 @@ jobs:
           name: Friday-v12-Android-Integration-Probe
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Build Android instrumentation APK
+        if: github.ref == 'refs/heads/verify/v12-android-tool-fixture'
+        run: gradle assembleDebugAndroidTest --stacktrace
+      - name: Run actual ADK specialist on Android 35
+        if: github.ref == 'refs/heads/verify/v12-android-tool-fixture'
+        timeout-minutes: 11
+        shell: bash
+        run: |
+          set -euxo pipefail
+          timeout 150 sdkmanager --install "emulator" "system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          avd="$ANDROID_AVD_HOME/v12_smoke.avd"
+          mkdir -p "$avd"
+          test -s "$ANDROID_HOME/system-images/android-35/google_apis/x86_64/system.img"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$avd" > "$ANDROID_AVD_HOME/v12_smoke.ini"
+          cat > "$avd/config.ini" <<'AVD'
+          AvdId=v12_smoke
+          avd.ini.encoding=UTF-8
+          abi.type=x86_64
+          hw.cpu.arch=x86_64
+          hw.cpu.ncore=2
+          hw.ramSize=2048
+          hw.lcd.width=1080
+          hw.lcd.height=1920
+          hw.lcd.density=320
+          hw.mainKeys=no
+          hw.keyboard=yes
+          disk.dataPartition.size=4G
+          image.sysdir.1=system-images/android-35/google_apis/x86_64/
+          tag.id=google_apis
+          tag.display=Google APIs
+          showDeviceFrame=no
+          AVD
+          timeout 15 "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x v12_smoke
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          emu="$ANDROID_HOME/emulator/emulator"
+          timeout 20 "$emu" -accel-check
+          timeout 15 adb start-server
+          "$emu" -avd v12_smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu software > /tmp/v12-emulator.log 2>&1 &
+          emu_pid=$!
+          cleanup() {
+            tail -80 /tmp/v12-emulator.log || true
+            timeout 8 adb devices -l || true
+            timeout 8 adb -s emulator-5554 logcat -d -s AndroidRuntime:E | tail -90 || true
+            kill "$emu_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          adb() { timeout 35 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 "$@"; }
+          for ((i=0;i<75;i++)); do
+            kill -0 "$emu_pid"
+            if [ "$(timeout 3 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              echo 'Android emulator boot completed.'
+              break
+            fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb logcat -c
+          adb shell am start -W -n com.jerry.pet/.MainActivity | tee /tmp/v12-launch.txt
+          grep -q 'Status: ok' /tmp/v12-launch.txt
+          adb shell uiautomator dump /sdcard/v12-home.xml
+          adb pull /sdcard/v12-home.xml /tmp/v12-home.xml
+          read -r x y < <(python3 - <<'PY'
+          import re, xml.etree.ElementTree as ET
+          nodes = ET.parse("/tmp/v12-home.xml").findall(".//node[@content-desc='Chat']")
+          assert len(nodes)==1, "Expected one accessible Chat tab"
+          x1,y1,x2,y2 = map(int,re.findall(r"\d+",nodes[0].attrib["bounds"]))
+          assert x1<x2 and y1<y2
+          print((x1+x2)//2,(y1+y2)//2)
+          PY
+          )
+          adb shell input tap "$x" "$y"
+          adb shell uiautomator dump /sdcard/v12-chat.xml
+          adb pull /sdcard/v12-chat.xml /tmp/v12-chat.xml
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          nodes=ET.parse("/tmp/v12-chat.xml").findall(".//node")
+          assert any(n.attrib.get("text")=="What’s on your mind?" for n in nodes), "Chat did not render"
+          print("Welcome chat rendered on Android 35.")
+          PY
+          adb shell pidof com.jerry.pet
+          if adb logcat -d -s AndroidRuntime:E | grep -q 'Process: com.jerry.pet'; then exit 1; fi
+          adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-tool-fixture.txt
+          grep -q "V12_ANDROID_DELEGATION_PASS" /tmp/v12-tool-fixture.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-tool-fixture.txt
+          echo 'Observed actual Android ADK parent, typed child and final response using a simulated controller, not real Gemma.'
