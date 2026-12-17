@@ -113,7 +113,7 @@ jobs:
           adb shell pidof com.jerry.pet
           if adb logcat -d -s AndroidRuntime:E | grep -q 'Process: com.jerry.pet'; then exit 1; fi
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          timeout 60 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-tool-fixture.txt
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-tool-fixture.txt
           grep -q "V12_ANDROID_DELEGATION_PASS" /tmp/v12-tool-fixture.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-tool-fixture.txt
           echo 'Observed actual Android ADK parent, typed child and final response using a simulated controller, not real Gemma.'
