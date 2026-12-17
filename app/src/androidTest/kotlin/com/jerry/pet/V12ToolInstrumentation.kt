@@ -3,6 +3,9 @@ package com.jerry.pet
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import java.util.function.BooleanSupplier
 import com.google.adk.kt.agents.LlmAgent
 import com.google.adk.kt.agents.RunConfig
 import com.google.adk.kt.models.LlmRequest
@@ -21,21 +24,59 @@ import kotlinx.coroutines.withTimeout
 
 /** Runs the actual Android ADK stack with a simulated controller, never a live model/provider. */
 class V12ToolInstrumentation : Instrumentation() {
+    private var realGemma = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        realGemma = arguments?.getString("real_gemma") == "1"
         start()
     }
     override fun onStart() {
         val message = Bundle()
         try {
+            if (realGemma) {
+                verifyRealGemma()
+                message.putString("stream", "\nV12_ANDROID_REAL_GEMMA_PASS cloud_enabled=false entry=shared_runner\n")
+                finish(Activity.RESULT_OK, message)
+                return
+            }
             runBlocking { verifyDelegation() }
             message.putString("stream", "\nV12_ANDROID_DELEGATION_PASS simulated_controller_calls=2 verified_specialist_calls=1 cloud_attempts=0\n")
             finish(Activity.RESULT_OK, message)
         } catch (failure: Throwable) {
-            message.putString("stream", "\nV12_ANDROID_DELEGATION_FAILED: " + failure.stackTraceToString().take(2600) + "\n")
+            message.putString("stream", "\nV12_ANDROID_FIXTURE_FAILED: " + failure.stackTraceToString().take(2600) + "\n")
             finish(Activity.RESULT_CANCELED, message)
         }
     }
+    // Uses the same entry as voice, mini and full chat; this test does not exercise individual UIs.
+    private fun verifyRealGemma() {
+        val scope = ProfileScope.pin(targetContext)
+        val previous = AgentAndroidChat.enabled(scope)
+        check(GemmaModel.installed(scope)) { "Pinned Gemma file missing on the emulator" }
+        AgentAndroidChat.setEnabled(scope, true)
+        try {
+            val mathFlag = AgentActivitySummary.mathOutcome(true)
+            val cases = listOf(
+                Triple("greeting", "Hello! Please greet me in one short sentence.", 0),
+                Triple("exact_decimals", "What is 0.142857 plus 0.019843? Give the exact decimal.", mathFlag),
+                Triple("paraphrase", "I poured one tenth of a litre and then two tenths more. What is the total in litres as a decimal?", mathFlag)
+            )
+            val expected = mapOf("exact_decimals" to "0.1627", "paraphrase" to "0.3")
+            val failed = mutableListOf<String>()
+            for ((id, prompt, expectedFlags) in cases) {
+                val start = SystemClock.elapsedRealtime()
+                val reply = AgentAndroidChat.reply(scope, prompt, "", BooleanSupplier { true }, null, null, null)
+                val elapsed = SystemClock.elapsedRealtime() - start
+                val selected = reply.activityFlags == expectedFlags
+                val answerOk = reply.answer.isNotBlank() && (expected[id]?.let { reply.answer.contains(it) } ?: true)
+                Log.i("V12GemmaFixture", "$id: flags=${reply.activityFlags}, expected=$expectedFlags, latency_ms=$elapsed, answer_ok=$answerOk")
+                if (!selected || !answerOk) failed.add(id)
+            }
+            check(failed.isEmpty()) { "Real Gemma acceptance failed for " + failed.joinToString() }
+        } finally {
+            AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
     private suspend fun verifyDelegation() {
         var parentCalls = 0
         val outcomes = mutableListOf<Boolean>()

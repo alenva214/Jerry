@@ -1,4 +1,4 @@
-name: Build Jerry APK
+name: Verify v12 local Gemma on Android
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -25,11 +25,11 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-android-tool-fixture'
+        if: github.ref == 'refs/heads/verify/v12-real-gemma'
         run: gradle assembleDebugAndroidTest --stacktrace
-      - name: Run actual ADK specialist on Android 35
-        if: github.ref == 'refs/heads/verify/v12-android-tool-fixture'
-        timeout-minutes: 11
+      - name: Run scripted ADK and local Gemma on Android 35
+        if: github.ref == 'refs/heads/verify/v12-real-gemma'
+        timeout-minutes: 27
         shell: bash
         run: |
           set -euxo pipefail
@@ -44,14 +44,14 @@ jobs:
           avd.ini.encoding=UTF-8
           abi.type=x86_64
           hw.cpu.arch=x86_64
-          hw.cpu.ncore=2
-          hw.ramSize=2048
+          hw.cpu.ncore=4
+          hw.ramSize=5632
           hw.lcd.width=1080
           hw.lcd.height=1920
           hw.lcd.density=320
           hw.mainKeys=no
           hw.keyboard=yes
-          disk.dataPartition.size=4G
+          disk.dataPartition.size=7G
           image.sysdir.1=system-images/android-35/google_apis/x86_64/
           tag.id=google_apis
           tag.display=Google APIs
@@ -117,3 +117,22 @@ jobs:
           grep -q "V12_ANDROID_DELEGATION_PASS" /tmp/v12-tool-fixture.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-tool-fixture.txt
           echo 'Observed actual Android ADK parent, typed child and final response using a simulated controller, not real Gemma.'
+
+          # Public, pinned app model. Verify on the host before writing only to this test emulator.
+          model=/tmp/gemma-4-E2B-it.litertlm
+          curl --fail --silent --show-error --location --retry 2 --max-time 420 \
+            'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm?download=true' -o "$model"
+          test "$(stat -c %s "$model")" = 2588147712
+          echo "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c  $model" | sha256sum -c -
+          timeout 170 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T \
+            "run-as com.jerry.pet sh -c 'mkdir -p files && cat > files/gemma-4-E2B-it.litertlm'" < "$model"
+          test "$(adb shell run-as com.jerry.pet stat -c %s files/gemma-4-E2B-it.litertlm | tr -d '\r')" = 2588147712
+          set +e
+          timeout 350 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e real_gemma 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-real-gemma.txt
+          run_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I
+          test "$run_status" = 0
+          grep -q "V12_ANDROID_REAL_GEMMA_PASS" /tmp/v12-real-gemma.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-real-gemma.txt
