@@ -2,9 +2,9 @@ package com.jerry.pet;
 
 /** Stores only app-defined action/outcome flags, never model text or tool arguments. */
 final class AgentActivitySummary {
-    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384;
+    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536;
     private AgentActivitySummary(){}
-    static int flags(int value){return value & 32767;}
+    static int flags(int value){return value & 131071;}
     static int outcome(String registeredTool,boolean verified){
         if("get_battery_level".equals(registeredTool))return verified?BATTERY_OK:BATTERY_FAILED;
         if("read_checklist".equals(registeredTool))return verified?CHECKLIST_OK:CHECKLIST_FAILED;
@@ -19,6 +19,7 @@ final class AgentActivitySummary {
     }
     static int cloudOutcome(boolean usable){return usable?CLOUD_OK:CLOUD_FAILED;}
     static int searchOutcome(boolean usable){return usable?SEARCH_OK:SEARCH_FAILED;}
+    static int mathOutcome(boolean success){return success?MATH_OK:MATH_FAILED;}
     static String text(int value){
         StringBuilder out=new StringBuilder();
         append(out,value,BATTERY_OK,"Read battery level");
@@ -36,6 +37,8 @@ final class AgentActivitySummary {
         append(out,value,SEARCH_FAILED,"Web search returned no usable results");
         append(out,value,CLOCK_OK,"Read device date and time");
         append(out,value,CLOCK_FAILED,"Couldn’t read device date and time");
+        append(out,value,MATH_OK,"Checked arithmetic with a local specialist");
+        append(out,value,MATH_FAILED,"Local specialist couldn’t calculate");
         return out.toString();
     }
     private static void append(StringBuilder out,int value,int mask,String label){

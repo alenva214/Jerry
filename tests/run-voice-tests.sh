@@ -74,3 +74,5 @@ java -cp "$out" com.jerry.pet.AgentScreenRequestTest
 
 javac -d "$out" app/src/main/java/com/jerry/pet/AgentActivitySummary.java app/src/main/java/com/jerry/pet/AgentDeviceClock.java tests/AgentDeviceClockTest.java
 java -cp "$out" com.jerry.pet.AgentDeviceClockTest
+javac -d "$out" app/src/main/java/com/jerry/pet/AgentArithmetic.java tests/AgentArithmeticTest.java
+java -cp "$out" com.jerry.pet.AgentArithmeticTest

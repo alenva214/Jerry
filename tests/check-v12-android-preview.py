@@ -81,3 +81,9 @@ assert 'val deviceTime = tool("read_device_datetime"' in k
 assert 'listOfNotNull(battery, checklist, deviceTime,' in k
 assert "AgentDeviceClock.read(java.time.Clock.systemDefaultZone())" in k
 print("v12 clock: typed no-argument device read using shared agent and tool gate")
+math = Path("app/src/main/kotlin/com/jerry/pet/AgentMathSpecialist.kt").read_text()
+assert "AgentMathSpecialist.tool(::allowed)" in k and "deviceTime, math" in k
+assert "AgentTool(child, includePlugins = false)" in math and "once.compareAndSet(false, true)" in math
+assert "inputSchema = schema" in math and "super.run(context, args)" in math
+assert all(term not in math for term in ("OpenRouterCloud", "CloudKeyVault", "ChatArchive", "startActivity"))
+print("v12 specialist: isolated ADK child, typed decimal operands, one local delegation")
