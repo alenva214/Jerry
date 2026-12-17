@@ -57,6 +57,8 @@ class V12ToolInstrumentation : Instrumentation() {
             val mathFlag = AgentActivitySummary.mathOutcome(true)
             val cases = listOf(
                 Triple("greeting", "Hello! Please greet me in one short sentence.", 0),
+                Triple("battery", "How much charge does this phone have left right now?", AgentActivitySummary.outcome("get_battery_level", true)),
+                Triple("discussion_only", "What is a decimal calculator for? Explain without working anything out.", 0),
                 Triple("exact_decimals", "What is 0.142857 plus 0.019843? Give the exact decimal.", mathFlag),
                 Triple("paraphrase", "I poured one tenth of a litre and then two tenths more. What is the total in litres as a decimal?", mathFlag)
             )
@@ -64,11 +66,12 @@ class V12ToolInstrumentation : Instrumentation() {
             val failed = mutableListOf<String>()
             for ((id, prompt, expectedFlags) in cases) {
                 val start = SystemClock.elapsedRealtime()
-                val reply = AgentAndroidChat.reply(scope, prompt, "", BooleanSupplier { true }, null, null, null)
+                val history = if (id == "discussion_only") "Earlier request: compute one tenth plus two tenths." else ""
+                val reply = AgentAndroidChat.reply(scope, prompt, history, BooleanSupplier { true }, null, null, null)
                 val elapsed = SystemClock.elapsedRealtime() - start
-                val selected = reply.activityFlags == expectedFlags
+                val selected = reply.activityFlags == expectedFlags && ((reply.proposedCalls > 0) == (expectedFlags != 0))
                 val answerOk = reply.answer.isNotBlank() && (expected[id]?.let { reply.answer.contains(it) } ?: true)
-                Log.i("V12GemmaFixture", "$id: flags=${reply.activityFlags}, expected=$expectedFlags, latency_ms=$elapsed, answer_ok=$answerOk")
+                Log.i("V12GemmaFixture", "$id: calls=${reply.proposedCalls}, flags=${reply.activityFlags}, expected=$expectedFlags, latency_ms=$elapsed, answer_ok=$answerOk")
                 if (!selected || !answerOk) failed.add(id)
             }
             check(failed.isEmpty()) { "Real Gemma acceptance failed for " + failed.joinToString() }
