@@ -111,6 +111,8 @@ internal object AgentAndroidChat {
                                 activityFlags = activityFlags or AgentActivitySummary.outcome("start_assistant_timer",
                                     observed == BoundedWorkflow.Status.DONE)
                             }
+                        } else if (allowed()) synchronized(readLock) {
+                            activityFlags = activityFlags or AgentActivitySummary.timerNotStarted()
                         }
                         return mapOf("status" to status, "requested_minutes" to minutes)
                     } finally {

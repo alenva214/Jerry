@@ -49,6 +49,7 @@ class V12ToolInstrumentation : Instrumentation() {
                 verifyFullChatSurface()
                 verifyMiniChatSurface()
                 verifyCapturedAudioFixture()
+                verifyTimerReview()
                 message.putString("stream", "\nV12_ANDROID_REAL_GEMMA_PASS cloud_enabled=false entry=shared_runner\n")
                 finish(Activity.RESULT_OK, message)
                 return
@@ -243,6 +244,57 @@ class V12ToolInstrumentation : Instrumentation() {
             pcm.fill(0)
             audio.fill(0f)
             fixture.delete()
+        }
+    }
+
+    /** Real full-chat review: cancel has no effect; approve creates exactly one local timer. */
+    private fun verifyTimerReview() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val prompt = "Start a 4-minute assistant timer."
+        val started = SystemClock.elapsedRealtime()
+        val held = TimerBell.read(scope)
+        check(held.isEmpty()) { "Timer fixture requires a clean emulator" }
+        awaitUi("Voice overlay did not stop") { PetService.active == null }
+        AgentAndroidChat.setEnabled(scope, true)
+        fun runTurn(approve: Boolean, expectedReceipt: String, expectedFlags: Int) {
+            val id = ChatArchive.create(scope, false)
+            val chat = startActivitySync(ChatActivity.launch(scope, id))
+            try {
+                runOnMainSync {
+                    val nodes = views(chat.window.decorView)
+                    nodes.filterIsInstance<EditText>().single().setText(prompt)
+                    val send = nodes.single { it.contentDescription?.toString() == "Send message" }
+                    check(send.isEnabled && send.performClick())
+                }
+                awaitNode("timer review title") { it.text?.toString() == "Start an assistant timer?" }
+                awaitNode("exact timer review duration") { it.text?.toString() == "Start a local countdown for 4 minutes?" }
+                val button = if (approve) "Start timer" else "Cancel"
+                check(awaitNode("timer review choice") { it.text?.toString()?.equals(button, ignoreCase = true) == true && it.isClickable }
+                    .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitUi("Timer turn did not finish") { ChatArchive.read(scope, id).size >= 2 }
+                val entries = ChatArchive.read(scope, id)
+                check(entries.size == 2 && entries[0].text == prompt && entries[1].text == expectedReceipt &&
+                    entries[1].activityFlags == expectedFlags) { "Unexpected timer receipt (approve=$approve, flags=${entries.lastOrNull()?.activityFlags})" }
+            } finally {
+                runOnMainSync { chat.finish() }
+                waitForIdleSync()
+            }
+        }
+        try {
+            runTurn(false, "No timer was started.", AgentActivitySummary.timerNotStarted())
+            check(TimerBell.read(scope).isEmpty()) { "A decline must not create a timer" }
+            val earliest = SystemClock.elapsedRealtime()
+            runTurn(true, "Started a 4-minute assistant timer.", AgentActivitySummary.outcome("start_assistant_timer", true))
+            val active = TimerBell.read(scope).single()
+            check(active.title == "Workflow" && active.due in (earliest+240_000)..(SystemClock.elapsedRealtime()+240_000))
+            runTurn(true, "I couldn’t start that timer. Check whether a Workflow timer is already running.",
+                AgentActivitySummary.outcome("start_assistant_timer", false))
+            check(TimerBell.read(scope).single().due == active.due) { "Second approval changed the active countdown" }
+            Log.i("V12GemmaFixture", "V12_ANDROID_TIMER_REVIEW_PASS decline=0 approved=1 preserved_deadline=true duration_ms=${SystemClock.elapsedRealtime() - started}")
+        } finally {
+            TimerBell.cancel(scope, "Workflow")
+            AgentAndroidChat.setEnabled(scope, previous)
         }
     }
 

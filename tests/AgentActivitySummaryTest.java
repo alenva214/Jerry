@@ -11,6 +11,11 @@ public final class AgentActivitySummaryTest {
             ||!AgentActivitySummary.text(0).isEmpty()
             ||AgentActivitySummary.flags((1<<28)|battery)!=battery)
             throw new AssertionError("Unknown activity survived sanitization");
+        int noTimer=AgentActivitySummary.timerNotStarted();
+        if(AgentActivitySummary.flags(noTimer)!=noTimer
+            ||!AgentActivitySummary.text(noTimer).equals("No timer was started")
+            ||noTimer==AgentActivitySummary.outcome("start_assistant_timer",true))
+            throw new AssertionError("Timer review without execution must be a distinct outcome");
         System.out.println("Agent summary flags and redaction passed");
     }
 }

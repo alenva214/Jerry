@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-voice-fixture'
+        if: github.ref == 'refs/heads/verify/v12-timer-review'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-voice-fixture'
+        if: github.ref == 'refs/heads/verify/v12-timer-review'
         timeout-minutes: 27
         shell: bash
         run: |
@@ -157,3 +157,4 @@ jobs:
           grep -q "V12_ANDROID_FULL_CHAT_PASS" /tmp/v12-gemma-cases.txt
           grep -q "V12_ANDROID_MINI_CHAT_PASS" /tmp/v12-gemma-cases.txt
           grep -q "V12_ANDROID_AUDIO_FIXTURE_PASS" /tmp/v12-gemma-cases.txt
+          grep -q "V12_ANDROID_TIMER_REVIEW_PASS" /tmp/v12-gemma-cases.txt

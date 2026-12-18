@@ -2,9 +2,9 @@ package com.jerry.pet;
 
 /** Stores only app-defined action/outcome flags, never model text or tool arguments. */
 final class AgentActivitySummary {
-    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536;
+    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536, TIMER_NOT_STARTED=131072;
     private AgentActivitySummary(){}
-    static int flags(int value){return value & 131071;}
+    static int flags(int value){return value & 262143;}
     static int outcome(String registeredTool,boolean verified){
         if("get_battery_level".equals(registeredTool))return verified?BATTERY_OK:BATTERY_FAILED;
         if("read_checklist".equals(registeredTool))return verified?CHECKLIST_OK:CHECKLIST_FAILED;
@@ -12,6 +12,7 @@ final class AgentActivitySummary {
         if("read_device_datetime".equals(registeredTool))return verified?CLOCK_OK:CLOCK_FAILED;
         return 0;
     }
+    static int timerNotStarted(){return TIMER_NOT_STARTED;}
     static int screenOutcome(String status){
         if("CAPTURED".equals(status))return SCREEN_OK;
         if("CANCELLED".equals(status))return SCREEN_DENIED;
@@ -28,6 +29,7 @@ final class AgentActivitySummary {
         append(out,value,CHECKLIST_FAILED,"Couldn’t read local checklist");
         append(out,value,TIMER_OK,"Verified local countdown");
         append(out,value,TIMER_NOT_VERIFIED,"Timer not verified");
+        append(out,value,TIMER_NOT_STARTED,"No timer was started");
         append(out,value,SCREEN_OK,"Captured one local screenshot");
         append(out,value,SCREEN_DENIED,"Screen sharing cancelled");
         append(out,value,SCREEN_FAILED,"No screenshot captured");
