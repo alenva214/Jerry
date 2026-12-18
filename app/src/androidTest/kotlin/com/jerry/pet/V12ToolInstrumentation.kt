@@ -5,6 +5,10 @@ import android.app.Instrumentation
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
 import java.util.function.BooleanSupplier
 import com.google.adk.kt.agents.LlmAgent
 import com.google.adk.kt.agents.RunConfig
@@ -35,6 +39,7 @@ class V12ToolInstrumentation : Instrumentation() {
         try {
             if (realGemma) {
                 verifyRealGemma()
+                verifyFullChatSurface()
                 message.putString("stream", "\nV12_ANDROID_REAL_GEMMA_PASS cloud_enabled=false entry=shared_runner\n")
                 finish(Activity.RESULT_OK, message)
                 return
@@ -78,6 +83,77 @@ class V12ToolInstrumentation : Instrumentation() {
         } finally {
             AgentAndroidChat.setEnabled(scope, previous)
         }
+    }
+
+    /** Enters a message and taps the app's real Send; no direct runner call or fake response. */
+    private fun verifyFullChatSurface() {
+        val scope = ProfileScope.pin(targetContext)
+        val previous = AgentAndroidChat.enabled(scope)
+        val thread = ChatArchive.create(scope, false)
+        val prompt = "What is 0.142857 plus 0.019843? Give the exact decimal."
+        val receipt = "Checked arithmetic with a local specialist"
+        val show = "Thinking. Show activity summary"
+        val hide = "Thinking. Hide activity summary"
+        val started = SystemClock.elapsedRealtime()
+        AgentAndroidChat.setEnabled(scope, true)
+        var screen: Activity? = null
+        try {
+            val chat = startActivitySync(ChatActivity.launch(scope, thread))
+            screen = chat
+            runOnMainSync {
+                val root = chat.window.decorView
+                val editor = views(root).filterIsInstance<EditText>().single()
+                editor.setText(prompt)
+                val send = views(root).single { it.contentDescription?.toString() == "Send message" }
+                check(send.isEnabled && send.performClick()) { "Full chat Send did not run" }
+            }
+            awaitUi("Timed out waiting for full-chat answer and Thinking") {
+                val list = views(chat.window.decorView)
+                list.filterIsInstance<TextView>().any { it.isShown && it.text.contains("0.1627") } &&
+                    list.any { it.isShown && it.contentDescription?.toString() == show }
+            }
+            val saved = ChatArchive.read(scope, thread)
+            check(saved.size == 2 && saved[0].user && saved[0].text == prompt &&
+                !saved[1].user && saved[1].text.contains("0.1627") &&
+                saved[1].activityFlags == AgentActivitySummary.mathOutcome(true)) { "Unexpected saved full-chat turn" }
+            runOnMainSync {
+                val root = chat.window.decorView
+                check(views(root).filterIsInstance<TextView>().none { it.isShown && it.text.toString() == receipt })
+                check(views(root).single { it.contentDescription?.toString() == show }.performClick())
+                check(views(root).any { it.isShown && it.contentDescription?.toString() == hide })
+                check(views(root).filterIsInstance<TextView>().any { it.isShown && it.text.toString() == receipt })
+                chat.finish()
+            }
+            waitForIdleSync()
+            val reopened = startActivitySync(ChatActivity.launch(scope, thread))
+            screen = reopened
+            awaitUi("Saved full chat did not reopen with collapsed Thinking") {
+                val list = views(reopened.window.decorView)
+                list.any { it.isShown && it.contentDescription?.toString() == show } &&
+                    list.filterIsInstance<TextView>().none { it.isShown && it.text.toString() == receipt }
+            }
+            Log.i("V12GemmaFixture", "V12_ANDROID_FULL_CHAT_PASS saved_messages=${saved.size} specialist_verified=true latency_ms=${SystemClock.elapsedRealtime() - started}")
+        } finally {
+            runOnMainSync { screen?.finish() }
+            AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    private fun awaitUi(message: String, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + 105_000
+        do {
+            var ready = false
+            runOnMainSync { ready = condition() }
+            if (ready) return
+            SystemClock.sleep(250)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        error(message)
+    }
+
+    private fun views(root: View): List<View> {
+        val items = mutableListOf(root)
+        if (root is ViewGroup) for (i in 0 until root.childCount) items.addAll(views(root.getChildAt(i)))
+        return items
     }
 
     private suspend fun verifyDelegation() {

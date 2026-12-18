@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-real-gemma'
+        if: github.ref == 'refs/heads/verify/v12-full-chat-gemma'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-real-gemma'
+        if: github.ref == 'refs/heads/verify/v12-full-chat-gemma'
         timeout-minutes: 27
         shell: bash
         run: |
@@ -132,7 +132,8 @@ jobs:
             com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-real-gemma.txt
           run_status=$?
           set -e
-          adb logcat -d -s V12GemmaFixture:I
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-gemma-cases.txt
           test "$run_status" = 0
           grep -q "V12_ANDROID_REAL_GEMMA_PASS" /tmp/v12-real-gemma.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-real-gemma.txt
+          grep -q "V12_ANDROID_FULL_CHAT_PASS" /tmp/v12-gemma-cases.txt

@@ -15,7 +15,7 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
     private CompanionLook look;
     private ChatPalette palette;
     private LinearLayout body;
-    private TextView snapshot,probeResult;
+    private TextView snapshot,probeResult,exampleTitle,exampleQuery,exampleHint;
     private java.util.concurrent.atomic.AtomicBoolean activeProbe;
     static Intent launch(Context c){
         return new Intent(c,AgentReadinessActivity.class).putExtra(ProfileScope.EXTRA,ProfileScope.of(c).value);
@@ -40,13 +40,13 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
         useAgent.setText("Enable v12 chat preview");
         useAgent.setTextColor(palette.text);
         useAgent.setChecked(AgentAndroidChat.enabled(this));
-        useAgent.setOnCheckedChangeListener((control,allowed)->AgentAndroidChat.setEnabled(this,allowed));
+        useAgent.setOnCheckedChangeListener((control,allowed)->{AgentAndroidChat.setEnabled(this,allowed);refresh();});
         body.addView(useAgent);
         label("Applies to this profile’s voice, mini and full chat. Timers and screenshots require review; screenshots need an active floating chat. Turn off to return to the regular assistant.",14,palette.muted);
         button("Configure web search (SearXNG)",this::configureSearch);
-        label("Try a reviewed workflow",20,palette.accent);
-        label("Show my checklist, set a 2-minute timer, then open Wi-Fi settings.",15,palette.text);
-        label("A normal message can propose this plan but must ask before running it. Check each result in Task activity. A Settings launch request is not proof the panel appeared.",14,palette.muted);
+        exampleTitle=label("",20,palette.accent);
+        exampleQuery=label("",15,palette.text);
+        exampleHint=label("",14,palette.muted);
     }
     @Override protected void onResume(){super.onResume();refresh();}
     @Override protected void onStop(){if(activeProbe!=null)activeProbe.set(false);super.onStop();}
@@ -86,13 +86,21 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
         dialog.show();
     }
     private void refresh(){
+        boolean preview=AgentAndroidChat.enabled(this);
+        exampleTitle.setText(preview?"Try one reviewed action":"Try a reviewed workflow");
+        exampleQuery.setText(preview?"Start a 2-minute assistant timer.":"Show my checklist, set a 2-minute timer, then open Wi-Fi settings.");
+        exampleHint.setText(preview
+            ?"The preview asks before starting a timer. It doesn’t yet run multi-action plans or open Settings from a chat request."
+            :"Review the proposed steps first, then check the outcome in Task activity.");
         snapshot.setText("Gemma model: "+(GemmaModel.installed(this)?"imported (not tested here)":"not imported")+
             "\nFloating tools: "+(Settings.canDrawOverlays(this)?"overlay allowed":"overlay not allowed")+
             "\nOpenRouter key: "+(CloudKeyVault.has(this)?"saved (connection not tested here)":"not set")+
             "\nAutomatic cloud advice: "+(ProfileScope.prefs(this).getBoolean(CloudKeyVault.AUTOMATIC,false)?"enabled for eligible text":"off")+
             "\nSearXNG: "+(ProfileScope.prefs(this).contains(SearxPreview.ORIGIN)?"configured (not tested here)":"off")+
             "\nLast text model route: "+CompanionConsultation.lastRoute(this)+
-            "\nSupported workflow actions: checklist, assistant timer, media volume, and opening Wi-Fi, Bluetooth or Display settings.");
+            (preview
+                ?"\nPreview tools: battery, checklist, date and time, calculator, reviewed timer, and screenshot in an active floating chat. Optional web or cloud tools depend on setup."
+                :"\nRegular workflow actions: checklist, assistant timer, media volume, and opening Wi-Fi, Bluetooth or Display settings."));
     }
     private TextView label(String text,int size,int color){
         TextView v=new TextView(this);v.setText(text);v.setTextSize(size);v.setTextColor(color);
