@@ -157,6 +157,7 @@ class V12ToolInstrumentation : Instrumentation() {
     }
 
     private suspend fun verifyDelegation() {
+        check(ChatSpeech.plain("**Bold _voice_.** [Guide](https://example.org/a_(b))", 120) == "Bold voice. Guide")
         var parentCalls = 0
         val outcomes = mutableListOf<Boolean>()
         val tool = AgentMathSpecialist.tool({ true }, { outcomes.add(it) })

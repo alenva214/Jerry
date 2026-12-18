@@ -54,8 +54,10 @@ sh tests/run-workflow-tests.sh
 javac -cp "$out" -d "$out" app/src/main/java/com/jerry/pet/CompanionPrompts.java tests/CompanionPromptsTest.java
 java -cp "$out" com.jerry.pet.CompanionPromptsTest
 python3 tests/check-camera-ask.py
-javac -d "$out" app/src/main/java/com/jerry/pet/ChatSpeech.java tests/ChatSpeechTest.java
-java -cp "$out" com.jerry.pet.ChatSpeechTest
+curl -fsSL --retry 3 --retry-delay 2 https://repo.maven.apache.org/maven2/org/commonmark/commonmark/0.30.0/commonmark-0.30.0.jar -o "$out/commonmark.jar"
+printf '%s  %s\n' '090f0a758ac2f4f51aa86dff9dff0fdf7403666d0efd29f59886dc8e8b1eac53' "$out/commonmark.jar" | sha256sum -c -
+javac -cp "$out/commonmark.jar" -d "$out" app/src/main/java/com/jerry/pet/ChatSpeech.java tests/ChatSpeechTest.java
+java -cp "$out:$out/commonmark.jar" com.jerry.pet.ChatSpeechTest
 
 python3 tests/check-chat-palette.py
 python3 tests/check-v10-history.py
