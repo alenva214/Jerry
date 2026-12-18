@@ -14,6 +14,9 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import java.util.function.BooleanSupplier
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import com.google.adk.kt.agents.LlmAgent
 import com.google.adk.kt.agents.RunConfig
 import com.google.adk.kt.models.LlmRequest
@@ -45,6 +48,7 @@ class V12ToolInstrumentation : Instrumentation() {
                 verifyRealGemma()
                 verifyFullChatSurface()
                 verifyMiniChatSurface()
+                verifyCapturedAudioFixture()
                 message.putString("stream", "\nV12_ANDROID_REAL_GEMMA_PASS cloud_enabled=false entry=shared_runner\n")
                 finish(Activity.RESULT_OK, message)
                 return
@@ -192,6 +196,53 @@ class V12ToolInstrumentation : Instrumentation() {
             scope.stopService(Intent(scope, PetService::class.java))
             prefs.edit().putBoolean("reduced_motion", reduced).apply()
             AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    /** Real local ASR over synthetic PCM, then the actual post-decoder voice entry point. */
+    private fun verifyCapturedAudioFixture() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        check(scope.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+        val previous = AgentAndroidChat.enabled(scope)
+        val prefs = ProfileScope.prefs(scope)
+        val reduced = prefs.getBoolean("reduced_motion", false)
+        val fixture = File(scope.filesDir, "v12-test-voice.pcm")
+        check(fixture.length() in 16_000L..320_000L && fixture.length() % 2L == 0L)
+        val pcm = fixture.readBytes()
+        val source = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN)
+        val audio = FloatArray(pcm.size / 2) { source.short / 32768f }
+        val began = SystemClock.elapsedRealtime()
+        try {
+            val transcript = GemmaBrain.transcribe(scope, audio, audio.size)
+            check(!transcript.isNullOrBlank()) { "Gemma returned no transcript for synthetic speech" }
+            val decoded = SystemClock.elapsedRealtime()
+            awaitUi("Previous overlay did not stop") { PetService.active == null }
+            prefs.edit().putBoolean("reduced_motion", true).apply()
+            AgentAndroidChat.setEnabled(scope, true)
+            scope.startActivity(WakeJerryActivity.launch(scope).putExtra(WakeJerryActivity.EXTRA_LOOK, CompanionLook.FRIDAY.value))
+            awaitNode("Friday voice fixture overlay") { it.contentDescription?.toString()?.startsWith("Friday robot. Single tap to type.") == true }
+            var thread: String? = null
+            runOnMainSync {
+                check(MicSessionService.active == null)
+                thread = PetService.activeChatId()
+                requireNotNull(PetService.active).acceptDecodedVoice(transcript, null)
+            }
+            val id = requireNotNull(thread)
+            val battery = AgentActivitySummary.outcome("get_battery_level", true)
+            awaitUi("Decoded voice did not produce a saved answer") { ChatArchive.read(scope, id).size >= 2 }
+            val messages = ChatArchive.read(scope, id)
+            check(messages.size == 2 && messages[0].user && messages[0].text == transcript &&
+                !messages[1].user && messages[1].text.isNotBlank() && messages[1].activityFlags == battery) {
+                "Synthetic speech did not produce one verified voice battery tool result"
+            }
+            Log.i("V12GemmaFixture", "V12_ANDROID_AUDIO_FIXTURE_PASS asr_ms=${decoded - began} total_ms=${SystemClock.elapsedRealtime() - began} battery_verified=true microphone=false")
+        } finally {
+            scope.stopService(Intent(scope, PetService::class.java))
+            prefs.edit().putBoolean("reduced_motion", reduced).apply()
+            AgentAndroidChat.setEnabled(scope, previous)
+            pcm.fill(0)
+            audio.fill(0f)
+            fixture.delete()
         }
     }
 

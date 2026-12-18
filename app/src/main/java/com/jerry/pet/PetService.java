@@ -223,11 +223,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
                     if(!visible)return;
                     touch();state(IDLE_HINT);
                     if(code==MicSessionService.ERROR)hint(text);
-                    else if(text.isEmpty())hint("I didn’t catch that. Hold to talk or double-tap to lock.");
-                    else {
-                        nextArchiveTurn=data==null?null:data.getString("media_turn");
-                        handle(text);
-                    }
+                    else acceptDecodedVoice(text,data==null?null:data.getString("media_turn"));
                 }
             }
         };
@@ -237,6 +233,13 @@ public final class PetService extends Service implements ProfileScope.Owner {
             cancelPendingMic(token);
             sendWakeResult(bridge,false,"Android couldn’t open the microphone.");
         }
+    }
+    /** Receives the offline decoder output on the main thread, after microphone release. */
+    void acceptDecodedVoice(String text,String mediaTurn){
+        if(closed||!visible||overlayChat==null)return;
+        if(text==null||text.isEmpty()){hint("I didn’t catch that. Hold to talk or double-tap to lock.");return;}
+        nextArchiveTurn=mediaTurn;
+        handle(text);
     }
     private void unlockGesture(){if(mouse!=null)mouse.gesture.lock(false);}
     private void stopMic(){

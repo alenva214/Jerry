@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-mini-chat-gemma'
+        if: github.ref == 'refs/heads/verify/v12-voice-fixture'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-mini-chat-gemma'
+        if: github.ref == 'refs/heads/verify/v12-voice-fixture'
         timeout-minutes: 27
         shell: bash
         run: |
@@ -135,11 +135,18 @@ jobs:
           timeout 170 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T \
             "run-as com.jerry.pet sh -c 'mkdir -p files && cat > files/gemma-4-E2B-it.litertlm'" < "$model"
           test "$(adb shell run-as com.jerry.pet stat -c %s files/gemma-4-E2B-it.litertlm | tr -d '\r')" = 2588147712
+          # Generate a local synthetic fixture, not audio collected from a microphone.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg
+          espeak-ng -v en-us -s 138 -w /tmp/v12-synthetic.wav 'How much charge does this phone have left right now?'
+          ffmpeg -hide_banner -loglevel error -i /tmp/v12-synthetic.wav -ar 16000 -ac 1 -f s16le /tmp/v12-test-voice.pcm
+          timeout 25 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T \
+            "run-as com.jerry.pet sh -c 'cat > files/v12-test-voice.pcm'" < /tmp/v12-test-voice.pcm
           # Consent is seeded only in this disposable test device; no microphone grant.
           adb shell appops set com.jerry.pet SYSTEM_ALERT_WINDOW allow
           adb shell pm grant com.jerry.pet android.permission.POST_NOTIFICATIONS
           set +e
-          timeout 480 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e real_gemma 1 \
+          timeout 540 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e real_gemma 1 \
             com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-real-gemma.txt
           run_status=$?
           set -e
@@ -149,3 +156,4 @@ jobs:
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-real-gemma.txt
           grep -q "V12_ANDROID_FULL_CHAT_PASS" /tmp/v12-gemma-cases.txt
           grep -q "V12_ANDROID_MINI_CHAT_PASS" /tmp/v12-gemma-cases.txt
+          grep -q "V12_ANDROID_AUDIO_FIXTURE_PASS" /tmp/v12-gemma-cases.txt
