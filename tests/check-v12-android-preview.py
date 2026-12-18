@@ -8,7 +8,8 @@ for source in (full, orb):
     assert source.index("if(AgentAndroidChat.enabled(this))") < source.index("GraphMessageRouter.pick(raw")
     assert "AgentAndroidChat.reply(" in source
 assert "handle(text)" in orb and "handle(raw)" in orb
-assert "setOnCheckedChangeListener((control,allowed)->AgentAndroidChat.setEnabled(this,allowed))" in settings
+assert "setOnCheckedChangeListener((control,allowed)->" in settings and "AgentAndroidChat.setEnabled(this,allowed);" in settings
+assert "Try one reviewed action" in settings and "doesn’t yet run multi-action plans" in settings
 assert "getBoolean(KEY, false)" in k and "ProfileScope.pin(c)" in k
 assert "get_battery_level" in k and "read_checklist" in k and "args.isNotEmpty()" in k
 assert "reads >= 2" in k and "maxLlmCalls = 5" in k and "calls.add(id)" in k
