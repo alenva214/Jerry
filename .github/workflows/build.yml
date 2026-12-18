@@ -102,8 +102,16 @@ jobs:
           PY
           )
           adb shell input tap "$x" "$y"
-          adb shell uiautomator dump /sdcard/v12-chat.xml
-          adb pull /sdcard/v12-chat.xml /tmp/v12-chat.xml
+          # The window may be briefly unavailable while the tab changes.
+          for attempt in 1 2 3 4 5; do
+            adb shell rm -f /sdcard/v12-chat.xml
+            if adb shell uiautomator dump /sdcard/v12-chat.xml &&
+               adb pull /sdcard/v12-chat.xml /tmp/v12-chat.xml &&
+               grep -q 'What’s on your mind?' /tmp/v12-chat.xml; then
+              break
+            fi
+            sleep 2
+          done
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           nodes=ET.parse("/tmp/v12-chat.xml").findall(".//node")
