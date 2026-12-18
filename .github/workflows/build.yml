@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-full-chat-gemma' || github.ref == 'refs/heads/verify/v12-spoken-markdown'
+        if: github.ref == 'refs/heads/verify/v12-mini-chat-gemma'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-full-chat-gemma' || github.ref == 'refs/heads/verify/v12-spoken-markdown'
+        if: github.ref == 'refs/heads/verify/v12-mini-chat-gemma'
         timeout-minutes: 27
         shell: bash
         run: |
@@ -135,8 +135,11 @@ jobs:
           timeout 170 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell -T \
             "run-as com.jerry.pet sh -c 'mkdir -p files && cat > files/gemma-4-E2B-it.litertlm'" < "$model"
           test "$(adb shell run-as com.jerry.pet stat -c %s files/gemma-4-E2B-it.litertlm | tr -d '\r')" = 2588147712
+          # Consent is seeded only in this disposable test device; no microphone grant.
+          adb shell appops set com.jerry.pet SYSTEM_ALERT_WINDOW allow
+          adb shell pm grant com.jerry.pet android.permission.POST_NOTIFICATIONS
           set +e
-          timeout 350 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e real_gemma 1 \
+          timeout 480 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e real_gemma 1 \
             com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-real-gemma.txt
           run_status=$?
           set -e
@@ -145,3 +148,4 @@ jobs:
           grep -q "V12_ANDROID_REAL_GEMMA_PASS" /tmp/v12-real-gemma.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-real-gemma.txt
           grep -q "V12_ANDROID_FULL_CHAT_PASS" /tmp/v12-gemma-cases.txt
+          grep -q "V12_ANDROID_MINI_CHAT_PASS" /tmp/v12-gemma-cases.txt

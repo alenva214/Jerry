@@ -2,6 +2,10 @@ package com.jerry.pet
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
+import android.provider.Settings
+import android.view.accessibility.AccessibilityNodeInfo
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
@@ -40,6 +44,7 @@ class V12ToolInstrumentation : Instrumentation() {
             if (realGemma) {
                 verifyRealGemma()
                 verifyFullChatSurface()
+                verifyMiniChatSurface()
                 message.putString("stream", "\nV12_ANDROID_REAL_GEMMA_PASS cloud_enabled=false entry=shared_runner\n")
                 finish(Activity.RESULT_OK, message)
                 return
@@ -137,6 +142,72 @@ class V12ToolInstrumentation : Instrumentation() {
             runOnMainSync { screen?.finish() }
             AgentAndroidChat.setEnabled(scope, previous)
         }
+    }
+
+    /** Uses Friday's real overlay and accessible mini-chat controls on the test emulator. */
+    private fun verifyMiniChatSurface() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val prompt = "I poured one tenth of a litre and then two tenths more. What is the total in litres as a decimal?"
+        val started = SystemClock.elapsedRealtime()
+        check(Settings.canDrawOverlays(scope)) { "The test emulator must enable the overlay permission" }
+        val prefs = ProfileScope.prefs(scope)
+        val reduced = prefs.getBoolean("reduced_motion", false)
+        prefs.edit().putBoolean("reduced_motion", true).apply()
+        AgentAndroidChat.setEnabled(scope, true)
+        try {
+            val automation = uiAutomation
+            val info = requireNotNull(automation.serviceInfo)
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            automation.serviceInfo = info
+            scope.startActivity(WakeJerryActivity.launch(scope).putExtra(WakeJerryActivity.EXTRA_LOOK, CompanionLook.FRIDAY.value))
+            awaitNode("Friday robot") { it.contentDescription?.toString()?.startsWith("Friday robot. Single tap to type.") == true }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK).also { check(it) { "Could not open mini chat" } }
+            val field = awaitNode("mini-chat composer") { it.contentDescription?.toString() == "Message to Friday" && it.isEditable }
+            val text = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, prompt) }
+            check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text)) { "Mini-chat composer rejected text" }
+            check(awaitNode("mini-chat Send") { it.contentDescription?.toString() == "Send message to Friday" }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Mini-chat Send did not run" }
+            val show = "Thinking. Show activity summary"
+            val toggle = awaitNode("mini-chat Thinking") { it.contentDescription?.toString() == show }
+            check(toggle.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "Mini-chat Thinking did not expand" }
+            val miniReceipt = "Checked arithmetic with a local specialist"
+            awaitNode("verified mini-chat calculator receipt") { it.text?.toString() == miniReceipt }
+            var activeThread: String? = null
+            runOnMainSync { activeThread = PetService.activeChatId() }
+            val thread = requireNotNull(activeThread)
+            val entries = ChatArchive.read(scope, thread)
+            check(entries.size == 2 && entries[0].user && entries[0].text == prompt &&
+                !entries[1].user && entries[1].text.contains("0.3") &&
+                entries[1].activityFlags == AgentActivitySummary.mathOutcome(true)) { "Unexpected saved mini-chat turn" }
+            check(awaitNode("expand mini chat") { it.contentDescription?.toString() == "Open this conversation in full chat" }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("full-chat composer after handoff") {
+                it.className?.toString() == "android.widget.EditText" && it.isEditable &&
+                    it.contentDescription?.toString() != "Message to Friday"
+            }
+            awaitNode("same saved reply in full chat") { it.text?.toString()?.contains("0.3") == true }
+            Log.i("V12GemmaFixture", "V12_ANDROID_MINI_CHAT_PASS saved_messages=${entries.size} shared_thread=true latency_ms=${SystemClock.elapsedRealtime() - started}")
+        } finally {
+            scope.stopService(Intent(scope, PetService::class.java))
+            prefs.edit().putBoolean("reduced_motion", reduced).apply()
+            AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    private fun awaitNode(label: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+        val deadline = SystemClock.elapsedRealtime() + 90_000
+        do {
+            val roots = uiAutomation.windows.mapNotNull { it.root }
+            val queue = ArrayDeque(roots)
+            while (queue.isNotEmpty()) {
+                val node = queue.removeFirst()
+                if (node.isVisibleToUser && match(node)) return node
+                for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+            }
+            SystemClock.sleep(250)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        error("Timed out waiting for $label")
     }
 
     private fun awaitUi(message: String, condition: () -> Boolean) {
