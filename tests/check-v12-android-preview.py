@@ -80,6 +80,10 @@ print("v12 web outcome: transport/schema failure differs from a valid empty resp
 
 assert 'val deviceTime = tool("read_device_datetime"' in k
 assert 'listOfNotNull(battery, checklist, deviceTime,' in k
+volume = k.split('val mediaVolume = tool("read_media_volume"', 1)[1].split('val checklist', 1)[0]
+assert 'AudioManager.STREAM_MUSIC' in volume and 'getStreamVolume' in volume and 'isStreamMute' in volume
+assert 'setStreamVolume' not in volume and 'adjustStreamVolume' not in volume
+assert 'deviceTime, math, mediaVolume, timer' in k
 assert "AgentDeviceClock.read(java.time.Clock.systemDefaultZone())" in k
 print("v12 clock: typed no-argument device read using shared agent and tool gate")
 math = Path("app/src/main/kotlin/com/jerry/pet/AgentMathSpecialist.kt").read_text()

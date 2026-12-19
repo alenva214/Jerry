@@ -88,12 +88,22 @@ class V12ToolInstrumentation : Instrumentation() {
         AgentAndroidChat.setEnabled(scope, true)
         try {
             val mathFlag = AgentActivitySummary.mathOutcome(true)
+            val audio = requireNotNull(scope.getSystemService(android.media.AudioManager::class.java))
+            val music = android.media.AudioManager.STREAM_MUSIC
+            val beforeLevel = audio.getStreamVolume(music)
+            val wasMuted = audio.isStreamMute(music)
+            val min = audio.getStreamMinVolume(music)
+            val max = audio.getStreamMaxVolume(music)
+            check(max > min && beforeLevel in min..max)
+            val expectedPercent = kotlin.math.floor(0.5 + 100.0 * (beforeLevel - min) / (max - min)).toInt()
+            val volumeFlag = AgentActivitySummary.outcome("read_media_volume", true)
             val cases = listOf(
                 Triple("greeting", "Hello! Please greet me in one short sentence.", 0),
                 Triple("battery", "How much charge does this phone have left right now?", AgentActivitySummary.outcome("get_battery_level", true)),
                 Triple("discussion_only", "What is a decimal calculator for? Explain without working anything out.", 0),
                 Triple("exact_decimals", "What is 0.142857 plus 0.019843? Give the exact decimal.", mathFlag),
-                Triple("paraphrase", "I poured one tenth of a litre and then two tenths more. What is the total in litres as a decimal?", mathFlag)
+                Triple("paraphrase", "I poured one tenth of a litre and then two tenths more. What is the total in litres as a decimal?", mathFlag),
+                Triple("media_volume", "What is the media volume on this phone right now? Report it as a percentage without changing it.", volumeFlag)
             )
             val expected = mapOf("exact_decimals" to "0.1627", "paraphrase" to "0.3")
             val failed = mutableListOf<String>()
@@ -103,7 +113,10 @@ class V12ToolInstrumentation : Instrumentation() {
                 val reply = AgentAndroidChat.reply(scope, prompt, history, BooleanSupplier { true }, null, null, null)
                 val elapsed = SystemClock.elapsedRealtime() - start
                 val selected = reply.activityFlags == expectedFlags && ((reply.proposedCalls > 0) == (expectedFlags != 0))
-                val answerOk = reply.answer.isNotBlank() && (expected[id]?.let { reply.answer.contains(it) } ?: true)
+                val answerOk = reply.answer.isNotBlank() && (expected[id]?.let { reply.answer.contains(it) } ?: true) &&
+                    (id != "media_volume" || (reply.proposedCalls == 1 &&
+                        Regex("""\b${expectedPercent}\s*(?:%|percent\b)""", RegexOption.IGNORE_CASE).containsMatchIn(reply.answer) &&
+                        audio.getStreamVolume(music) == beforeLevel && audio.isStreamMute(music) == wasMuted))
                 Log.i("V12GemmaFixture", "$id: calls=${reply.proposedCalls}, flags=${reply.activityFlags}, expected=$expectedFlags, latency_ms=$elapsed, answer_ok=$answerOk")
                 if (!selected || !answerOk) failed.add(id)
             }

@@ -16,6 +16,12 @@ public final class AgentActivitySummaryTest {
             ||!AgentActivitySummary.text(noTimer).equals("No timer was started")
             ||noTimer==AgentActivitySummary.outcome("start_assistant_timer",true))
             throw new AssertionError("Timer review without execution must be a distinct outcome");
+        for(boolean ok:new boolean[]{true,false}){
+            int flag=AgentActivitySummary.outcome("read_media_volume",ok);
+            if(flag==0||AgentActivitySummary.flags(flag)!=flag||
+                !AgentActivitySummary.text(flag).equals(ok?"Read media volume":"Couldn’t read media volume"))
+                throw new AssertionError("Media volume must have a distinct sanitized receipt");
+        }
         System.out.println("Agent summary flags and redaction passed");
     }
 }

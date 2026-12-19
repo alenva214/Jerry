@@ -2,14 +2,15 @@ package com.jerry.pet;
 
 /** Stores only app-defined action/outcome flags, never model text or tool arguments. */
 final class AgentActivitySummary {
-    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536, TIMER_NOT_STARTED=131072;
+    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536, TIMER_NOT_STARTED=131072, MEDIA_VOLUME_OK=262144, MEDIA_VOLUME_FAILED=524288;
     private AgentActivitySummary(){}
-    static int flags(int value){return value & 262143;}
+    static int flags(int value){return value & 1048575;}
     static int outcome(String registeredTool,boolean verified){
         if("get_battery_level".equals(registeredTool))return verified?BATTERY_OK:BATTERY_FAILED;
         if("read_checklist".equals(registeredTool))return verified?CHECKLIST_OK:CHECKLIST_FAILED;
         if("start_assistant_timer".equals(registeredTool))return verified?TIMER_OK:TIMER_NOT_VERIFIED;
         if("read_device_datetime".equals(registeredTool))return verified?CLOCK_OK:CLOCK_FAILED;
+        if("read_media_volume".equals(registeredTool))return verified?MEDIA_VOLUME_OK:MEDIA_VOLUME_FAILED;
         return 0;
     }
     static int timerNotStarted(){return TIMER_NOT_STARTED;}
@@ -41,6 +42,8 @@ final class AgentActivitySummary {
         append(out,value,CLOCK_FAILED,"Couldn’t read device date and time");
         append(out,value,MATH_OK,"Checked arithmetic with a local specialist");
         append(out,value,MATH_FAILED,"Local specialist couldn’t calculate");
+        append(out,value,MEDIA_VOLUME_OK,"Read media volume");
+        append(out,value,MEDIA_VOLUME_FAILED,"Couldn’t read media volume");
         return out.toString();
     }
     private static void append(StringBuilder out,int value,int mask,String label){
