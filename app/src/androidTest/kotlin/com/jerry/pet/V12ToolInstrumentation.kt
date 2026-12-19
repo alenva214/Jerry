@@ -38,19 +38,22 @@ class V12ToolInstrumentation : Instrumentation() {
     private var realGemma = false
     private var timerReview = false
     private var screenDecline = false
+    private var screenApprove = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         realGemma = arguments?.getString("real_gemma") == "1"
         timerReview = arguments?.getString("timer_review") == "1"
         screenDecline = arguments?.getString("screen_decline") == "1"
+        screenApprove = arguments?.getString("screen_approve") == "1"
         start()
     }
     override fun onStart() {
         val message = Bundle()
         try {
-            if (screenDecline) {
-                verifyScreenDecline()
-                message.putString("stream", "\nV12_ANDROID_SCREEN_DECLINE_COMPLETE\n")
+            if (screenDecline || screenApprove) {
+                verifyScreenReview(screenApprove)
+                val outcome = if (screenApprove) "APPROVE" else "DECLINE"
+                message.putString("stream", "\nV12_ANDROID_SCREEN_${outcome}_COMPLETE\n")
                 finish(Activity.RESULT_OK, message)
                 return
             }
@@ -320,8 +323,8 @@ class V12ToolInstrumentation : Instrumentation() {
         }
     }
 
-    /** A denied Android dialog is not a frame, attachment, or successful tool result. */
-    private fun verifyScreenDecline() {
+    /** Exercise native Android consent on the disposable emulator, not a token or frame mock. */
+    private fun verifyScreenReview(approve: Boolean) {
         val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
         val previous = AgentAndroidChat.enabled(scope)
         val prefs = ProfileScope.prefs(scope)
@@ -351,24 +354,76 @@ class V12ToolInstrumentation : Instrumentation() {
             check(composer.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
             check(awaitNode("screenshot mini-chat Send") { it.contentDescription?.toString() == "Send message to Friday" }
                 .performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            // Cancel from Android System UI, never grant screen capture or call its result callback.
+            val system = "com.android.systemui"
             val cancel = awaitNode("Android system capture Cancel") {
-                it.packageName?.toString() == "com.android.systemui" && it.isClickable &&
+                it.packageName?.toString() == system && it.isClickable &&
                     it.text?.toString()?.equals("Cancel", ignoreCase = true) == true
             }
-            check(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            awaitUi("Declined capture did not save a reply") { ChatArchive.read(scope, id).size >= 2 }
+            runOnMainSync {
+                check(ImageHold.version(scope) == before && !ImageHold.hasImage(scope))
+                check(ChatArchive.read(scope, id).single().user) { "Receipt appeared before native permission" }
+            }
+            if (approve) {
+                // The emulator has no accounts or user data. Use the explicit whole-display
+                // option to avoid the system's recent-app chooser and capture only test content.
+                val picker = awaitNode("Android screen-sharing scope picker") {
+                    it.packageName?.toString() == system && it.className?.toString() == "android.widget.Spinner"
+                }
+                check(picker.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                val entire = awaitNode("Android entire screen option") {
+                    it.packageName?.toString() == system && it.text?.toString() in setOf("Entire screen", "Share entire screen")
+                }
+                val row = if (entire.isClickable) entire else requireNotNull(entire.parent)
+                check(row.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                check(awaitNode("Android start sharing") {
+                    it.packageName?.toString() == system && it.isClickable &&
+                        it.text?.toString() in setOf("Start now", "Share", "Start sharing")
+                }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitNode("Friday screenshot editor") {
+                    it.packageName?.toString() == scope.packageName &&
+                        it.contentDescription?.toString() == "Screenshot drawing area"
+                }
+            } else {
+                check(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            val expected = if (approve) AgentScreenRequest.Outcome.CAPTURED else AgentScreenRequest.Outcome.CANCELLED
+            awaitUi("Capture review did not save a reply") { ChatArchive.read(scope, id).size >= 2 }
             val saved = ChatArchive.read(scope, id)
             check(saved.size == 2 && saved[0].user && saved[0].text == prompt && !saved[1].user &&
-                saved[1].text == AgentScreenRequest.receipt(AgentScreenRequest.Outcome.CANCELLED) &&
-                saved[1].activityFlags == AgentActivitySummary.screenOutcome("CANCELLED") &&
-                saved.all { it.turn == null }) { "Denial did not produce exactly one safe receipt without attachments" }
+                saved[1].text == AgentScreenRequest.receipt(expected) &&
+                saved[1].activityFlags == AgentActivitySummary.screenOutcome(expected.name) &&
+                saved.all { it.turn == null }) { "Unexpected capture receipt or implicit archive attachment" }
             runOnMainSync {
                 check(id == PetService.activeChatId() && ImageHold.version(scope) == before && !ImageHold.hasImage(scope)) {
-                    "Decline modified the session or the active image"
+                    "Capture review changed the session or attached an image before user choice"
                 }
             }
-            Log.i("V12GemmaFixture", "V12_ANDROID_SCREEN_DECLINE_PASS attachment=false active_image=false duration_ms=${SystemClock.elapsedRealtime() - started}")
+            if (approve) {
+                // The bottom editor actions can be below the small floating viewport.
+                repeat(4) {
+                    val editor = awaitNode("floating screenshot editor viewport") {
+                        it.packageName?.toString() == scope.packageName &&
+                            it.className?.toString() == "android.widget.ScrollView"
+                    }
+                    if (editor.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) SystemClock.sleep(300)
+                }
+                check(awaitNode("keep screenshot in the current floating chat") {
+                    it.packageName?.toString() == scope.packageName && it.text?.toString() == "Use in floating chat" && it.isClickable
+                }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                awaitUi("Editor did not attach the frame locally") { ImageHold.hasImage(scope) }
+                runOnMainSync {
+                    val image = requireNotNull(ImageHold.snapshot(scope))
+                    try {
+                        check(image.width > 1 && image.height > 1 && id == PetService.activeChatId())
+                        val other = ProfileScope.pin(targetContext, CompanionLook.JARVIS)
+                        check(!ImageHold.hasImage(other)) { "Friday capture leaked across profiles" }
+                    } finally { image.recycle() }
+                }
+                check(ChatArchive.read(scope, id).all { it.turn == null })
+                Log.i("V12GemmaFixture", "V12_ANDROID_SCREEN_APPROVE_PASS frame=true editor=true local_only=true duration_ms=${SystemClock.elapsedRealtime() - started}")
+            } else {
+                Log.i("V12GemmaFixture", "V12_ANDROID_SCREEN_DECLINE_PASS attachment=false active_image=false duration_ms=${SystemClock.elapsedRealtime() - started}")
+            }
         } finally {
             scope.stopService(Intent(scope, PetService::class.java))
             prefs.edit().putBoolean("reduced_motion", reduced).apply()

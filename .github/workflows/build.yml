@@ -25,11 +25,11 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-screen-decline'
+        if: github.ref == 'refs/heads/verify/v12-screen-approve'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-screen-decline'
-        timeout-minutes: 31
+        if: github.ref == 'refs/heads/verify/v12-screen-approve'
+        timeout-minutes: 35
         shell: bash
         run: |
           set -euxo pipefail
@@ -180,3 +180,15 @@ jobs:
           grep -q "V12_ANDROID_SCREEN_DECLINE_COMPLETE" /tmp/v12-screen-decline.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-screen-decline.txt
           grep -q "V12_ANDROID_SCREEN_DECLINE_PASS" /tmp/v12-screen-cases.txt
+          # Capture is approved via visible System UI on this disposable emulator only.
+          adb shell am force-stop com.jerry.pet
+          set +e
+          timeout 220 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e screen_approve 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-screen-approve.txt
+          screen_approve_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-screen-approve-cases.txt
+          test "$screen_approve_status" = 0
+          grep -q "V12_ANDROID_SCREEN_APPROVE_COMPLETE" /tmp/v12-screen-approve.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-screen-approve.txt
+          grep -q "V12_ANDROID_SCREEN_APPROVE_PASS" /tmp/v12-screen-approve-cases.txt
