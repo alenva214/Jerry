@@ -157,4 +157,14 @@ jobs:
           grep -q "V12_ANDROID_FULL_CHAT_PASS" /tmp/v12-gemma-cases.txt
           grep -q "V12_ANDROID_MINI_CHAT_PASS" /tmp/v12-gemma-cases.txt
           grep -q "V12_ANDROID_AUDIO_FIXTURE_PASS" /tmp/v12-gemma-cases.txt
-          grep -q "V12_ANDROID_TIMER_REVIEW_PASS" /tmp/v12-gemma-cases.txt
+          # Fresh app process; retain the verified model, but no previous Activity instances.
+          adb shell am force-stop com.jerry.pet
+          set +e
+          timeout 330 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e timer_review 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-timer-review.txt
+          timer_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-timer-cases.txt
+          test "$timer_status" = 0
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-timer-review.txt
+          grep -q "V12_ANDROID_TIMER_REVIEW_PASS" /tmp/v12-timer-cases.txt
