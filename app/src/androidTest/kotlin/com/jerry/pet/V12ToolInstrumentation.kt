@@ -331,7 +331,8 @@ class V12ToolInstrumentation : Instrumentation() {
         val reduced = prefs.getBoolean("reduced_motion", false)
         val automation = uiAutomation
         val info = requireNotNull(automation.serviceInfo)
-        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+            AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
         automation.serviceInfo = info
         val started = SystemClock.elapsedRealtime()
         val prompt = "Please take a screenshot of my screen now."
@@ -375,10 +376,19 @@ class V12ToolInstrumentation : Instrumentation() {
                 }
                 val row = if (entire.isClickable) entire else requireNotNull(entire.parent)
                 check(row.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                check(awaitNode("Android start sharing") {
-                    it.packageName?.toString() == system && it.isClickable &&
-                        it.text?.toString() in setOf("Start now", "Share", "Start sharing")
-                }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+                // On Android 15 the platform's positive action is "Start" (android:id/button1).
+                val startSharing = try {
+                    awaitNode("Android start sharing", timeoutMs = 8_000) {
+                        it.packageName?.toString() == system && it.isClickable && it.isEnabled &&
+                            it.viewIdResourceName == "android:id/button1" &&
+                            it.text?.toString() in setOf("Start", "Start now", "Share", "Start sharing")
+                    }
+                } catch (failure: IllegalStateException) {
+                    logScreenReviewControls(system)
+                    throw failure
+                }
+                logScreenReviewControls(system)
+                check(startSharing.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 awaitNode("Friday screenshot editor") {
                     it.packageName?.toString() == scope.packageName &&
                         it.contentDescription?.toString() == "Screenshot drawing area"
@@ -431,8 +441,27 @@ class V12ToolInstrumentation : Instrumentation() {
         }
     }
 
-    private fun awaitNode(label: String, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
-        val deadline = SystemClock.elapsedRealtime() + 90_000
+    /** Diagnostics limited to IDs and enumerated System UI labels on the test device. */
+    private fun logScreenReviewControls(systemPackage: String) {
+        val labels = setOf("Start", "Start now", "Share", "Start sharing", "Cancel", "Entire screen",
+            "A single app", "Share entire screen")
+        val queue = ArrayDeque(uiAutomation.windows.mapNotNull { it.root })
+        val seen = mutableListOf<String>()
+        var scanned = 0
+        while (queue.isNotEmpty() && scanned++ < 256 && seen.size < 20) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser && node.packageName?.toString() == systemPackage &&
+                (node.isClickable || node.text?.toString() in labels)) {
+                val label = node.text?.toString()?.takeIf { it in labels } ?: "(other)"
+                seen.add("${node.className}/${node.viewIdResourceName}/$label/enabled=${node.isEnabled}")
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        }
+        Log.i("V12GemmaFixture", "V12_SCREEN_SYSTEM_CONTROLS " + seen.joinToString(" | "))
+    }
+
+    private fun awaitNode(label: String, timeoutMs: Long = 90_000, match: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
         do {
             val roots = uiAutomation.windows.mapNotNull { it.root }
             val queue = ArrayDeque(roots)
