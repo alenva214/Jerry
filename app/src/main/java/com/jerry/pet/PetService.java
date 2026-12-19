@@ -1136,7 +1136,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
             try{
                 AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(scope,question,earlier,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!isGuideLocked(),
-                    request->AgentActionReview.timer(this,ui,true,request,()->visible&&!closed&&
+                    request->AgentActionReview.action(this,ui,true,request,()->visible&&!closed&&
                         Objects.equals(chatId,overlayChat)&&!isGuideLocked()&&AgentAndroidChat.enabled(scope)),
                     request->ui.post(()->PetService.requestAgentScreen(scope,chatId,request)),
                     textOnly?new AgentCloudGate(this,ui,true,()->Objects.equals(chatId,overlayChat)):null):null;

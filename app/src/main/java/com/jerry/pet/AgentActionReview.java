@@ -14,7 +14,12 @@ final class AgentActionReview {
         KeyguardManager manager=c.getSystemService(KeyguardManager.class);
         return manager!=null&&!manager.isKeyguardLocked();
     }
-    static void timer(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live){
+    static void action(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live){
+        if(request.mediaPercent>=0){
+            show(c,main,floating,request,live,"Change media volume?",
+                "Set media volume to "+request.mediaPercent+"% on the current audio output (nearest available step)?","Set volume");
+            return;
+        }
         show(c,main,floating,request,live,"Start an assistant timer?",
             "Start a local countdown for "+request.minutes+(request.minutes==1?" minute?":" minutes?"),"Start timer");
     }

@@ -37,11 +37,13 @@ import kotlinx.coroutines.withTimeout
 class V12ToolInstrumentation : Instrumentation() {
     private var realGemma = false
     private var timerReview = false
+    private var volumeReview = false
     private var screenDecline = false
     private var screenApprove = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         realGemma = arguments?.getString("real_gemma") == "1"
+        volumeReview = arguments?.getString("volume_review") == "1"
         timerReview = arguments?.getString("timer_review") == "1"
         screenDecline = arguments?.getString("screen_decline") == "1"
         screenApprove = arguments?.getString("screen_approve") == "1"
@@ -50,6 +52,12 @@ class V12ToolInstrumentation : Instrumentation() {
     override fun onStart() {
         val message = Bundle()
         try {
+            if (volumeReview) {
+                verifyVolumeReview()
+                message.putString("stream", "\nV12_ANDROID_VOLUME_REVIEW_COMPLETE\n")
+                finish(Activity.RESULT_OK, message)
+                return
+            }
             if (screenDecline || screenApprove) {
                 verifyScreenReview(screenApprove)
                 val outcome = if (screenApprove) "APPROVE" else "DECLINE"
@@ -332,6 +340,66 @@ class V12ToolInstrumentation : Instrumentation() {
             Log.i("V12GemmaFixture", "V12_ANDROID_TIMER_REVIEW_PASS decline=0 approved=1 preserved_deadline=true duration_ms=${SystemClock.elapsedRealtime() - started}")
         } finally {
             TimerBell.cancel(scope, "Workflow")
+            AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    /** Use the actual chat UI and read the disposable emulator's audio index after each choice. */
+    private fun verifyVolumeReview() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val audio = requireNotNull(scope.getSystemService(android.media.AudioManager::class.java))
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        val min = audio.getStreamMinVolume(stream)
+        val max = audio.getStreamMaxVolume(stream)
+        val before = audio.getStreamVolume(stream)
+        check(max > min && before in min..max && !audio.isVolumeFixed && !audio.isStreamMute(stream))
+        val percent = if (WorkflowVolume.index(min, max, 25) != before) 25 else 75
+        val target = WorkflowVolume.index(min, max, percent)
+        check(target != before && target > min)
+        val prompt = "Set this phone’s media volume to $percent%."
+        val automation = uiAutomation
+        val services = requireNotNull(automation.serviceInfo)
+        services.flags = services.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = services
+        val started = SystemClock.elapsedRealtime()
+        AgentAndroidChat.setEnabled(scope, true)
+        fun turn(approve: Boolean, expected: String, flags: Int) {
+            val id = ChatArchive.create(scope, false)
+            scope.startActivity(ChatActivity.launch(scope, id))
+            awaitNode("new volume review chat") { it.text?.toString() == "What’s on your mind?" }
+            val composer = awaitNode("volume review composer") {
+                it.className?.toString() == "android.widget.EditText" && it.isEditable
+            }
+            val input = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, prompt) }
+            check(composer.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+            check(awaitNode("volume review Send") { it.contentDescription?.toString() == "Send message" && it.isEnabled }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("volume review title") { it.text?.toString() == "Change media volume?" }
+            awaitNode("exact requested volume") {
+                it.text?.toString() == "Set media volume to $percent% on the current audio output (nearest available step)?"
+            }
+            check(audio.getStreamVolume(stream) == before && !audio.isStreamMute(stream)) {
+                "Media volume changed without approval"
+            }
+            val button = if (approve) "Set volume" else "Cancel"
+            check(awaitNode("volume review decision") {
+                it.text?.toString()?.equals(button, ignoreCase = true) == true && it.isClickable
+            }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("media volume receipt") { it.text?.toString() == expected }
+            val saved = ChatArchive.read(scope, id)
+            check(saved.size == 2 && saved[0].user && saved[0].text == prompt && !saved[1].user &&
+                saved[1].text == expected && saved[1].activityFlags == flags)
+        }
+        try {
+            turn(false, "No media volume change was applied.", AgentActivitySummary.volumeNotApplied())
+            check(audio.getStreamVolume(stream) == before)
+            turn(true, "Verified media volume: ${WorkflowVolume.percent(min, max, target)}% (nearest available device step).",
+                AgentActivitySummary.outcome("set_media_volume", true))
+            check(audio.getStreamVolume(stream) == target && !audio.isStreamMute(stream))
+            Log.i("V12GemmaFixture", "V12_ANDROID_VOLUME_REVIEW_PASS no_change_on_decline=true verified_change_on_approval=true duration_ms=${SystemClock.elapsedRealtime() - started}")
+        } finally {
+            if (audio.getStreamVolume(stream) != before) audio.setStreamVolume(stream, before, 0)
             AgentAndroidChat.setEnabled(scope, previous)
         }
     }

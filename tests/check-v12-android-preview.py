@@ -44,7 +44,7 @@ review = (j / "AgentActionReview.java").read_text()
 assert 'name = "start_assistant_timer"' in k
 assert 'approval.consume(SystemClock.elapsedRealtime())' in k and 'actionOffered.compareAndSet(false, true)' in k
 assert k.index('approval.consume(SystemClock.elapsedRealtime())') < k.index('WorkflowAndroid.setTimer')
-assert 'request->AgentActionReview.timer' in full and 'request->AgentActionReview.timer' in orb
+assert 'request->AgentActionReview.action' in full and 'request->AgentActionReview.action' in orb
 assert 'setPositiveButton(confirm' in review and 'setOnDismissListener(d->request.decline())' in review
 assert 'actionReview?' in full and 'false,false);' in full
 print("v12 reviewed timer: one typed proposal, foreground confirmation, no regenerate action")
@@ -84,6 +84,10 @@ volume = k.split('val mediaVolume = tool("read_media_volume"', 1)[1].split('val 
 assert 'AudioManager.STREAM_MUSIC' in volume and 'getStreamVolume' in volume and 'isStreamMute' in volume
 assert 'setStreamVolume' not in volume and 'adjustStreamVolume' not in volume
 assert 'deviceTime, math, mediaVolume, timer' in k
+change = k.split('val changeVolume = object', 1)[1].split('val screenshot', 1)[0]
+assert 'AgentActionApproval.volumePercent(args)' in change and 'actionOffered.compareAndSet(false, true)' in change
+assert change.index('approval.consume(') < change.index('WorkflowAndroid.setVolume')
+assert 'changeVolume.takeIf { review != null }' in k
 assert "AgentDeviceClock.read(java.time.Clock.systemDefaultZone())" in k
 print("v12 clock: typed no-argument device read using shared agent and tool gate")
 math = Path("app/src/main/kotlin/com/jerry/pet/AgentMathSpecialist.kt").read_text()

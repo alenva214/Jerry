@@ -89,7 +89,8 @@ final class WorkflowAndroid {
             return attempted?UNVERIFIED:FAILED;
         }
     }
-    private static BoundedWorkflow.Status setVolume(Context c,int requested,BooleanSupplier live,Consumer<String> detail){
+    static BoundedWorkflow.Status setVolume(Context c,int requested,BooleanSupplier live,Consumer<String> detail){
+        if(requested<0||requested>100)return FAILED;
         boolean attempted=false;
         try{
             android.media.AudioManager audio=c.getSystemService(android.media.AudioManager.class);

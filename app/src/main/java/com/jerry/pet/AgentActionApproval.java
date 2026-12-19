@@ -3,13 +3,26 @@ package com.jerry.pet;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** In-memory, expiring approval tied to one specifically displayed duration. */
+/** In-memory, expiring approval tied to one specifically displayed action. */
 final class AgentActionApproval {
     private static final int PENDING=0, APPROVED=1, DENIED=2, USED=3;
     private final AtomicInteger state=new AtomicInteger(PENDING);
     final int minutes;
+    final int mediaPercent;
     final long until;
-    AgentActionApproval(int minutes,long until){this.minutes=minutes;this.until=until;}
+    AgentActionApproval(int minutes,long until){this(minutes,-1,until);}
+    private AgentActionApproval(int minutes,int percent,long until){
+        this.minutes=minutes;this.mediaPercent=percent;this.until=until;
+    }
+    static AgentActionApproval mediaVolume(int percent,long until){
+        if(percent<0||percent>100)throw new IllegalArgumentException("Invalid volume percent");
+        return new AgentActionApproval(0,percent,until);
+    }
+    static int volumePercent(Map<String,?> args){
+        if(args.size()!=1||!(args.get("percent") instanceof Number))return -1;
+        double n=((Number)args.get("percent")).doubleValue();
+        return n>=0&&n<=100&&n==Math.rint(n)?(int)n:-1;
+    }
     static int timerMinutes(Map<String,?> args){
         if(args.size()!=1||!(args.get("minutes") instanceof Number))return 0;
         double n=((Number)args.get("minutes")).doubleValue();

@@ -10,6 +10,13 @@ public final class AgentActionApprovalTest {
         check(AgentActionApproval.timerMinutes(Map.of("minutes",Double.POSITIVE_INFINITY))==0);
         check(AgentActionApproval.timerMinutes(Map.of("minutes",121))==0);
         check(AgentActionApproval.timerMinutes(Map.of("minutes",4,"other",true))==0);
+        check(AgentActionApproval.volumePercent(Map.of("percent",0))==0);
+        check(AgentActionApproval.volumePercent(Map.of("percent",100.0))==100);
+        for(Map<String,?> invalid:java.util.List.<Map<String,?>>of(Map.of(),Map.of("percent",-1),Map.of("percent",101),
+            Map.of("percent",12.5),Map.of("percent","50"),Map.of("minutes",25),Map.of("percent",25,"other",true)))
+            check(AgentActionApproval.volumePercent(invalid)==-1);
+        AgentActionApproval volume=AgentActionApproval.mediaVolume(25,200);
+        check(volume.mediaPercent==25&&volume.minutes==0&&volume.approve(100)&&volume.consume(101)&&!volume.consume(102));
         AgentActionApproval yes=new AgentActionApproval(4,200);
         check(!yes.consume(100)&&yes.pending(100)&&yes.approve(100)&&!yes.approve(100));
         yes.decline(); // Dismiss after positive button is not a second choice.
