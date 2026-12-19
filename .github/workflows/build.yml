@@ -25,11 +25,11 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-timer-review'
+        if: github.ref == 'refs/heads/verify/v12-screen-decline'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-timer-review'
-        timeout-minutes: 27
+        if: github.ref == 'refs/heads/verify/v12-screen-decline'
+        timeout-minutes: 31
         shell: bash
         run: |
           set -euxo pipefail
@@ -168,3 +168,15 @@ jobs:
           test "$timer_status" = 0
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-timer-review.txt
           grep -q "V12_ANDROID_TIMER_REVIEW_PASS" /tmp/v12-timer-cases.txt
+          # Independent screenshot denial check with no screen pixels captured.
+          adb shell am force-stop com.jerry.pet
+          set +e
+          timeout 180 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e screen_decline 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-screen-decline.txt
+          screen_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-screen-cases.txt
+          test "$screen_status" = 0
+          grep -q "V12_ANDROID_SCREEN_DECLINE_COMPLETE" /tmp/v12-screen-decline.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-screen-decline.txt
+          grep -q "V12_ANDROID_SCREEN_DECLINE_PASS" /tmp/v12-screen-cases.txt

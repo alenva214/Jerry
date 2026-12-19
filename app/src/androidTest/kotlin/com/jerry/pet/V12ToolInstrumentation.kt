@@ -37,15 +37,23 @@ import kotlinx.coroutines.withTimeout
 class V12ToolInstrumentation : Instrumentation() {
     private var realGemma = false
     private var timerReview = false
+    private var screenDecline = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         realGemma = arguments?.getString("real_gemma") == "1"
         timerReview = arguments?.getString("timer_review") == "1"
+        screenDecline = arguments?.getString("screen_decline") == "1"
         start()
     }
     override fun onStart() {
         val message = Bundle()
         try {
+            if (screenDecline) {
+                verifyScreenDecline()
+                message.putString("stream", "\nV12_ANDROID_SCREEN_DECLINE_COMPLETE\n")
+                finish(Activity.RESULT_OK, message)
+                return
+            }
             if (timerReview) {
                 verifyTimerReview()
                 message.putString("stream", "\nV12_ANDROID_TIMER_REVIEW_COMPLETE\n")
@@ -308,6 +316,62 @@ class V12ToolInstrumentation : Instrumentation() {
             Log.i("V12GemmaFixture", "V12_ANDROID_TIMER_REVIEW_PASS decline=0 approved=1 preserved_deadline=true duration_ms=${SystemClock.elapsedRealtime() - started}")
         } finally {
             TimerBell.cancel(scope, "Workflow")
+            AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    /** A denied Android dialog is not a frame, attachment, or successful tool result. */
+    private fun verifyScreenDecline() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val prefs = ProfileScope.prefs(scope)
+        val reduced = prefs.getBoolean("reduced_motion", false)
+        val automation = uiAutomation
+        val info = requireNotNull(automation.serviceInfo)
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = info
+        val started = SystemClock.elapsedRealtime()
+        val prompt = "Please take a screenshot of my screen now."
+        try {
+            prefs.edit().putBoolean("reduced_motion", true).apply()
+            AgentAndroidChat.setEnabled(scope, true)
+            scope.startActivity(WakeJerryActivity.launch(scope).putExtra(WakeJerryActivity.EXTRA_LOOK, CompanionLook.FRIDAY.value))
+            check(awaitNode("Friday screenshot fixture") { it.contentDescription?.toString()?.startsWith("Friday robot. Single tap to type.") == true }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            val composer = awaitNode("screenshot mini-chat composer") { it.contentDescription?.toString() == "Message to Friday" && it.isEditable }
+            var thread: String? = null
+            var before = 0L
+            runOnMainSync {
+                thread = PetService.activeChatId()
+                before = ImageHold.version(scope)
+                check(!ImageHold.hasImage(scope))
+            }
+            val id = requireNotNull(thread)
+            val input = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, prompt) }
+            check(composer.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+            check(awaitNode("screenshot mini-chat Send") { it.contentDescription?.toString() == "Send message to Friday" }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            // Cancel from Android System UI, never grant screen capture or call its result callback.
+            val cancel = awaitNode("Android system capture Cancel") {
+                it.packageName?.toString() == "com.android.systemui" && it.isClickable &&
+                    it.text?.toString()?.equals("Cancel", ignoreCase = true) == true
+            }
+            check(cancel.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitUi("Declined capture did not save a reply") { ChatArchive.read(scope, id).size >= 2 }
+            val saved = ChatArchive.read(scope, id)
+            check(saved.size == 2 && saved[0].user && saved[0].text == prompt && !saved[1].user &&
+                saved[1].text == AgentScreenRequest.receipt(AgentScreenRequest.Outcome.CANCELLED) &&
+                saved[1].activityFlags == AgentActivitySummary.screenOutcome("CANCELLED") &&
+                saved.all { it.turn == null }) { "Denial did not produce exactly one safe receipt without attachments" }
+            runOnMainSync {
+                check(id == PetService.activeChatId() && ImageHold.version(scope) == before && !ImageHold.hasImage(scope)) {
+                    "Decline modified the session or the active image"
+                }
+            }
+            Log.i("V12GemmaFixture", "V12_ANDROID_SCREEN_DECLINE_PASS attachment=false active_image=false duration_ms=${SystemClock.elapsedRealtime() - started}")
+        } finally {
+            scope.stopService(Intent(scope, PetService::class.java))
+            prefs.edit().putBoolean("reduced_motion", reduced).apply()
             AgentAndroidChat.setEnabled(scope, previous)
         }
     }
