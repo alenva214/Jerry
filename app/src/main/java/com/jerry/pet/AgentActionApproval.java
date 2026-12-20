@@ -10,9 +10,9 @@ final class AgentActionApproval {
     final int minutes;
     final int mediaPercent;
     enum Panel {
-        WIFI("wifi","Wi-Fi"), BLUETOOTH("bluetooth","Bluetooth"), DISPLAY("display","Display");
-        final String id,label;
-        Panel(String id,String label){this.id=id;this.label=label;}
+        WIFI("Wi-Fi"), BLUETOOTH("Bluetooth"), DISPLAY("Display");
+        final String label;
+        Panel(String label){this.label=label;}
     }
     final Panel panel;
     final long until;
@@ -26,11 +26,6 @@ final class AgentActionApproval {
     }
     static AgentActionApproval settings(Panel panel,long until){
         return new AgentActionApproval(0,-1,java.util.Objects.requireNonNull(panel),until);
-    }
-    static Panel settingsPanel(Map<String,?> args){
-        if(args.size()!=1||!(args.get("panel") instanceof String))return null;
-        for(Panel entry:Panel.values())if(entry.id.equals(args.get("panel")))return entry;
-        return null;
     }
     static int volumePercent(Map<String,?> args){
         if(args.size()!=1||!(args.get("percent") instanceof Number))return -1;

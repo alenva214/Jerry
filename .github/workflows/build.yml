@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-settings-handoff'
+        if: github.ref == 'refs/heads/verify/v12-wifi-settings-tool'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-settings-handoff'
+        if: github.ref == 'refs/heads/verify/v12-wifi-settings-tool'
         timeout-minutes: 41
         shell: bash
         run: |
@@ -214,4 +214,5 @@ jobs:
           test "$settings_status" = 0
           grep -q "V12_ANDROID_SETTINGS_REVIEW_COMPLETE" /tmp/v12-settings-review.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-settings-review.txt
+          grep -q "V12_ANDROID_SETTINGS_TOOL_SELECTED" /tmp/v12-settings-cases.txt
           grep -q "V12_ANDROID_SETTINGS_REVIEW_PASS" /tmp/v12-settings-cases.txt

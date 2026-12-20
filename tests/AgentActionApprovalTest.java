@@ -17,11 +17,6 @@ public final class AgentActionApprovalTest {
             check(AgentActionApproval.volumePercent(invalid)==-1);
         AgentActionApproval volume=AgentActionApproval.mediaVolume(25,200);
         check(volume.mediaPercent==25&&volume.minutes==0&&volume.approve(100)&&volume.consume(101)&&!volume.consume(102));
-        check(AgentActionApproval.settingsPanel(Map.of("panel","wifi"))==AgentActionApproval.Panel.WIFI);
-        check(AgentActionApproval.settingsPanel(Map.of("panel","bluetooth"))==AgentActionApproval.Panel.BLUETOOTH);
-        check(AgentActionApproval.settingsPanel(Map.of("panel","display"))==AgentActionApproval.Panel.DISPLAY);
-        check(AgentActionApproval.settingsPanel(Map.of("panel","android.settings.WIFI_SETTINGS"))==null);
-        check(AgentActionApproval.settingsPanel(Map.of("panel","wifi","extra",true))==null);
         AgentActionApproval panels=AgentActionApproval.settings(AgentActionApproval.Panel.WIFI,200);
         check(panels.panel==AgentActionApproval.Panel.WIFI&&panels.mediaPercent<0&&!panels.consume(100));
         AgentActionApproval yes=new AgentActionApproval(4,200);

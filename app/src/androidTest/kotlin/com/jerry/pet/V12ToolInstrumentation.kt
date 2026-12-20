@@ -378,6 +378,17 @@ class V12ToolInstrumentation : Instrumentation() {
         val started = SystemClock.elapsedRealtime()
         AgentAndroidChat.setEnabled(scope, true)
         try {
+            var proposals = 0
+            val probe = AgentAndroidChat.reply(scope, prompt, "", BooleanSupplier { true },
+                { request ->
+                    check(request.panel == AgentActionApproval.Panel.WIFI)
+                    proposals++
+                    request.decline() // Separately test model selection without launching anything.
+                }, null, null)
+            check(proposals == 1 && probe.activityFlags == AgentActivitySummary.settingsHandoff(false)) {
+                "Local Gemma did not request exactly one reviewed Wi-Fi handoff"
+            }
+            Log.i("V12GemmaFixture", "V12_ANDROID_SETTINGS_TOOL_SELECTED proposals=1 native_launch=false")
             val id = ChatArchive.create(scope, false)
             scope.startActivity(ChatActivity.launch(scope, id))
             val field = awaitNode("Settings fixture composer") {
