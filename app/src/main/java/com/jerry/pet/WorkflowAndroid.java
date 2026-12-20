@@ -13,10 +13,11 @@ final class WorkflowAndroid {
     static final class Execution{
         final String text;
         final java.util.List<String> skipped;
-        Execution(String text,java.util.List<String> skipped){this.text=text;this.skipped=skipped;}
+        final boolean verified;
+        Execution(String text,java.util.List<String> skipped,boolean verified){this.text=text;this.skipped=skipped;this.verified=verified;}
     }
     static Execution executeWithRecovery(Context c,BoundedWorkflow reviewed,BooleanSupplier live){
-        if(!live.getAsBoolean())return new Execution("This session is no longer available.",java.util.Collections.emptyList());
+        if(!live.getAsBoolean())return new Execution("This session is no longer available.",java.util.Collections.emptyList(),false);
         StringBuilder report=new StringBuilder("Workflow report");
         BoundedWorkflow.Report run=reviewed.runConfirmedWithEvidence(step->perform(c,step,live,detail->report.append("\n  "+detail)),
             ()->!live.getAsBoolean());
@@ -25,7 +26,8 @@ final class WorkflowAndroid {
         for(BoundedWorkflow.Outcome outcome:run.outcomes){
             report.append("\n").append(outcome.status.label(outcome.step.kind)).append(outcome.step.label());
         }
-        return new Execution(report.toString(),run.skippedAfterFailure());
+        boolean verified=!run.outcomes.isEmpty()&&run.outcomes.stream().allMatch(item->item.status==DONE);
+        return new Execution(report.toString(),run.skippedAfterFailure(),verified);
     }
     private static BoundedWorkflow.Status perform(Context c,BoundedWorkflow.Step step,BooleanSupplier live,Consumer<String> detail){
         switch(step.kind){

@@ -15,6 +15,14 @@ final class AgentActionReview {
         return manager!=null&&!manager.isKeyguardLocked();
     }
     static void action(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live){
+        if(request.isVolumeThenTimer()){
+            request.bindWorkflowScope(live);
+            show(c,main,floating,request,live,"Run this two-step workflow?",
+                "1. Set media volume to "+request.mediaPercent+"% (nearest device step).\n"+
+                "2. Start an assistant timer for "+request.minutes+(request.minutes==1?" minute.":" minutes.")+
+                "\nIf volume can’t be verified, the timer won’t start. Completed steps are not undone.","Run both steps");
+            return;
+        }
         if(request.panel!=null){
             show(c,main,floating,request,live,"Open "+request.panel.label+" settings?",
                 "Android will open this panel. No settings will be changed by the assistant.","Open settings");

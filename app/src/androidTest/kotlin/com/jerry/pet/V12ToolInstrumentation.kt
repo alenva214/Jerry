@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeout
 class V12ToolInstrumentation : Instrumentation() {
     private var realGemma = false
     private var timerReview = false
+    private var pairReview = false
     private var settingsReview = false
     private var volumeReview = false
     private var screenDecline = false
@@ -44,6 +45,7 @@ class V12ToolInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         realGemma = arguments?.getString("real_gemma") == "1"
+        pairReview = arguments?.getString("pair_review") == "1"
         settingsReview = arguments?.getString("settings_review") == "1"
         volumeReview = arguments?.getString("volume_review") == "1"
         timerReview = arguments?.getString("timer_review") == "1"
@@ -54,6 +56,12 @@ class V12ToolInstrumentation : Instrumentation() {
     override fun onStart() {
         val message = Bundle()
         try {
+            if (pairReview) {
+                verifyPairReview()
+                message.putString("stream", "\nV12_ANDROID_PAIR_REVIEW_COMPLETE\n")
+                finish(Activity.RESULT_OK, message)
+                return
+            }
             if (settingsReview) {
                 verifySettingsReview()
                 message.putString("stream", "\nV12_ANDROID_SETTINGS_REVIEW_COMPLETE\n")
@@ -363,6 +371,70 @@ class V12ToolInstrumentation : Instrumentation() {
         } finally {
             TimerBell.cancel(scope, "Workflow")
             AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    /** One actual approval, two ordered effects, independent Android readback. */
+    private fun verifyPairReview() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val audio = requireNotNull(scope.getSystemService(android.media.AudioManager::class.java))
+        val stream = android.media.AudioManager.STREAM_MUSIC
+        val min = audio.getStreamMinVolume(stream)
+        val max = audio.getStreamMaxVolume(stream)
+        val before = audio.getStreamVolume(stream)
+        check(max > min && !audio.isStreamMute(stream) && TimerBell.read(scope).isEmpty())
+        val percent = if (WorkflowVolume.index(min,max,25) != before) 25 else 75
+        val target = WorkflowVolume.index(min,max,percent)
+        val prompt = "Set the media volume to $percent% and then start an assistant timer for 4 minutes."
+        val automation = uiAutomation
+        val info = requireNotNull(automation.serviceInfo)
+        info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = info
+        val started = SystemClock.elapsedRealtime()
+        AgentAndroidChat.setEnabled(scope,true)
+        fun runPair(approve: Boolean): String {
+            val id = ChatArchive.create(scope,false)
+            scope.startActivity(ChatActivity.launch(scope,id))
+            awaitNode("new paired workflow chat") { it.text?.toString() == "What’s on your mind?" }
+            val field = awaitNode("paired workflow composer") {
+                it.className?.toString() == "android.widget.EditText" && it.isEditable
+            }
+            val input = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,prompt) }
+            check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,input))
+            check(awaitNode("send paired workflow") { it.contentDescription?.toString() == "Send message" && it.isEnabled }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("paired workflow review") { it.text?.toString() == "Run this two-step workflow?" }
+            awaitNode("ordered pair parameters") {
+                it.text?.toString()?.startsWith("1. Set media volume to ${percent}% (nearest device step).\n2. Start an assistant timer for 4 minutes.") == true
+            }
+            check(audio.getStreamVolume(stream) == before && TimerBell.read(scope).isEmpty())
+            val button = if (approve) "Run both steps" else "Cancel"
+            check(awaitNode("paired workflow review decision") {
+                it.text?.toString()?.equals(button,ignoreCase=true) == true && it.isClickable
+            }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitUi("Reviewed workflow receipt was not saved") { ChatArchive.read(scope,id).size == 2 }
+            val entries = ChatArchive.read(scope,id)
+            check(entries.size==2 && entries[1].activityFlags == AgentActivitySummary.workflowOutcome(approve))
+            return entries[1].text
+        }
+        try {
+            check(runPair(false) == "I didn’t run either step.")
+            check(audio.getStreamVolume(stream) == before && TimerBell.read(scope).isEmpty())
+            val beforeApprove = SystemClock.elapsedRealtime()
+            val report = runPair(true)
+            val afterApprove = SystemClock.elapsedRealtime()
+            val timer = TimerBell.read(scope).single()
+            check(audio.getStreamVolume(stream) == target && timer.title == "Workflow" &&
+                timer.due in (beforeApprove+240_000)..(afterApprove+240_000))
+            val volumeLine = report.indexOf("Verified: Set media volume to $percent%")
+            val timerLine = report.indexOf("Verified: Start an assistant timer for 4 minutes")
+            check(volumeLine >= 0 && timerLine > volumeLine)
+            Log.i("V12GemmaFixture", "V12_ANDROID_PAIR_REVIEW_PASS decline_unchanged=true approved_both=true duration_ms=${afterApprove-started}")
+        } finally {
+            TimerBell.cancel(scope,"Workflow")
+            if (audio.getStreamVolume(stream) != before) audio.setStreamVolume(stream,before,0)
+            AgentAndroidChat.setEnabled(scope,previous)
         }
     }
 

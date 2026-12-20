@@ -71,6 +71,10 @@ final class BoundedWorkflow {
     private BoundedWorkflow(List<Step> steps){this.steps=Collections.unmodifiableList(new ArrayList<>(steps));}
 
     /** Validate all edited lines. Errors prevent a partial plan from being returned. */
+    static BoundedWorkflow volumeThenTimer(int percent,int minutes){
+        if(percent<0||percent>100||minutes<1||minutes>120)throw new IllegalArgumentException("Invalid reviewed workflow values");
+        return new BoundedWorkflow(Arrays.asList(new Step(Kind.VOLUME,percent),new Step(Kind.TIMER,minutes)));
+    }
     static BoundedWorkflow draft(List<String> entries){
         if(entries==null||entries.isEmpty()||entries.size()>4)throw new IllegalArgumentException("Use one to four steps.");
         List<Step> steps=new ArrayList<>();

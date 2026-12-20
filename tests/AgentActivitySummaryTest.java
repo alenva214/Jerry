@@ -7,9 +7,9 @@ public final class AgentActivitySummaryTest {
         if(!AgentActivitySummary.text(battery|checklist).equals("Read battery level\nCouldn’t read local checklist"))
             throw new AssertionError("Unexpected rendered summary");
         if(AgentActivitySummary.outcome("secret-value",true)!=0
-            ||!AgentActivitySummary.text(1<<28).isEmpty()
+            ||!AgentActivitySummary.text(1<<30).isEmpty()
             ||!AgentActivitySummary.text(0).isEmpty()
-            ||AgentActivitySummary.flags((1<<28)|battery)!=battery)
+            ||AgentActivitySummary.flags((1<<30)|battery)!=battery)
             throw new AssertionError("Unknown activity survived sanitization");
         int noTimer=AgentActivitySummary.timerNotStarted();
         if(AgentActivitySummary.flags(noTimer)!=noTimer

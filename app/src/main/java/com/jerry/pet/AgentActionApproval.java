@@ -16,6 +16,18 @@ final class AgentActionApproval {
     }
     final Panel panel;
     final long until;
+    private volatile java.util.function.BooleanSupplier reviewedWorkflowIsLive=()->false;
+    boolean isVolumeThenTimer(){return mediaPercent>=0&&minutes>0;}
+    void bindWorkflowScope(java.util.function.BooleanSupplier live){reviewedWorkflowIsLive=live;}
+    boolean workflowScopeIsLive(){return reviewedWorkflowIsLive.getAsBoolean();}
+    static AgentActionApproval volumeThenTimer(Map<String,?> args,long until){
+        if(args.size()!=2)return null;
+        Object volume=args.get("percent"), timer=args.get("minutes");
+        if(!(volume instanceof Number)||!(timer instanceof Number))return null;
+        int percent=volumePercent(Map.of("percent",volume));
+        int minutes=timerMinutes(Map.of("minutes",timer));
+        return percent>=0&&minutes>0?new AgentActionApproval(minutes,percent,null,until):null;
+    }
     AgentActionApproval(int minutes,long until){this(minutes,-1,null,until);}
     private AgentActionApproval(int minutes,int percent,Panel panel,long until){
         this.minutes=minutes;this.mediaPercent=percent;this.panel=panel;this.until=until;

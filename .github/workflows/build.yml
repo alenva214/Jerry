@@ -25,11 +25,11 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-wifi-settings-tool'
+        if: github.ref == 'refs/heads/verify/v12-volume-then-timer'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-wifi-settings-tool'
-        timeout-minutes: 41
+        if: github.ref == 'refs/heads/verify/v12-volume-then-timer'
+        timeout-minutes: 44
         shell: bash
         run: |
           set -euxo pipefail
@@ -216,3 +216,14 @@ jobs:
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-settings-review.txt
           grep -q "V12_ANDROID_SETTINGS_TOOL_SELECTED" /tmp/v12-settings-cases.txt
           grep -q "V12_ANDROID_SETTINGS_REVIEW_PASS" /tmp/v12-settings-cases.txt
+          adb shell am force-stop com.jerry.pet
+          set +e
+          timeout 235 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e pair_review 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-pair-review.txt
+          pair_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-pair-cases.txt
+          test "$pair_status" = 0
+          grep -q "V12_ANDROID_PAIR_REVIEW_COMPLETE" /tmp/v12-pair-review.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-pair-review.txt
+          grep -q "V12_ANDROID_PAIR_REVIEW_PASS" /tmp/v12-pair-cases.txt

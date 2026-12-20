@@ -31,6 +31,14 @@ public final class BoundedWorkflowTest {
     check(midway.skippedAfterFailure().isEmpty());
     for(List<String> invalid:List.of(List.of("open wifi settings","timer 2"),List.of("volume 101"),List.of("timer 0"),List.of("timer 2","timer 4"),List.of("call someone"),List.of("timer 2\nopen wifi settings"),List.of("open arbitrary app"),List.of("timer 2; volume 5")))
        reject(()->BoundedWorkflow.draft(invalid));
+    BoundedWorkflow oneReview=BoundedWorkflow.volumeThenTimer(25,4);
+    check(oneReview.preview().equals(List.of("Set media volume to 25%","Start an assistant timer for 4 minutes")));
+    var incomplete=oneReview.runConfirmedWithEvidence(step->{
+        check(step.kind==BoundedWorkflow.Kind.VOLUME);
+        return BoundedWorkflow.Status.UNVERIFIED;
+    },()->false);
+    check(incomplete.outcomes.get(1).status==BoundedWorkflow.Status.SKIPPED);
+    reject(()->oneReview.runConfirmed(step->true,()->false));
     // Failure-injection matrix: a completed or uncertain action is never replayed.
     List<String> fixture=List.of("checklist","timer 2","volume 25","open wifi settings");
     for(int failureAt=0;failureAt<fixture.size();failureAt++){

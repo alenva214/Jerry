@@ -17,6 +17,10 @@ public final class AgentActionApprovalTest {
             check(AgentActionApproval.volumePercent(invalid)==-1);
         AgentActionApproval volume=AgentActionApproval.mediaVolume(25,200);
         check(volume.mediaPercent==25&&volume.minutes==0&&volume.approve(100)&&volume.consume(101)&&!volume.consume(102));
+        AgentActionApproval pair=AgentActionApproval.volumeThenTimer(Map.of("percent",25,"minutes",4),200);
+        check(pair!=null&&pair.isVolumeThenTimer()&&pair.mediaPercent==25&&pair.minutes==4&&!pair.workflowScopeIsLive());
+        check(AgentActionApproval.volumeThenTimer(Map.of("percent",25,"minutes",4.5),200)==null);
+        check(AgentActionApproval.volumeThenTimer(Map.of("percent",25,"minutes",4,"extra",true),200)==null);
         AgentActionApproval panels=AgentActionApproval.settings(AgentActionApproval.Panel.WIFI,200);
         check(panels.panel==AgentActionApproval.Panel.WIFI&&panels.mediaPercent<0&&!panels.consume(100));
         AgentActionApproval yes=new AgentActionApproval(4,200);
