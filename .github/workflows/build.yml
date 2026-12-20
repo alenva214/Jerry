@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-volume-then-timer'
+        if: github.ref == 'refs/heads/verify/v12-pair-routing'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-volume-then-timer'
+        if: github.ref == 'refs/heads/verify/v12-pair-routing'
         timeout-minutes: 44
         shell: bash
         run: |
@@ -218,7 +218,7 @@ jobs:
           grep -q "V12_ANDROID_SETTINGS_REVIEW_PASS" /tmp/v12-settings-cases.txt
           adb shell am force-stop com.jerry.pet
           set +e
-          timeout 235 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e pair_review 1 \
+          timeout 330 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e pair_review 1 \
             com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-pair-review.txt
           pair_status=$?
           set -e
@@ -226,4 +226,5 @@ jobs:
           test "$pair_status" = 0
           grep -q "V12_ANDROID_PAIR_REVIEW_COMPLETE" /tmp/v12-pair-review.txt
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-pair-review.txt
+          grep -q 'V12_ANDROID_PAIR_ROUTE calls=.* matching=1 other=0' /tmp/v12-pair-cases.txt
           grep -q "V12_ANDROID_PAIR_REVIEW_PASS" /tmp/v12-pair-cases.txt
