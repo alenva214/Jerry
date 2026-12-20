@@ -337,6 +337,20 @@ class V12ToolInstrumentation : Instrumentation() {
             runTurn("duplicate", true, "I couldn’t start that timer. Check whether a Workflow timer is already running.",
                 AgentActivitySummary.outcome("start_assistant_timer", false))
             check(TimerBell.read(scope).single().due == active.due) { "Second approval changed the active countdown" }
+            val beforeRead = SystemClock.elapsedRealtime()
+            val lookup = AgentAndroidChat.reply(scope, "List my active assistant timers and show how much time is left.",
+                "", BooleanSupplier { true }, null, null, null)
+            val afterRead = SystemClock.elapsedRealtime()
+            val low = (active.due - afterRead + 999) / 1000
+            val high = (active.due - beforeRead + 999) / 1000
+            check(afterRead < active.due && lookup.proposedCalls == 1 &&
+                lookup.activityFlags == AgentActivitySummary.outcome("read_active_countdowns", true) &&
+                lookup.answer.startsWith("Time left when checked:\nWorkflow:") &&
+                (low..high).any { lookup.answer == "Time left when checked:\nWorkflow: ${TimerBook.remaining(it * 1000)}" } &&
+                TimerBell.read(scope).single().due == active.due) {
+                "Expected an exact read-only countdown snapshot (at least $low seconds remaining)"
+            }
+            Log.i("V12GemmaFixture", "V12_ANDROID_TIMER_STATUS_PASS calls=1 unchanged=true duration_ms=${afterRead - beforeRead}")
             Log.i("V12GemmaFixture", "V12_ANDROID_TIMER_REVIEW_PASS decline=0 approved=1 preserved_deadline=true duration_ms=${SystemClock.elapsedRealtime() - started}")
         } finally {
             TimerBell.cancel(scope, "Workflow")

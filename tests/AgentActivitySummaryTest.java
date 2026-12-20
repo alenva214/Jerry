@@ -22,6 +22,10 @@ public final class AgentActivitySummaryTest {
                 !AgentActivitySummary.text(flag).equals(ok?"Read media volume":"Couldn’t read media volume"))
                 throw new AssertionError("Media volume must have a distinct sanitized receipt");
         }
+        int timers=AgentActivitySummary.outcome("read_active_countdowns",true);
+        if(timers==0||AgentActivitySummary.flags(timers)!=timers||
+            !AgentActivitySummary.text(timers).equals("Read active assistant timers"))
+            throw new AssertionError("Countdown snapshot has no safe activity receipt");
         System.out.println("Agent summary flags and redaction passed");
     }
 }

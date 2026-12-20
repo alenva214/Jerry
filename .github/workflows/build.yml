@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-reviewed-volume'
+        if: github.ref == 'refs/heads/verify/v12-timer-status'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-reviewed-volume'
+        if: github.ref == 'refs/heads/verify/v12-timer-status'
         timeout-minutes: 38
         shell: bash
         run: |
@@ -168,6 +168,7 @@ jobs:
           test "$timer_status" = 0
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-timer-review.txt
           grep -q "V12_ANDROID_TIMER_REVIEW_PASS" /tmp/v12-timer-cases.txt
+          grep -q "V12_ANDROID_TIMER_STATUS_PASS" /tmp/v12-timer-cases.txt
           # Independent screenshot denial check with no screen pixels captured.
           adb shell am force-stop com.jerry.pet
           set +e

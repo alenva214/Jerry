@@ -70,6 +70,12 @@ final class TimerBook {
         out.sort(Comparator.comparingLong(x->x.due));
         return out;
     }
+    static List<Entry> activeCountdowns(List<Entry> entries,long now){
+        ArrayList<Entry> out=new ArrayList<>();
+        for(Entry e:entries)if(!e.reminder&&e.due>now)out.add(e);
+        out.sort(Comparator.comparingLong(x->x.due));
+        return out;
+    }
     static long next(List<Entry> entries){
         long next=Long.MAX_VALUE;
         for(Entry e:entries)next=Math.min(next,e.due);

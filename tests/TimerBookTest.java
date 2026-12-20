@@ -27,6 +27,11 @@ final class TimerBookTest {
         check(TimerBook.lookup(both,"")==null,"never guess between several");
         check(TimerBook.lookup(both,"tea")==tea,"lookup exact label");
         check(TimerBook.next(both)==1000&&TimerBook.due(both,1750).equals(List.of(tea)),"staggered expiries");
+        TimerBook.Entry reminder=new TimerBook.Entry("private reminder",1900,false,true);
+        TimerBook.Entry focus=new TimerBook.Entry("Focus",1800,true,false);
+        List<TimerBook.Entry> all=List.of(pasta,reminder,tea,focus);
+        check(TimerBook.activeCountdowns(all,1000).equals(List.of(focus,pasta)),"future countdowns only in deadline order");
+        check(TimerBook.activeCountdowns(all,2200).isEmpty()&&all.size()==4,"empty read preserves all entries");
         check(TimerBook.remaining(61001).equals("1 minute, 2 seconds"),"round up remaining time");
         System.out.println("Timers: parsing, independent expiry and ambiguity checks passed");
     }

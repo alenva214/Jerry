@@ -83,7 +83,10 @@ assert 'listOfNotNull(battery, checklist, deviceTime,' in k
 volume = k.split('val mediaVolume = tool("read_media_volume"', 1)[1].split('val checklist', 1)[0]
 assert 'AudioManager.STREAM_MUSIC' in volume and 'getStreamVolume' in volume and 'isStreamMute' in volume
 assert 'setStreamVolume' not in volume and 'adjustStreamVolume' not in volume
-assert 'deviceTime, math, mediaVolume, timer' in k
+assert 'deviceTime, math, mediaVolume, countdowns, timer' in k
+countdowns = k.split('val countdowns = tool("read_active_countdowns"', 1)[1].split('val actionOffered', 1)[0]
+assert 'TimerBell.read(scope)' in countdowns and 'TimerBook.activeCountdowns' in countdowns
+assert 'TimerBell.set' not in countdowns and 'TimerBell.cancel' not in countdowns
 change = k.split('val changeVolume = object', 1)[1].split('val screenshot', 1)[0]
 assert 'AgentActionApproval.volumePercent(args)' in change and 'actionOffered.compareAndSet(false, true)' in change
 assert change.index('approval.consume(') < change.index('WorkflowAndroid.setVolume')
