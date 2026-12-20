@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-timer-status'
+        if: github.ref == 'refs/heads/verify/v12-search-coverage'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-timer-status'
+        if: github.ref == 'refs/heads/verify/v12-search-coverage'
         timeout-minutes: 38
         shell: bash
         run: |

@@ -1,0 +1,5 @@
+# SearXNG search coverage
+
+Pinned upstream: [SearXNG JSON serializer, d32e8c0b9d3457cb8fac222ab7696fe0dd1a7504](https://github.com/searxng/searxng/blob/d32e8c0b9d3457cb8fac222ab7696fe0dd1a7504/searx/webutils.py), [server license AGPL-3.0-or-later](https://github.com/searxng/searxng/blob/d32e8c0b9d3457cb8fac222ab7696fe0dd1a7504/LICENSE). The live project emits results and an array of unresponsive engines separately. Friday interprets that documented JSON response shape as an HTTP client; it does not copy, bundle or execute server code, assets or dependencies.
+
+An ordinary empty response remains “no usable results”. An empty response with upstream failures explicitly reports the outage. Valid sources survive a partial outage with an incomplete-coverage note. Raw engine names/error messages are neither forwarded to the model nor stored. The same reviewed current typed query, configured HTTPS origin, timeout, link validation and redirect restrictions are unchanged. Fixtures are synthetic; no query sent to a production provider.

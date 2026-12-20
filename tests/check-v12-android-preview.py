@@ -70,11 +70,13 @@ search = (j / "SearxPreview.java").read_text()
 assert 'name = "search_public_web"' in k and "SearxPreview.query(question)" in k
 assert "cloud.reviewSearch" in k and "consent.consume(" in k and "SearxPreview.lookup(site, query)" in k
 assert 'setInstanceFollowRedirects(false)' in search and '"/search?format=json&q="' in search
-assert 'webSources = hits.orEmpty().map { it.url }' in k and 'Configure web search (SearXNG)' in settings
+assert 'webSources = result?.hits.orEmpty().map { it.url }' in k and 'Configure web search (SearXNG)' in settings
 print("v12 web search: configured origin, reviewed query, validated returned links")
 
-assert 'if (hits == null) return mapOf("status" to "unavailable")' in k
-assert 'if (hits.isEmpty()) "no_results" else "found"' in k
+assert 'if (result == null) return mapOf("status" to "unavailable")' in k
+assert 'return mapOf("status" to result.status(),' in k
+assert "engines_unavailable" in search and "partial_results" in search
+assert "Some search engines didn’t respond" in k and "searchIncomplete = result?.enginesIncomplete == true" in k
 assert k.index("if (searchUnavailable) return") < k.index("if (webSources.isEmpty()) return")
 print("v12 web outcome: transport/schema failure differs from a valid empty response")
 
