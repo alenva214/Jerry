@@ -15,6 +15,11 @@ final class AgentActionReview {
         return manager!=null&&!manager.isKeyguardLocked();
     }
     static void action(Context c,Handler main,boolean floating,AgentActionApproval request,BooleanSupplier live){
+        if(request.panel!=null){
+            show(c,main,floating,request,live,"Open "+request.panel.label+" settings?",
+                "Android will open this panel. No settings will be changed by the assistant.","Open settings");
+            return;
+        }
         if(request.mediaPercent>=0){
             show(c,main,floating,request,live,"Change media volume?",
                 "Set media volume to "+request.mediaPercent+"% on the current audio output (nearest available step)?","Set volume");

@@ -96,6 +96,9 @@ assert 'changeVolume.takeIf { review != null }' in k
 assert "AgentDeviceClock.read(java.time.Clock.systemDefaultZone())" in k
 print("v12 clock: typed no-argument device read using shared agent and tool gate")
 math = Path("app/src/main/kotlin/com/jerry/pet/AgentMathSpecialist.kt").read_text()
+panel = k.split('val settingsPanel = object', 1)[1].split('val screenshot', 1)[0]
+assert 'settingsPanel(args)' in panel and panel.index('approval.consume(') < panel.index('WorkflowAndroid.openPanel')
+assert 'settingsPanel.takeIf { review != null }' in k
 assert "AgentMathSpecialist.tool(::allowed)" in k and "deviceTime, math" in k
 assert "AgentTool(child, includePlugins = false)" in math and "once.compareAndSet(false, true)" in math
 assert "inputSchema = schema" in math and "super.run(context, args)" in math

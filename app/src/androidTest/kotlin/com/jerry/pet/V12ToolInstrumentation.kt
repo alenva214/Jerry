@@ -37,12 +37,14 @@ import kotlinx.coroutines.withTimeout
 class V12ToolInstrumentation : Instrumentation() {
     private var realGemma = false
     private var timerReview = false
+    private var settingsReview = false
     private var volumeReview = false
     private var screenDecline = false
     private var screenApprove = false
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         realGemma = arguments?.getString("real_gemma") == "1"
+        settingsReview = arguments?.getString("settings_review") == "1"
         volumeReview = arguments?.getString("volume_review") == "1"
         timerReview = arguments?.getString("timer_review") == "1"
         screenDecline = arguments?.getString("screen_decline") == "1"
@@ -52,6 +54,12 @@ class V12ToolInstrumentation : Instrumentation() {
     override fun onStart() {
         val message = Bundle()
         try {
+            if (settingsReview) {
+                verifySettingsReview()
+                message.putString("stream", "\nV12_ANDROID_SETTINGS_REVIEW_COMPLETE\n")
+                finish(Activity.RESULT_OK, message)
+                return
+            }
             if (volumeReview) {
                 verifyVolumeReview()
                 message.putString("stream", "\nV12_ANDROID_VOLUME_REVIEW_COMPLETE\n")
@@ -354,6 +362,49 @@ class V12ToolInstrumentation : Instrumentation() {
             Log.i("V12GemmaFixture", "V12_ANDROID_TIMER_REVIEW_PASS decline=0 approved=1 preserved_deadline=true duration_ms=${SystemClock.elapsedRealtime() - started}")
         } finally {
             TimerBell.cancel(scope, "Workflow")
+            AgentAndroidChat.setEnabled(scope, previous)
+        }
+    }
+
+    /** Assert the emulator shows the native Settings UI, separate from the app handoff receipt. */
+    private fun verifySettingsReview() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val automation = uiAutomation
+        val services = requireNotNull(automation.serviceInfo)
+        services.flags = services.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = services
+        val prompt = "Open Android Wi-Fi settings without changing anything."
+        val started = SystemClock.elapsedRealtime()
+        AgentAndroidChat.setEnabled(scope, true)
+        try {
+            val id = ChatArchive.create(scope, false)
+            scope.startActivity(ChatActivity.launch(scope, id))
+            val field = awaitNode("Settings fixture composer") {
+                it.className?.toString() == "android.widget.EditText" && it.isEditable
+            }
+            val input = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, prompt) }
+            check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
+            check(awaitNode("send Settings request") { it.contentDescription?.toString() == "Send message" && it.isEnabled }
+                .performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("exact Settings review") { it.text?.toString() == "Open Wi-Fi settings?" }
+            check(ChatArchive.read(scope, id).single().user) { "Handoff receipt appeared before reviewer choice" }
+            check(automation.windows.none { it.isActive && it.root?.packageName?.toString() == "com.android.settings" })
+            check(awaitNode("approve Settings handoff") {
+                it.text?.toString()?.equals("Open settings", ignoreCase = true) == true && it.isClickable
+            }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            awaitNode("native Wi-Fi Settings UI") {
+                val label = it.text?.toString()?.lowercase(java.util.Locale.ROOT)
+                it.packageName?.toString() == "com.android.settings" &&
+                    (label == "internet" || label == "wi-fi")
+            }
+            awaitUi("Handoff receipt wasn’t saved") { ChatArchive.read(scope, id).size == 2 }
+            val saved = ChatArchive.read(scope, id)
+            check(saved[0].text == prompt &&
+                saved[1].text == "I asked Android to open Wi-Fi settings. I didn’t change any settings." &&
+                saved[1].activityFlags == AgentActivitySummary.settingsHandoff(true))
+            Log.i("V12GemmaFixture", "V12_ANDROID_SETTINGS_REVIEW_PASS native_panel=true handoff_only=true duration_ms=${SystemClock.elapsedRealtime() - started}")
+        } finally {
             AgentAndroidChat.setEnabled(scope, previous)
         }
     }

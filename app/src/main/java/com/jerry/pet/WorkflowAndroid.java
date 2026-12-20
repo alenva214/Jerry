@@ -40,19 +40,28 @@ final class WorkflowAndroid {
                 return setTimer(c,step.amount,live,detail);
             case VOLUME:
                 return setVolume(c,step.amount,live,detail);
-            case WIFI:case BLUETOOTH:case DISPLAY:
-                String action=step.kind==BoundedWorkflow.Kind.WIFI?android.provider.Settings.ACTION_WIFI_SETTINGS:
-                    step.kind==BoundedWorkflow.Kind.BLUETOOTH?android.provider.Settings.ACTION_BLUETOOTH_SETTINGS:
-                    android.provider.Settings.ACTION_DISPLAY_SETTINGS;
-                if(!live.getAsBoolean())return SKIPPED;
-                try{
-                    c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
-                    return HANDOFF; // A successful API call does not prove the panel became visible.
-                }catch(android.content.ActivityNotFoundException|SecurityException unavailable){
-                    detail.accept("Android could not launch that settings panel. Open it manually if needed.");
-                    return FAILED;
-                }
+            case WIFI:return openPanel(c,AgentActionApproval.Panel.WIFI,live,detail);
+            case BLUETOOTH:return openPanel(c,AgentActionApproval.Panel.BLUETOOTH,live,detail);
+            case DISPLAY:return openPanel(c,AgentActionApproval.Panel.DISPLAY,live,detail);
             default:return FAILED;
+        }
+    }
+    static BoundedWorkflow.Status openPanel(Context c,AgentActionApproval.Panel panel,BooleanSupplier live,Consumer<String> detail){
+        final String action;
+        if(panel==null)return FAILED;
+        switch(panel){
+            case WIFI:action=android.provider.Settings.ACTION_WIFI_SETTINGS;break;
+            case BLUETOOTH:action=android.provider.Settings.ACTION_BLUETOOTH_SETTINGS;break;
+            case DISPLAY:action=android.provider.Settings.ACTION_DISPLAY_SETTINGS;break;
+            default:return FAILED;
+        }
+        if(!live.getAsBoolean())return SKIPPED;
+        try{
+            c.startActivity(new android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            return HANDOFF; // A successful API call does not prove the panel became visible.
+        }catch(android.content.ActivityNotFoundException|SecurityException unavailable){
+            detail.accept("Android could not launch that settings panel. Open it manually if needed.");
+            return FAILED;
         }
     }
     static BoundedWorkflow.Status setTimer(Context c,int minutes,BooleanSupplier live,Consumer<String> detail){

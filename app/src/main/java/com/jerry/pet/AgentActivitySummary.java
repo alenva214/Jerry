@@ -2,9 +2,9 @@ package com.jerry.pet;
 
 /** Stores only app-defined action/outcome flags, never model text or tool arguments. */
 final class AgentActivitySummary {
-    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536, TIMER_NOT_STARTED=131072, MEDIA_VOLUME_OK=262144, MEDIA_VOLUME_FAILED=524288, VOLUME_SET_OK=1048576, VOLUME_SET_FAILED=2097152, VOLUME_NOT_APPLIED=4194304, TIMERS_OK=8388608, TIMERS_FAILED=16777216, SEARCH_INCOMPLETE=33554432;
+    private static final int BATTERY_OK=1, BATTERY_FAILED=2, CHECKLIST_OK=4, CHECKLIST_FAILED=8, TIMER_OK=16, TIMER_NOT_VERIFIED=32, SCREEN_OK=64, SCREEN_DENIED=128, SCREEN_FAILED=256, CLOUD_OK=512, CLOUD_FAILED=1024, SEARCH_OK=2048, SEARCH_FAILED=4096, CLOCK_OK=8192, CLOCK_FAILED=16384, MATH_OK=32768, MATH_FAILED=65536, TIMER_NOT_STARTED=131072, MEDIA_VOLUME_OK=262144, MEDIA_VOLUME_FAILED=524288, VOLUME_SET_OK=1048576, VOLUME_SET_FAILED=2097152, VOLUME_NOT_APPLIED=4194304, TIMERS_OK=8388608, TIMERS_FAILED=16777216, SEARCH_INCOMPLETE=33554432, SETTINGS_HANDOFF=67108864, SETTINGS_NOT_OPENED=134217728;
     private AgentActivitySummary(){}
-    static int flags(int value){return value & 67108863;}
+    static int flags(int value){return value & 268435455;}
     static int outcome(String registeredTool,boolean verified){
         if("get_battery_level".equals(registeredTool))return verified?BATTERY_OK:BATTERY_FAILED;
         if("read_checklist".equals(registeredTool))return verified?CHECKLIST_OK:CHECKLIST_FAILED;
@@ -15,6 +15,7 @@ final class AgentActivitySummary {
         if("read_active_countdowns".equals(registeredTool))return verified?TIMERS_OK:TIMERS_FAILED;
         return 0;
     }
+    static int settingsHandoff(boolean requested){return requested?SETTINGS_HANDOFF:SETTINGS_NOT_OPENED;}
     static int volumeNotApplied(){return VOLUME_NOT_APPLIED;}
     static int timerNotStarted(){return TIMER_NOT_STARTED;}
     static int screenOutcome(String status){
@@ -54,6 +55,8 @@ final class AgentActivitySummary {
         append(out,value,VOLUME_NOT_APPLIED,"Media volume was not changed");
         append(out,value,TIMERS_OK,"Read active assistant timers");
         append(out,value,TIMERS_FAILED,"Couldn’t read active assistant timers");
+        append(out,value,SETTINGS_HANDOFF,"Requested an Android Settings panel");
+        append(out,value,SETTINGS_NOT_OPENED,"No Android Settings handoff");
         return out.toString();
     }
     private static void append(StringBuilder out,int value,int mask,String label){
