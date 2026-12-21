@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-bluetooth-handoff'
+        if: github.ref == 'refs/heads/verify/v12-home-readiness'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-bluetooth-handoff'
+        if: github.ref == 'refs/heads/verify/v12-home-readiness'
         timeout-minutes: 44
         shell: bash
         run: |
@@ -90,17 +90,32 @@ jobs:
           adb logcat -c
           adb shell am start -W -n com.jerry.pet/.MainActivity | tee /tmp/v12-launch.txt
           grep -q 'Status: ok' /tmp/v12-launch.txt
-          adb shell uiautomator dump /sdcard/v12-home.xml
-          adb pull /sdcard/v12-home.xml /tmp/v12-home.xml
-          read -r x y < <(python3 - <<'PY'
+          chat_center=''
+          for attempt in 1 2 3 4 5; do
+            rm -f /tmp/v12-home.xml
+            adb shell rm -f /sdcard/v12-home.xml
+            if adb shell uiautomator dump /sdcard/v12-home.xml &&
+               adb pull /sdcard/v12-home.xml /tmp/v12-home.xml &&
+               chat_center=$(python3 - <<'PY'
           import re, xml.etree.ElementTree as ET
-          nodes = ET.parse("/tmp/v12-home.xml").findall(".//node[@content-desc='Chat']")
-          assert len(nodes)==1, "Expected one accessible Chat tab"
-          x1,y1,x2,y2 = map(int,re.findall(r"\d+",nodes[0].attrib["bounds"]))
-          assert x1<x2 and y1<y2
+          nodes = ET.parse("/tmp/v12-home.xml").findall(".//node[@content-desc='Chat'][@package='com.jerry.pet']")
+          if len(nodes) != 1:
+              raise SystemExit("Waiting for one accessible Chat tab in the app")
+          bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", nodes[0].get("bounds", ""))
+          if not bounds:
+              raise SystemExit("Chat tab has no visible bounds")
+          x1,y1,x2,y2 = map(int,bounds.groups())
+          if x1 >= x2 or y1 >= y2:
+              raise SystemExit("Chat tab has empty bounds")
           print((x1+x2)//2,(y1+y2)//2)
           PY
-          )
+          ); then
+              break
+            fi
+            sleep 2
+          done
+          test -n "$chat_center" || { echo 'No accessible Chat tab after five fresh UI snapshots'; exit 1; }
+          read -r x y <<< "$chat_center"
           adb shell input tap "$x" "$y"
           # The window may be briefly unavailable while the tab changes.
           for attempt in 1 2 3 4 5; do
