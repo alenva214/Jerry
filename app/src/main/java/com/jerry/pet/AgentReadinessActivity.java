@@ -99,7 +99,7 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
             "\nSearXNG: "+(ProfileScope.prefs(this).contains(SearxPreview.ORIGIN)?"configured (not tested here)":"off")+
             "\nLast text model route: "+CompanionConsultation.lastRoute(this)+
             (preview
-                ?"\nPreview tools: battery, checklist, date and time, media volume, calculator, active assistant timers, reviewed timers, volume changes, Wi-Fi Settings handoff, volume-then-timer workflow, and screenshot in an active floating chat. Optional web or cloud tools depend on setup."
+                ?"\nPreview tools: battery, checklist, date and time, media volume, calculator, active assistant timers, reviewed timers, volume changes, Wi-Fi and Bluetooth Settings handoffs, volume-then-timer workflow, and screenshot in an active floating chat. Optional web or cloud tools depend on setup."
                 :"\nRegular workflow actions: checklist, assistant timer, media volume, and opening Wi-Fi, Bluetooth or Display settings."));
     }
     private TextView label(String text,int size,int color){

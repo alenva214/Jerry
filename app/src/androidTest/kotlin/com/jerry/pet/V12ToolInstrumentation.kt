@@ -39,6 +39,7 @@ class V12ToolInstrumentation : Instrumentation() {
     private var timerReview = false
     private var pairReview = false
     private var settingsReview = false
+    private var bluetoothReview = false
     private var volumeReview = false
     private var screenDecline = false
     private var screenApprove = false
@@ -47,6 +48,7 @@ class V12ToolInstrumentation : Instrumentation() {
         realGemma = arguments?.getString("real_gemma") == "1"
         pairReview = arguments?.getString("pair_review") == "1"
         settingsReview = arguments?.getString("settings_review") == "1"
+        bluetoothReview = arguments?.getString("bluetooth_review") == "1"
         volumeReview = arguments?.getString("volume_review") == "1"
         timerReview = arguments?.getString("timer_review") == "1"
         screenDecline = arguments?.getString("screen_decline") == "1"
@@ -62,9 +64,10 @@ class V12ToolInstrumentation : Instrumentation() {
                 finish(Activity.RESULT_OK, message)
                 return
             }
-            if (settingsReview) {
-                verifySettingsReview()
-                message.putString("stream", "\nV12_ANDROID_SETTINGS_REVIEW_COMPLETE\n")
+            if (settingsReview || bluetoothReview) {
+                verifySettingsReview(bluetoothReview)
+                val marker = if (bluetoothReview) "BLUETOOTH" else "SETTINGS"
+                message.putString("stream", "\nV12_ANDROID_${marker}_REVIEW_COMPLETE\n")
                 finish(Activity.RESULT_OK, message)
                 return
             }
@@ -457,28 +460,30 @@ class V12ToolInstrumentation : Instrumentation() {
     }
 
     /** Assert the emulator shows the native Settings UI, separate from the app handoff receipt. */
-    private fun verifySettingsReview() {
+    private fun verifySettingsReview(bluetooth: Boolean) {
         val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
         val previous = AgentAndroidChat.enabled(scope)
         val automation = uiAutomation
         val services = requireNotNull(automation.serviceInfo)
         services.flags = services.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         automation.serviceInfo = services
-        val prompt = "Open Android Wi-Fi settings without changing anything."
+        val panel = if (bluetooth) AgentActionApproval.Panel.BLUETOOTH else AgentActionApproval.Panel.WIFI
+        val marker = if (bluetooth) "BLUETOOTH" else "SETTINGS"
+        val prompt = "Open Android ${panel.label} settings without changing anything."
         val started = SystemClock.elapsedRealtime()
         AgentAndroidChat.setEnabled(scope, true)
         try {
             var proposals = 0
             val probe = AgentAndroidChat.reply(scope, prompt, "", BooleanSupplier { true },
                 { request ->
-                    check(request.panel == AgentActionApproval.Panel.WIFI)
+                    check(request.panel == panel)
                     proposals++
                     request.decline() // Separately test model selection without launching anything.
                 }, null, null)
             check(proposals == 1 && probe.activityFlags == AgentActivitySummary.settingsHandoff(false)) {
-                "Local Gemma did not request exactly one reviewed Wi-Fi handoff"
+                "Local Gemma did not request exactly one reviewed ${panel.label} handoff"
             }
-            Log.i("V12GemmaFixture", "V12_ANDROID_SETTINGS_TOOL_SELECTED proposals=1 native_launch=false")
+            Log.i("V12GemmaFixture", "V12_ANDROID_${marker}_TOOL_SELECTED proposals=1 native_launch=false")
             val id = ChatArchive.create(scope, false)
             scope.startActivity(ChatActivity.launch(scope, id))
             val field = awaitNode("Settings fixture composer") {
@@ -488,23 +493,24 @@ class V12ToolInstrumentation : Instrumentation() {
             check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, input))
             check(awaitNode("send Settings request") { it.contentDescription?.toString() == "Send message" && it.isEnabled }
                 .performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            awaitNode("exact Settings review") { it.text?.toString() == "Open Wi-Fi settings?" }
+            awaitNode("exact Settings review") { it.text?.toString() == "Open ${panel.label} settings?" }
             check(ChatArchive.read(scope, id).single().user) { "Handoff receipt appeared before reviewer choice" }
             check(automation.windows.none { it.isActive && it.root?.packageName?.toString() == "com.android.settings" })
             check(awaitNode("approve Settings handoff") {
                 it.text?.toString()?.equals("Open settings", ignoreCase = true) == true && it.isClickable
             }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            awaitNode("native Wi-Fi Settings UI") {
+            awaitNode("native ${panel.label} Settings UI") {
                 val label = it.text?.toString()?.lowercase(java.util.Locale.ROOT)
                 it.packageName?.toString() == "com.android.settings" &&
-                    (label == "internet" || label == "wi-fi")
+                    (if (bluetooth) label == "connected devices" || label == "bluetooth"
+                    else label == "internet" || label == "wi-fi")
             }
             awaitUi("Handoff receipt wasn’t saved") { ChatArchive.read(scope, id).size == 2 }
             val saved = ChatArchive.read(scope, id)
             check(saved[0].text == prompt &&
-                saved[1].text == "I asked Android to open Wi-Fi settings. I didn’t change any settings." &&
+                saved[1].text == "I asked Android to open ${panel.label} settings. I didn’t change any settings." &&
                 saved[1].activityFlags == AgentActivitySummary.settingsHandoff(true))
-            Log.i("V12GemmaFixture", "V12_ANDROID_SETTINGS_REVIEW_PASS native_panel=true handoff_only=true duration_ms=${SystemClock.elapsedRealtime() - started}")
+            Log.i("V12GemmaFixture", "V12_ANDROID_${marker}_REVIEW_PASS native_panel=true handoff_only=true duration_ms=${SystemClock.elapsedRealtime() - started}")
         } finally {
             AgentAndroidChat.setEnabled(scope, previous)
         }

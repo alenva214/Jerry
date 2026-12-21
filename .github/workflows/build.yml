@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-pair-tool-choice'
+        if: github.ref == 'refs/heads/verify/v12-bluetooth-handoff'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-pair-tool-choice'
+        if: github.ref == 'refs/heads/verify/v12-bluetooth-handoff'
         timeout-minutes: 44
         shell: bash
         run: |
@@ -228,3 +228,17 @@ jobs:
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-pair-review.txt
           grep -q 'V12_ANDROID_PAIR_ROUTE calls=.* matching=1 other=0' /tmp/v12-pair-cases.txt
           grep -q "V12_ANDROID_PAIR_REVIEW_PASS" /tmp/v12-pair-cases.txt
+          adb shell am force-stop com.jerry.pet
+          before_bluetooth=$(adb shell settings get global bluetooth_on)
+          set +e
+          timeout 200 adb shell am instrument -w -r -e bluetooth_review 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-bluetooth-review.txt
+          bluetooth_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-bluetooth-cases.txt
+          test "$bluetooth_status" = 0
+          test "$before_bluetooth" = "$(adb shell settings get global bluetooth_on)"
+          grep -q "V12_ANDROID_BLUETOOTH_REVIEW_COMPLETE" /tmp/v12-bluetooth-review.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-bluetooth-review.txt
+          grep -q "V12_ANDROID_BLUETOOTH_TOOL_SELECTED" /tmp/v12-bluetooth-cases.txt
+          grep -q "V12_ANDROID_BLUETOOTH_REVIEW_PASS" /tmp/v12-bluetooth-cases.txt

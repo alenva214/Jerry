@@ -96,10 +96,11 @@ assert 'changeVolume.takeIf { review != null }' in k
 assert "AgentDeviceClock.read(java.time.Clock.systemDefaultZone())" in k
 print("v12 clock: typed no-argument device read using shared agent and tool gate")
 math = Path("app/src/main/kotlin/com/jerry/pet/AgentMathSpecialist.kt").read_text()
-panel = k.split('val settingsPanel = object', 1)[1].split('val screenshot', 1)[0]
+panel = k.split('fun settingsPanel(', 1)[1].split('val screenshot', 1)[0]
 assert 'args.isNotEmpty()' in panel and 'AgentActionApproval.Panel.WIFI' in panel and panel.index('approval.consume(') < panel.index('WorkflowAndroid.openPanel')
-assert 'settingsPanel.takeIf { review != null }' in k
-sequence = k.split('val volumeThenTimer = object', 1)[1].split('val settingsPanel', 1)[0]
+assert 'wifiSettings.takeIf { review != null }' in k and 'bluetoothSettings.takeIf { review != null }' in k
+assert 'settingsPanel("open_bluetooth_settings", AgentActionApproval.Panel.BLUETOOTH)' in panel
+sequence = k.split('val volumeThenTimer = object', 1)[1].split('fun settingsPanel(', 1)[0]
 assert 'actionOffered.compareAndSet(false, true)' in sequence and 'approval.workflowScopeIsLive()' in sequence
 assert sequence.index('approval.consume(') < sequence.index('WorkflowAndroid.executeWithRecovery')
 assert 'volumeThenTimer.takeIf { review != null }' in k
