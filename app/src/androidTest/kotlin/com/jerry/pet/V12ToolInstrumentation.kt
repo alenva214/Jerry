@@ -421,13 +421,17 @@ class V12ToolInstrumentation : Instrumentation() {
         try {
             var matchingReviews = 0
             var otherReviews = 0
+            var standaloneVolumeReviews = 0
             val probe = AgentAndroidChat.reply(scope, prompt, "", BooleanSupplier { true },
                 { request ->
                     if (request.mediaPercent == percent && request.minutes == 4) matchingReviews++
-                    else otherReviews++
+                    else {
+                        otherReviews++
+                        if (request.mediaPercent >= 0 && request.minutes == 0) standaloneVolumeReviews++
+                    }
                     request.decline()
                 }, null, null)
-            Log.i("V12GemmaFixture", "V12_ANDROID_PAIR_ROUTE calls=${probe.proposedCalls} matching=$matchingReviews other=$otherReviews flags=${probe.activityFlags}")
+            Log.i("V12GemmaFixture", "V12_ANDROID_PAIR_ROUTE calls=${probe.proposedCalls} matching=$matchingReviews other=$otherReviews standalone_volume=$standaloneVolumeReviews flags=${probe.activityFlags}")
             check(matchingReviews == 1 && otherReviews == 0 &&
                 probe.activityFlags == AgentActivitySummary.workflowOutcome(false)) {
                 "Gemma did not request the expected ordered workflow; no effect approved"

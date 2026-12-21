@@ -113,7 +113,7 @@ internal object AgentAndroidChat {
             var actionReceipt: String? = null
             val timer = object : FunctionTool("start_assistant_timer", "Request review for one local countdown. Supply minutes as an integer from 1 through 120.") {
                 override fun declaration() = FunctionDeclaration(
-                    name = "start_assistant_timer", description = "Start one local timer only after the user approves.",
+                    name = "start_assistant_timer", description = "Review a standalone timer request. Use only if a timer is the only requested phone action.",
                     parameters = Schema(type = Type.OBJECT, properties = mapOf("minutes" to Schema(type = Type.INTEGER)),
                         required = listOf("minutes"))
                 )
@@ -152,7 +152,7 @@ internal object AgentAndroidChat {
             }
             val changeVolume = object : FunctionTool("set_media_volume", "Request review to change media volume to an explicit whole-number percent from 0 through 100.") {
                 override fun declaration() = FunctionDeclaration(
-                    name = "set_media_volume", description = "Change only the Android media stream after the user approves.",
+                    name = "set_media_volume", description = "Review a standalone media volume request. Never use if the request also asks for a timer; use run_audio_timer_workflow instead.",
                     parameters = Schema(type = Type.OBJECT, properties = mapOf("percent" to Schema(type = Type.INTEGER)),
                         required = listOf("percent")))
                 override suspend fun execute(context: ToolContext, args: Map<String, Any?>): Any {
@@ -185,9 +185,9 @@ internal object AgentAndroidChat {
                     }
                 }
             }
-            val volumeThenTimer = object : FunctionTool("set_volume_then_start_timer", "Review one ordered local workflow: media volume percent followed by an assistant timer in minutes.") {
+            val volumeThenTimer = object : FunctionTool("run_audio_timer_workflow", "Review one ordered local workflow: media volume percent followed by an assistant timer in minutes.") {
                 override fun declaration() = FunctionDeclaration(
-                    name = "set_volume_then_start_timer", description = "Set media volume then start an assistant countdown in one reviewed request. Provide both integer arguments: percent (0–100), minutes (1–120).",
+                    name = "run_audio_timer_workflow", description = "Use for TWO actions in this order: set media volume and then start a countdown. One review covers both. Include exact integers percent (0–100) and minutes (1–120).",
                     parameters = Schema(type = Type.OBJECT, properties = mapOf(
                         "percent" to Schema(type = Type.INTEGER), "minutes" to Schema(type = Type.INTEGER)),
                         required = listOf("percent", "minutes")))
@@ -351,7 +351,7 @@ internal object AgentAndroidChat {
             }
             val trusted = "You are ${ProfileScope.of(scope).nameForUser()}, a helpful Android assistant. " +
                 "Decide from the latest request: answer conversation or explanations directly; use a native function for a requested supported action or exact calculation. " +
-                "If the latest request explicitly asks for media volume followed by a countdown, select set_volume_then_start_timer with both exact whole numbers. Example: for media volume 40% then a 6 minute timer, call that tool with percent 40 and minutes 6. Ask if either value is missing. Do not select either single-action tool for the pair. For other multiple device actions, ask which to do first. " +
+                "First consider the complete request, not just its first clause. For a requested sequence of media volume followed by a countdown, call run_audio_timer_workflow once with percent and minutes. Example request: Put media volume at 40%, then start a timer for 6 minutes. Correct function: run_audio_timer_workflow(percent=40, minutes=6). Incorrect: set_media_volume(percent=40), because this drops the countdown. Ask if either value is missing. For other multiple device actions, ask which to do first. " +
                 "For exact arithmetic with two operands, call calculate_with_specialist before answering. " +
                 "Send left and right as decimal strings (e.g. \"0.1\") and operation as add, subtract, multiply, or divide. Use the tool result; do not estimate. " +
                 "Use get_battery_level for the live battery, read_checklist for the local checklist, and read_device_datetime for current local date, time or zone. Use read_media_volume for the current music or video volume setting, not ringer volume, sound level, or any volume adjustment. Use set_media_volume only when the sole phone action is setting media volume to an explicit whole percent; it requires review. Never guess phone state. " +
@@ -398,7 +398,7 @@ internal object AgentAndroidChat {
                 // A late synthesis failure must not erase an already observed Android effect.
                 if ((actionReceipt == null && !triedSearch && !(timerReadReceipt != null && proposedCalls == 1)) || !allowed()) throw failure
             }
-            actionReceipt?.let { if (allowed()) return@withAgentEngine Reply(it, synchronized(readLock) { activityFlags }) }
+            actionReceipt?.let { if (allowed()) return@withAgentEngine Reply(it, synchronized(readLock) { activityFlags }, proposedCalls) }
             // A single verified timer read can render the exact snapshot, without model estimates.
             if (proposedCalls == 1 && allowed()) timerReadReceipt?.let {
                 return@withAgentEngine Reply(it, synchronized(readLock) { activityFlags }, proposedCalls)
