@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-bluetooth-native-evidence'
+        if: github.ref == 'refs/heads/verify/v12-bluetooth-window-proof'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-bluetooth-native-evidence'
+        if: github.ref == 'refs/heads/verify/v12-bluetooth-window-proof'
         timeout-minutes: 44
         shell: bash
         run: |
@@ -246,22 +246,27 @@ jobs:
           adb shell am force-stop com.jerry.pet
           before_bluetooth=$(adb shell settings get global bluetooth_on)
           bluetooth_component() {
-            adb shell dumpsys activity activities |
-              awk '/topResumedActivity:|mResumedActivity:/ {print}' |
-              grep -oE 'com\.android\.settings/[A-Za-z0-9_$.]+' | sort -u
+            adb shell dumpsys window |
+              awk '/mCurrentFocus=/ {print}' |
+              grep -oE 'com\.android\.settings/[A-Za-z0-9_$.]+' |
+              sed 's|^com\.android\.settings/com\.android\.settings\.|com.android.settings/.|' | sort -u
           }
-          # Establish the actual destination of this documented intent on this disposable system image.
+          # Ground the expected component in am start -W, then independently verify window focus.
           adb shell am force-stop com.android.settings
           adb shell am start -W -a android.settings.BLUETOOTH_SETTINGS | tee /tmp/v12-bluetooth-baseline.txt
           grep -q 'Status: ok' /tmp/v12-bluetooth-baseline.txt
-          expected_bluetooth=''
+          expected_bluetooth=$(sed -nE 's/^Activity: (com\.android\.settings\/[A-Za-z0-9_$.]+).*/\1/p' /tmp/v12-bluetooth-baseline.txt |
+            sed 's|^com\.android\.settings/com\.android\.settings\.|com.android.settings/.|')
+          test "$(grep -c . <<< "$expected_bluetooth")" = 1
+          echo "V12_BLUETOOTH_START_TARGET $expected_bluetooth"
+          baseline_bluetooth=''
           for attempt in 1 2 3 4 5; do
-            expected_bluetooth=$(bluetooth_component || true)
-            if [ "$(grep -c . <<< "$expected_bluetooth")" = 1 ]; then break; fi
+            baseline_bluetooth=$(bluetooth_component || true)
+            if [ "$baseline_bluetooth" = "$expected_bluetooth" ]; then break; fi
             sleep 2
           done
-          test "$(grep -c . <<< "$expected_bluetooth")" = 1
-          echo "V12_BLUETOOTH_NATIVE_BASELINE $expected_bluetooth"
+          echo "V12_BLUETOOTH_NATIVE_BASELINE ${baseline_bluetooth:-none}"
+          test "$baseline_bluetooth" = "$expected_bluetooth"
           adb shell am force-stop com.android.settings
           set +e
           timeout 200 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e bluetooth_review 1 \
