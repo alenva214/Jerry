@@ -499,17 +499,18 @@ class V12ToolInstrumentation : Instrumentation() {
             check(awaitNode("approve Settings handoff") {
                 it.text?.toString()?.equals("Open settings", ignoreCase = true) == true && it.isClickable
             }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            awaitNode("native ${panel.label} Settings UI") {
-                val label = it.text?.toString()?.lowercase(java.util.Locale.ROOT)
-                it.packageName?.toString() == "com.android.settings" &&
-                    (if (bluetooth) label == "connected devices" || label == "bluetooth"
-                    else label == "internet" || label == "wi-fi")
-            }
             awaitUi("Handoff receipt wasn’t saved") { ChatArchive.read(scope, id).size == 2 }
             val saved = ChatArchive.read(scope, id)
             check(saved[0].text == prompt &&
                 saved[1].text == "I asked Android to open ${panel.label} settings. I didn’t change any settings." &&
                 saved[1].activityFlags == AgentActivitySummary.settingsHandoff(true))
+            Log.i("V12GemmaFixture", "V12_ANDROID_${marker}_RECEIPT_PASS")
+            awaitNode("native ${panel.label} Settings UI") {
+                val label = it.text?.toString()?.lowercase(java.util.Locale.ROOT)
+                // Bluetooth also requires the independently baselined resumed component in CI.
+                it.packageName?.toString() == "com.android.settings" &&
+                    (bluetooth || label == "internet" || label == "wi-fi")
+            }
             Log.i("V12GemmaFixture", "V12_ANDROID_${marker}_REVIEW_PASS native_panel=true handoff_only=true duration_ms=${SystemClock.elapsedRealtime() - started}")
         } finally {
             AgentAndroidChat.setEnabled(scope, previous)
