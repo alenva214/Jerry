@@ -459,7 +459,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
     private void describeScreen(String question){
         Bitmap image=ImageHold.snapshot(PetService.this);
         if(image==null){reply("There’s no screenshot in context. Capture or choose one first.");return;}
-        askLocal(question,image);
+        askLocal(question,image,typedCommand,AgentAndroidChat.enabled(this));
     }
     private void hint(String message){
         if(message==null||message.isEmpty())return;
@@ -949,9 +949,10 @@ public final class PetService extends Service implements ProfileScope.Owner {
             nextArchiveTurn=null;hint("That looks like a secret. Enter API keys only in Dashboard → Cloud models.");return;
         }
         if(AgentAndroidChat.enabled(this)){
-            if(ImageHold.hasImage(this)){nextArchiveTurn=null;hint(AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
             if(!hasModel()){nextArchiveTurn=null;hint("Import Gemma 4 E2B first.");return;}
-            archiveRequest(raw);touch();askLocal(raw,null,typedCommand,true);return;
+            Bitmap image=ImageHold.snapshot(this);
+            if(ImageHold.hasImage(this)&&image==null){nextArchiveTurn=null;hint(AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
+            archiveRequest(raw);touch();askLocal(raw,image,typedCommand,true);return;
         }
         if(MessageRoute.unavailableProvider(raw)){
             nextArchiveTurn=null;hint("Only OpenRouter Free is available for cloud replies. Nothing was sent.");return;
@@ -1139,7 +1140,7 @@ public final class PetService extends Service implements ProfileScope.Owner {
                     request->AgentActionReview.action(this,ui,true,request,()->visible&&!closed&&
                         Objects.equals(chatId,overlayChat)&&!isGuideLocked()&&AgentAndroidChat.enabled(scope)),
                     request->ui.post(()->PetService.requestAgentScreen(scope,chatId,request)),
-                    textOnly?new AgentCloudGate(this,ui,true,()->Objects.equals(chatId,overlayChat)):null):null;
+                    textOnly?new AgentCloudGate(this,ui,true,()->Objects.equals(chatId,overlayChat)):null,image):null;
                 String answer=result!=null?result.getAnswer():
                     CompanionConsultation.reply(scope,question,earlier,image,
                     ()->chatId!=null&&Objects.equals(chatId,overlayChat)&&!ImageHold.hasImage(scope));

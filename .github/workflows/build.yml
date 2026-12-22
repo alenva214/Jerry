@@ -25,10 +25,10 @@ jobs:
           if-no-files-found: error
 
       - name: Build Android instrumentation APK
-        if: github.ref == 'refs/heads/verify/v12-bluetooth-window-proof'
+        if: github.ref == 'refs/heads/verify/v12-local-vision'
         run: gradle assembleDebugAndroidTest --stacktrace
       - name: Run scripted ADK and local Gemma on Android 35
-        if: github.ref == 'refs/heads/verify/v12-bluetooth-window-proof'
+        if: github.ref == 'refs/heads/verify/v12-local-vision'
         timeout-minutes: 44
         shell: bash
         run: |
@@ -284,3 +284,14 @@ jobs:
           grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-bluetooth-review.txt
           grep -q "V12_ANDROID_BLUETOOTH_TOOL_SELECTED" /tmp/v12-bluetooth-cases.txt
           grep -q "V12_ANDROID_BLUETOOTH_REVIEW_PASS" /tmp/v12-bluetooth-cases.txt
+          adb shell am force-stop com.jerry.pet
+          set +e
+          timeout 145 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am instrument -w -r -e vision_fixture 1 \
+            com.jerry.pet.test/com.jerry.pet.V12ToolInstrumentation | tee /tmp/v12-vision.txt
+          vision_status=$?
+          set -e
+          adb logcat -d -s V12GemmaFixture:I | tee /tmp/v12-vision-cases.txt
+          test "$vision_status" = 0
+          grep -q "V12_ANDROID_VISION_COMPLETE" /tmp/v12-vision.txt
+          grep -q "INSTRUMENTATION_CODE: -1" /tmp/v12-vision.txt
+          grep -q "V12_ANDROID_VISION label_ok=true calls=0" /tmp/v12-vision-cases.txt

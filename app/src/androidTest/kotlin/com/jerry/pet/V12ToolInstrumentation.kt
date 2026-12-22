@@ -36,6 +36,7 @@ import kotlinx.coroutines.withTimeout
 /** Runs the actual Android ADK stack with a simulated controller, never a live model/provider. */
 class V12ToolInstrumentation : Instrumentation() {
     private var realGemma = false
+    private var visionFixture = false
     private var timerReview = false
     private var pairReview = false
     private var settingsReview = false
@@ -46,6 +47,7 @@ class V12ToolInstrumentation : Instrumentation() {
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
         realGemma = arguments?.getString("real_gemma") == "1"
+        visionFixture = arguments?.getString("vision_fixture") == "1"
         pairReview = arguments?.getString("pair_review") == "1"
         settingsReview = arguments?.getString("settings_review") == "1"
         bluetoothReview = arguments?.getString("bluetooth_review") == "1"
@@ -58,6 +60,12 @@ class V12ToolInstrumentation : Instrumentation() {
     override fun onStart() {
         val message = Bundle()
         try {
+            if (visionFixture) {
+                verifyVision()
+                message.putString("stream", "\nV12_ANDROID_VISION_COMPLETE\n")
+                finish(Activity.RESULT_OK, message)
+                return
+            }
             if (pairReview) {
                 verifyPairReview()
                 message.putString("stream", "\nV12_ANDROID_PAIR_REVIEW_COMPLETE\n")
@@ -107,6 +115,37 @@ class V12ToolInstrumentation : Instrumentation() {
             finish(Activity.RESULT_CANCELED, message)
         }
     }
+    /** Known artificial pixels, no private screen, microphone, external provider or device effects. */
+    private fun verifyVision() {
+        val scope = ProfileScope.pin(targetContext, CompanionLook.FRIDAY)
+        val previous = AgentAndroidChat.enabled(scope)
+        val bitmap = android.graphics.Bitmap.createBitmap(640, 320, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            textSize = 66f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        canvas.drawText("ORCHID 428", 40f, 120f, paint)
+        canvas.drawText("PANEL A", 40f, 220f, paint)
+        val started = SystemClock.elapsedRealtime()
+        AgentAndroidChat.setEnabled(scope, true)
+        try {
+            val result = AgentAndroidChat.reply(scope, "Read the large words and digits on this picture. Return the exact visible label.",
+                "A previous conversation discussed an unrelated number.", BooleanSupplier { true },
+                { error("An image turn must not propose a phone effect") },
+                { error("An image turn must not start a capture") }, null, bitmap)
+            val answer = result.answer.lowercase(java.util.Locale.ROOT)
+            val passed = answer.contains("orchid") && answer.contains("428") && result.proposedCalls == 0
+            Log.i("V12GemmaFixture", "V12_ANDROID_VISION label_ok=$passed calls=${result.proposedCalls} elapsed_ms=${SystemClock.elapsedRealtime()-started}")
+            check(passed) { "Image label not recovered by local ADK multimodal turn" }
+        } finally {
+            AgentAndroidChat.setEnabled(scope, previous)
+            bitmap.recycle()
+        }
+    }
+
     // Uses the same entry as voice, mini and full chat; this test does not exercise individual UIs.
     private fun verifyRealGemma() {
         val scope = ProfileScope.pin(targetContext)

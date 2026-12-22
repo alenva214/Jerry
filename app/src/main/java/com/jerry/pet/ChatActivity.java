@@ -262,7 +262,6 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         String raw=composer.getText().toString().trim();
         if(OpenRouterCloud.looksCredential(raw)){notice("That looks like a secret. Use Dashboard → Cloud models.");return;}
         if(AgentAndroidChat.enabled(this)){
-            if(image!=null||(isLive()&&ImageHold.hasImage(this))){notice(AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
             sendLocal();return;
         }
         if(MessageRoute.unavailableProvider(raw)){notice("Only OpenRouter Free is available for cloud replies. Nothing was sent.");return;}
@@ -388,10 +387,13 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
         boolean picked=attached!=null;
         Uri originalUri=picked&&LocalChatMedia.enabled(this)?originalPickedUri:null;originalPickedUri=null;
         boolean hasActiveImage=!picked&&isLive()&&ImageHold.hasImage(this);
-        if(hasActiveImage)attached=ImageHold.snapshot(this);
+        if(hasActiveImage){
+            attached=ImageHold.snapshot(this);
+            if(attached==null&&AgentAndroidChat.enabled(this)){BUSY.remove(current);notice(AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
+        }
         String earlier=ChatArchive.context(this,current);
         String turn=originalUri==null?null:LocalChatMedia.newTurn();
-        ChatArchive.append(this,current,true,picked?question+IMAGE_NOTE:question,turn);
+        ChatArchive.append(this,current,true,(picked||(hasActiveImage&&AgentAndroidChat.enabled(this)))?question+IMAGE_NOTE:question,turn);
         image=null;composer.setText("");hideKeyboard();
         generate(current,question,earlier,attached,originalUri,turn,!picked&&!hasActiveImage,true);
         render(true);
@@ -409,7 +411,6 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
             try{
                 if(originalUri!=null&&!LocalChatMedia.saveSelected(app,thread,turn,originalUri)&&hasThread(app,thread))
                     FAILURES.put(thread,"The original image couldn’t be saved. Check chat storage space.");
-                if(agentPreview&&attached!=null){FAILURES.put(thread,AgentAndroidChat.IMAGE_UNAVAILABLE);return;}
                 AgentAndroidChat.Reply result=agentPreview?AgentAndroidChat.reply(app,question,earlier,
                     ()->hasThread(app,thread),actionReview?(request->AgentActionReview.action(this,ui,false,request,
                         ()->foregroundSpeech&&epoch==spokenEpoch&&thread.equals(id)&&hasThread(app,thread)
@@ -418,7 +419,7 @@ public final class ChatActivity extends androidx.appcompat.app.AppCompatActivity
                             &&AgentAndroidChat.enabled(app))PetService.requestAgentScreen(app,thread,request);
                         else request.complete(AgentScreenRequest.Outcome.FAILED);
                     })):null,actionReview?new AgentCloudGate(this,ui,false,()->foregroundSpeech&&epoch==spokenEpoch
-                        &&thread.equals(id)&&hasThread(app,thread)):null):null;
+                        &&thread.equals(id)&&hasThread(app,thread)):null,attached):null;
                 String answer=result!=null?result.getAnswer():allowConsult?CompanionConsultation.reply(app,question,earlier,attached,
                     ()->hasThread(app,thread)):GemmaBrain.ask(app,question,earlier,attached);
                 if(answer==null||answer.trim().isEmpty())throw new IllegalStateException();

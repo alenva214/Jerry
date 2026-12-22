@@ -42,7 +42,7 @@ public final class AgentReadinessActivity extends Activity implements ProfileSco
         useAgent.setChecked(AgentAndroidChat.enabled(this));
         useAgent.setOnCheckedChangeListener((control,allowed)->{AgentAndroidChat.setEnabled(this,allowed);refresh();});
         body.addView(useAgent);
-        label("Applies to this profile’s voice, mini and full chat. Timers and screenshots require review; screenshots need an active floating chat. Turn off to return to the regular assistant.",14,palette.muted);
+        label("Applies to this profile’s voice, mini and full chat. Timers and screenshots require review; screenshots need an active floating chat. Image questions stay local and can’t invoke phone or cloud tools. Turn off to return to the regular assistant.",14,palette.muted);
         button("Configure web search (SearXNG)",this::configureSearch);
         exampleTitle=label("",20,palette.accent);
         exampleQuery=label("",15,palette.text);
